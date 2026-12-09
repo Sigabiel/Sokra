@@ -2,6 +2,22 @@
 
 Learn harness to accelerate understanding concepts and learning them fast afterwards through spaced repetition.
 
+## Run
+
+Requires Node 22+ and pnpm (`corepack enable` installs the pinned version).
+
+```bash
+pnpm install
+pnpm dev        # web app on http://localhost:5173, API server on 127.0.0.1:8787
+pnpm ci         # lint, typecheck, tests and build, as in CI
+```
+
+| Path | What |
+| --- | --- |
+| `apps/web` | React + Vite web app |
+| `apps/server` | Local API server (Hono); holds keys and data, never exposed to the network |
+| `packages/shared` | Types and constants shared by both |
+
 ## Architecture
 
 [`docs/architecture.md`](docs/architecture.md): stack, providers, voice mode, ingestion, knowledge base, visualizations, i18n, sync preparation.
