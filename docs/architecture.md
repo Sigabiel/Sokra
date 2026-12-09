@@ -218,6 +218,8 @@ Text inside a visual (labels, step names) comes from the visual’s own message 
 2. Playwright renders it headless, collects console errors and takes screenshots per step. A vision model reviews them; on errors a correction loop runs. Then the user approves it.
 3. Live, the voice model only calls finished visuals. If one is missing, it is generated in the background while the conversation continues.
 
+**Live sketches (proof of concept in `poc/voice-visuals`):** For quick static pictures during a conversation the voice model calls a non-blocking `visualize(topic, description, kind?)` tool. A separate text model (via the AI SDK) returns SVG, Mermaid or LaTeX, which the interface renders after sanitizing; the result goes back to the voice model with silent scheduling so it is not interrupted. The voice model decides when and what to show, the text model how to draw it.
+
 ## Flashcards and learning
 
 Every session produces flashcards bound to concepts. Review follows FSRS, in two phases: edit and quiz.
