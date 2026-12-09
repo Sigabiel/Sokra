@@ -5,3 +5,7 @@ dist/
 
 test-results/
 playwright-report/
+
+# Server: generated Prisma client and scratch database for authoring migrations
+apps/server/src/generated/
+apps/server/.data/

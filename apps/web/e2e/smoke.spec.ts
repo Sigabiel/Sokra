@@ -2,18 +2,21 @@ import { expect, test } from "@playwright/test";
 import de from "../src/i18n/locales/de.json" with { type: "json" };
 import en from "../src/i18n/locales/en.json" with { type: "json" };
 
-/** Every view from docs/mockups, with the path and the message key of its title. */
-const VIEWS = [
+/** ID of the example module from apps/server/src/seed.ts, seeded into the e2e database. */
+const EXAMPLE_MODULE_ID = "019b0000-0000-7000-8000-000000000001";
+
+/** Every view from docs/mockups, with the path and the message key (or literal text) of its title. */
+const VIEWS: { path: string; title: keyof typeof en | { text: string } }[] = [
   { path: "/", title: "view.hub.title" },
   { path: "/modules", title: "view.modules.title" },
-  { path: "/modules/example", title: "view.module.title" },
+  { path: `/modules/${EXAMPLE_MODULE_ID}`, title: { text: "Analysis II" } },
   { path: "/sessions", title: "view.session.title" },
   { path: "/flashcards", title: "view.flashcards.title" },
   { path: "/flashcards/edit", title: "view.editCards.title" },
   { path: "/concepts", title: "view.concepts.title" },
   { path: "/material", title: "view.material.title" },
   { path: "/settings", title: "view.settings.title" },
-] as const;
+];
 
 const CATALOGS = { en, de } as const;
 
@@ -28,7 +31,9 @@ for (const [locale, messages] of Object.entries(CATALOGS)) {
         page.on("pageerror", (err) => errors.push(err.message));
 
         await page.goto(view.path);
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText(messages[view.title]);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+          typeof view.title === "string" ? messages[view.title] : view.title.text,
+        );
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await expect(page.getByTestId("server-status")).toHaveText(messages["status.serverOk"]);
         expect(errors).toEqual([]);
@@ -67,4 +72,16 @@ test("switching the language in Settings applies immediately and persists", asyn
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(de["view.settings.title"]);
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
+});
+
+test("the sidebar lists modules from the database", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Analysis II" }).click();
+  await expect(page).toHaveURL(new RegExp(`/modules/${EXAMPLE_MODULE_ID}$`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Analysis II");
+});
+
+test("an unknown module shows a not-found message", async ({ page }) => {
+  await page.goto("/modules/019b0000-0000-7000-8000-00000000dead");
+  await expect(page.getByText(en["view.module.notFound"])).toBeVisible();
 });

@@ -5,3 +5,6 @@ packages:
 # Dependencies allowed to run install scripts.
 onlyBuiltDependencies:
   - esbuild
+  - better-sqlite3
+  - prisma
+  - "@prisma/engines"

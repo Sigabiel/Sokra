@@ -1,20 +1,30 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
-const port = Number(process.env.SOKRA_WEB_PORT ?? 5173);
+// E2E runs against its own server, ports and data folder, never against your dev server or ~/.sokra.
+const webPort = 5174;
+const env = {
+  SOKRA_DATA_DIR: join(tmpdir(), "sokra-e2e"),
+  SOKRA_PORT: "8788",
+  SOKRA_WEB_PORT: String(webPort),
+};
 
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? "github" : "list",
-  use: { baseURL: `http://localhost:${port}`, trace: "off" },
+  use: { baseURL: `http://localhost:${webPort}`, trace: "off" },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
   ],
-  // Starts web app and API server together, as `pnpm dev` does. Reuses a running dev server locally.
   webServer: {
-    command: "pnpm --dir ../.. dev",
-    url: `http://localhost:${port}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
+    // Migrate and seed the e2e database, then start web app and API server as `pnpm dev` does.
+    command: "pnpm --filter @sokra/server db:deploy && pnpm --filter @sokra/server db:seed && pnpm dev",
+    cwd: "../..",
+    env,
+    url: `http://localhost:${webPort}`,
+    reuseExistingServer: false,
+    timeout: 90_000,
   },
 });

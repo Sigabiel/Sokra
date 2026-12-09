@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import {
   BookOpenText,
@@ -24,6 +25,7 @@ import {
 } from "@/components/ui/sidebar.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
+import { api } from "@/lib/api.ts";
 import logo from "../../../../docs/design-system/logo/sokra-mark.svg";
 
 interface NavItem {
@@ -61,6 +63,39 @@ function NavLink({ item }: { item: NavItem }) {
   );
 }
 
+/** Active modules, as in the mockup's "Modules" group. Due counts follow with flashcards (M9). */
+function ModuleList() {
+  const t = useT();
+  const matchRoute = useMatchRoute();
+  const modules = useQuery({ queryKey: ["modules"], queryFn: api.modules });
+  const active = modules.data?.filter((m) => !m.archivedAt) ?? [];
+
+  if (modules.isSuccess && active.length === 0) {
+    return <p className="px-2 type-small text-muted-foreground">{t("nav.noModules")}</p>;
+  }
+  return (
+    <SidebarMenu>
+      {active.map((module) => {
+        const isActive = Boolean(matchRoute({ to: "/modules/$moduleId", params: { moduleId: module.id } }));
+        return (
+          <SidebarMenuItem key={module.id}>
+            <SidebarMenuButton asChild isActive={isActive}>
+              <Link
+                to="/modules/$moduleId"
+                params={{ moduleId: module.id }}
+                aria-current={isActive ? "page" : undefined}
+              >
+                <span aria-hidden className="size-2 shrink-0 rounded-xs bg-concept" />
+                <span className="truncate">{module.name}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        );
+      })}
+    </SidebarMenu>
+  );
+}
+
 export function AppSidebar() {
   const t = useT();
   return (
@@ -86,8 +121,7 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupLabel>{t("nav.modulesGroup")}</SidebarGroupLabel>
           <SidebarGroupContent>
-            {/* Filled from the database in M4. */}
-            <p className="px-2 type-small text-muted-foreground">{t("nav.noModules")}</p>
+            <ModuleList />
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>

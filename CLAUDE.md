@@ -18,6 +18,7 @@ Learning harness: understand study material with an AI (voice or text), then con
 - Strings: `apps/web/src/i18n/locales/en.json` and `de.json` (ICU format), used through `useT()`. Add every key to both; a test checks keys and arguments match.
 - New view: route in `apps/web/src/router.tsx`, sidebar entry in `AppSidebar.tsx` if it has one, and an entry in `VIEWS` in `apps/web/e2e/smoke.spec.ts`.
 - Before pushing, run `pnpm ci` (Biome, typecheck, Vitest, build, Playwright smoke tests). Format with `pnpm format`.
+- Data: Prisma on SQLite, schema in `apps/server/prisma/schema.prisma` (sync rules in its header comment). Data lives in `~/.sokra` (override `SOKRA_DATA_DIR`). After a schema change run `pnpm --filter @sokra/server db:migrate <name>`; it creates the migration against a scratch database in `apps/server/.data`, never against real data. `pnpm dev` applies pending migrations on start. `pnpm --filter @sokra/server db:seed` adds the example module.
 - One milestone of `docs/implementation-plan.md` per PR.
 
 ## Design: where things live
