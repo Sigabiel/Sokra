@@ -1,0 +1,91 @@
+/*
+ * App styles: Tailwind v4 + shadcn/ui, themed from the Sokra design system.
+ *
+ * Colors, type, radii and shadows come from docs/design-system/tokens.css (generated from tokens.json).
+ * The @theme block below only maps shadcn's color names onto those tokens; it defines no values of its own.
+ * tokens.css is unlayered, so its --font-* and --radius-* variables override Tailwind's defaults.
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "../../../../docs/design-system/tokens.css";
+
+@custom-variant dark (&:is([data-theme="dark"] *));
+
+@theme inline {
+  --color-background: var(--surface);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface-raised);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface-raised);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--surface-sunken);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--surface-sunken);
+  --color-muted-foreground: var(--ink-muted);
+  --color-accent: var(--accent-soft);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--rate-again);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--accent);
+
+  --color-sidebar: var(--surface-sunken);
+  --color-sidebar-foreground: var(--ink);
+  --color-sidebar-primary: var(--accent);
+  --color-sidebar-primary-foreground: var(--on-accent);
+  --color-sidebar-accent: var(--accent-soft);
+  --color-sidebar-accent-foreground: var(--ink);
+  --color-sidebar-border: var(--line);
+  --color-sidebar-ring: var(--accent);
+
+  /* Sokra-specific colors, usable as bg-live, text-concept, border-line-strong, … */
+  --color-surface-raised: var(--surface-raised);
+  --color-line-strong: var(--line-strong);
+  --color-live: var(--live);
+  --color-live-soft: var(--live-soft);
+  --color-concept: var(--concept);
+  --color-concept-soft: var(--concept-soft);
+  --color-rate-again: var(--rate-again);
+  --color-rate-hard: var(--rate-hard);
+  --color-rate-good: var(--rate-good);
+  --color-rate-easy: var(--rate-easy);
+
+  --shadow-card: var(--shadow-card);
+}
+
+/* Type scale from the design system (font shorthand: weight, size/line-height, family). */
+@utility type-display {
+  font: var(--text-display);
+}
+@utility type-title {
+  font: var(--text-title);
+}
+@utility type-heading {
+  font: var(--text-heading);
+}
+@utility type-body {
+  font: var(--text-body);
+}
+@utility type-small {
+  font: var(--text-small);
+}
+@utility type-label {
+  font: var(--text-label);
+}
+@utility type-mono {
+  font: var(--text-mono);
+}
+@utility type-reading {
+  font: var(--text-reading);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground type-body;
+  }
+}
