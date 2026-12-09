@@ -2,6 +2,7 @@ import type { ModuleDetail } from "@sokra/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
+import { DatePicker } from "@/components/DatePicker.tsx";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -96,11 +97,11 @@ export function ModuleSettingsDialog({ module, onClose }: { module: ModuleDetail
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="settings-exam">{t("module.field.examDate")}</Label>
-              <Input
+              <DatePicker
                 id="settings-exam"
-                type="date"
                 value={examDate}
-                onChange={(e) => setExamDate(e.target.value)}
+                onChange={setExamDate}
+                placeholder={t("datePicker.placeholder")}
               />
             </div>
           </div>

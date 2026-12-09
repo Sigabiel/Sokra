@@ -242,5 +242,7 @@
   "outline.paste.label": "Gliederung",
   "outline.paste.submit": "Zur Gliederung hinzufügen",
   "outline.paste.hint": "Nummerierte Zeilen werden zu Kapiteln und Abschnitten, Zeilen mit Spiegelstrich zu Begriffen. Seitenzahlen am Ende fallen weg.",
-  "outline.paste.example": "3 Differentialrechnung\n3.1 Partielle Ableitungen\n- Satz von Schwarz\n3.2 Der Gradient"
+  "outline.paste.example": "3 Differentialrechnung\n3.1 Partielle Ableitungen\n- Satz von Schwarz\n3.2 Der Gradient",
+  "datePicker.clear": "Datum entfernen",
+  "datePicker.placeholder": "Datum wählen"
 }
