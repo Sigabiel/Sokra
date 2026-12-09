@@ -23,7 +23,8 @@ export default defineConfig({
     command: "pnpm --filter @sokra/server db:deploy && pnpm --filter @sokra/server db:seed && pnpm dev",
     cwd: "../..",
     env,
-    url: `http://localhost:${webPort}`,
+    // Wait for the API through the web proxy (502 until the server is up), not just for Vite.
+    url: `http://localhost:${webPort}/api/health`,
     reuseExistingServer: false,
     timeout: 90_000,
   },
