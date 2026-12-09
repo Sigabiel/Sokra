@@ -8,7 +8,7 @@
     "start": "tsx scripts/db.ts deploy && tsx src/index.ts",
     "db:deploy": "tsx scripts/db.ts deploy",
     "db:migrate": "tsx scripts/db.ts migrate",
-    "db:seed": "tsx scripts/seed.ts",
+    "db:seed": "tsx scripts/db.ts deploy && tsx scripts/seed.ts",
     "build": "echo \"runs from source via tsx\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
