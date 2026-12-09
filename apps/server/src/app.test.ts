@@ -61,13 +61,15 @@ describe("modules", () => {
     expect(res.status).toBe(200);
     const module = (await res.json()) as ModuleDetail;
     expect(module.outline.map((n) => n.title)).toEqual([
-      "1 Metric spaces",
-      "2 Differentiation in ℝⁿ",
-      "3 Implicit functions",
+      "Metric spaces",
+      "Differentiation in ℝⁿ",
+      "Implicit functions",
     ]);
-    const chapter2 = module.outline[1];
-    expect(chapter2?.terms.map((t) => t.label)).toContain("Gradient ∇f");
-    expect(chapter2?.terms.find((t) => t.label === "Gradient ∇f")?.conceptId).not.toBeNull();
+    const gradient = module.outline[1]?.children[1];
+    expect(gradient?.terms.map((t) => t.label)).toEqual(["Gradient ∇f", "Jacobian matrix"]);
+    expect(gradient?.terms[0]?.conceptId).not.toBeNull();
+    expect(module).toMatchObject({ lecturer: "Prof. Kessler", examDate: "2027-02-18", chapterCount: 3 });
+    expect(module.goals).toEqual({ long_term: 4, until_exam: 2, reference: 1, unassigned: 1 });
     expect(module.outline[2]?.terms[0]?.goal).toBeNull();
   });
 

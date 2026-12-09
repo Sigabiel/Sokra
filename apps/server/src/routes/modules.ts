@@ -1,36 +1,71 @@
-import type { ApiError, ModuleDetail, ModuleSummary, OutlineNodeDto } from "@sokra/shared";
-import { Hono } from "hono";
+import {
+  type ApiError,
+  type GoalCounts,
+  LEARNING_GOALS,
+  type ModuleDetail,
+  type ModuleSummary,
+  type OutlineNodeDto,
+} from "@sokra/shared";
+import { type Context, Hono } from "hono";
+import { z } from "zod";
 import type { DataContext } from "../db.ts";
+import type { LearningGoal } from "../generated/prisma/enums.ts";
+import { type ParsedNode, parseOutline } from "../modules/outline-text.ts";
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
+/** Exam dates are calendar dates, stored as UTC midnight. */
+const toDay = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
+const fromDay = (day: string | null | undefined) =>
+  day === undefined ? undefined : day === null ? null : new Date(`${day}T00:00:00Z`);
 
-function summary(m: {
+const text = (max: number) => z.string().trim().min(1).max(max);
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((v) => (v === undefined ? undefined : v || null));
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((v) => !Number.isNaN(Date.parse(v)))
+  .nullish();
+const move = z.enum(["up", "down"]).optional();
+
+const moduleInput = z.object({
+  name: text(120),
+  semester: optionalText(60),
+  lecturer: optionalText(120),
+  examDate: day,
+  outline: z.string().max(50_000).optional(),
+});
+const moduleUpdate = z.object({
+  name: text(120).optional(),
+  semester: optionalText(60),
+  lecturer: optionalText(120),
+  examDate: day,
+  archived: z.boolean().optional(),
+});
+const nodeInput = z.object({ title: text(200), parentId: z.string().nullish() });
+const nodeUpdate = z.object({ title: text(200).optional(), move });
+const termInput = z.object({ label: text(200) });
+const termUpdate = z.object({ label: text(200).optional(), goal: z.enum(LEARNING_GOALS).nullish(), move });
+const importInput = z.object({ text: z.string().min(1).max(50_000) });
+
+class NotFound extends Error {}
+
+type Row = { id: string; parentId: string | null; position: number; title: string };
+type TermRow = {
   id: string;
-  name: string;
-  semester: string | null;
-  examDate: Date | null;
-  archivedAt: Date | null;
-}): ModuleSummary {
-  return {
-    id: m.id,
-    name: m.name,
-    semester: m.semester,
-    examDate: iso(m.examDate),
-    archivedAt: iso(m.archivedAt),
-  };
-}
+  outlineNodeId: string;
+  label: string;
+  conceptId: string | null;
+  goal: LearningGoal | null;
+};
 
 /** Builds the outline tree from flat rows, ordered by position. */
-function buildOutline(
-  nodes: { id: string; parentId: string | null; position: number; title: string }[],
-  terms: {
-    id: string;
-    outlineNodeId: string;
-    label: string;
-    conceptId: string | null;
-    goal: OutlineNodeDto["terms"][number]["goal"];
-  }[],
-): OutlineNodeDto[] {
+function buildOutline(nodes: Row[], terms: TermRow[]): OutlineNodeDto[] {
   const byId = new Map<string, OutlineNodeDto>();
   const sorted = [...nodes].sort((a, b) => a.position - b.position);
   for (const node of sorted) byId.set(node.id, { id: node.id, title: node.title, terms: [], children: [] });
@@ -52,27 +87,319 @@ function buildOutline(
   return roots;
 }
 
-export function moduleRoutes({ db }: DataContext) {
-  return new Hono()
-    .get("/", async (c) => {
-      const modules = await db.module.findMany({
-        where: { deletedAt: null },
-        orderBy: [{ archivedAt: "asc" }, { name: "asc" }],
+function countGoals(terms: { goal: LearningGoal | null }[]): GoalCounts {
+  const counts: GoalCounts = { long_term: 0, until_exam: 0, reference: 0, unassigned: 0 };
+  for (const term of terms) counts[term.goal ?? "unassigned"]++;
+  return counts;
+}
+
+const LIVE = { deletedAt: null } as const;
+const moduleInclude = {
+  outline: { where: LIVE, include: { terms: { where: LIVE, orderBy: { position: "asc" as const } } } },
+};
+
+type ModuleRow = {
+  id: string;
+  name: string;
+  semester: string | null;
+  lecturer: string | null;
+  examDate: Date | null;
+  archivedAt: Date | null;
+  outline: (Row & { terms: TermRow[] })[];
+};
+
+function summary(m: ModuleRow): ModuleSummary {
+  return {
+    id: m.id,
+    name: m.name,
+    semester: m.semester,
+    lecturer: m.lecturer,
+    examDate: toDay(m.examDate),
+    archivedAt: iso(m.archivedAt),
+    chapterCount: m.outline.filter((n) => !n.parentId).length,
+    goals: countGoals(m.outline.flatMap((n) => n.terms)),
+  };
+}
+
+function detail(m: ModuleRow): ModuleDetail {
+  return {
+    ...summary(m),
+    outline: buildOutline(
+      m.outline,
+      m.outline.flatMap((n) => n.terms),
+    ),
+  };
+}
+
+function fail(c: Context, error: unknown) {
+  if (error instanceof NotFound) return c.json<ApiError>({ error: error.message }, 404);
+  if (error instanceof z.ZodError) return c.json<ApiError>({ error: "invalid_request" }, 400);
+  throw error;
+}
+
+export function moduleRoutes({ db, deviceId }: DataContext) {
+  async function load(id: string) {
+    const module = await db.module.findFirst({ where: { id, ...LIVE }, include: moduleInclude });
+    if (!module) throw new NotFound("module_not_found");
+    return module;
+  }
+  const loadDetail = async (id: string) => detail(await load(id));
+
+  async function nextPosition(
+    where: { moduleId: string; parentId: string | null } | { outlineNodeId: string },
+  ) {
+    const last =
+      "moduleId" in where
+        ? await db.moduleOutlineNode.findFirst({
+            where: { ...where, ...LIVE },
+            orderBy: { position: "desc" },
+          })
+        : await db.moduleTerm.findFirst({ where: { ...where, ...LIVE }, orderBy: { position: "desc" } });
+    return (last?.position ?? 0) + 1;
+  }
+
+  /** Appends parsed outline nodes (and their terms) under `parentId`. */
+  async function insertOutline(moduleId: string, parsed: ParsedNode[], parentId: string | null) {
+    let position = await nextPosition({ moduleId, parentId });
+    for (const node of parsed) {
+      const created = await db.moduleOutlineNode.create({
+        data: { moduleId, parentId, title: node.title.slice(0, 200), position: position++, deviceId },
       });
-      return c.json<ModuleSummary[]>(modules.map(summary));
-    })
-    .get("/:id", async (c) => {
-      const module = await db.module.findFirst({
-        where: { id: c.req.param("id"), deletedAt: null },
-        include: {
-          outline: {
-            where: { deletedAt: null },
-            include: { terms: { where: { deletedAt: null }, orderBy: { position: "asc" } } },
-          },
-        },
-      });
-      if (!module) return c.json<ApiError>({ error: "module_not_found" }, 404);
-      const terms = module.outline.flatMap((node) => node.terms);
-      return c.json<ModuleDetail>({ ...summary(module), outline: buildOutline(module.outline, terms) });
+      for (const [i, label] of node.terms.entries()) {
+        await db.moduleTerm.create({
+          data: { outlineNodeId: created.id, label: label.slice(0, 200), position: i + 1, deviceId },
+        });
+      }
+      await insertOutline(moduleId, node.children, created.id);
+    }
+  }
+
+  async function nodeOf(id: string) {
+    const node = await db.moduleOutlineNode.findFirst({ where: { id, ...LIVE, module: LIVE } });
+    if (!node) throw new NotFound("outline_node_not_found");
+    return node;
+  }
+  async function termOf(id: string) {
+    const term = await db.moduleTerm.findFirst({
+      where: { id, ...LIVE, outlineNode: { ...LIVE, module: LIVE } },
+      include: { outlineNode: true },
     });
+    if (!term) throw new NotFound("term_not_found");
+    return term;
+  }
+
+  /** Swaps position with the previous or next sibling. */
+  async function moveRow(
+    kind: "node" | "term",
+    row: { id: string; position: number },
+    siblings: { id: string; position: number }[],
+    direction: "up" | "down",
+  ) {
+    const sorted = [...siblings].sort((a, b) => a.position - b.position);
+    const index = sorted.findIndex((s) => s.id === row.id);
+    const other = sorted[direction === "up" ? index - 1 : index + 1];
+    if (!other) return;
+    const update = (id: string, position: number) =>
+      kind === "node"
+        ? db.moduleOutlineNode.update({ where: { id }, data: { position, deviceId } })
+        : db.moduleTerm.update({ where: { id }, data: { position, deviceId } });
+    await db.$transaction([update(row.id, other.position), update(other.id, row.position)]);
+  }
+
+  /** Soft-deletes a node with everything below it. */
+  async function deleteNode(id: string, now: Date) {
+    const children = await db.moduleOutlineNode.findMany({ where: { parentId: id, ...LIVE } });
+    for (const child of children) await deleteNode(child.id, now);
+    await db.moduleTerm.updateMany({
+      where: { outlineNodeId: id, ...LIVE },
+      data: { deletedAt: now, deviceId },
+    });
+    await db.moduleOutlineNode.update({ where: { id }, data: { deletedAt: now, deviceId } });
+  }
+
+  return (
+    new Hono()
+      .get("/", async (c) => {
+        const modules = await db.module.findMany({
+          where: LIVE,
+          include: moduleInclude,
+          orderBy: [{ archivedAt: "asc" }, { name: "asc" }],
+        });
+        return c.json<ModuleSummary[]>(modules.map(summary));
+      })
+      .post("/", async (c) => {
+        try {
+          const body = moduleInput.parse(await c.req.json());
+          const created = await db.module.create({
+            data: {
+              name: body.name,
+              semester: body.semester ?? null,
+              lecturer: body.lecturer ?? null,
+              examDate: fromDay(body.examDate) ?? null,
+              deviceId,
+            },
+          });
+          if (body.outline?.trim()) await insertOutline(created.id, parseOutline(body.outline), null);
+          return c.json<ModuleDetail>(await loadDetail(created.id), 201);
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .get("/:id", async (c) => {
+        try {
+          return c.json<ModuleDetail>(await loadDetail(c.req.param("id")));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .patch("/:id", async (c) => {
+        try {
+          const id = c.req.param("id");
+          const current = await load(id);
+          const body = moduleUpdate.parse(await c.req.json());
+          await db.module.update({
+            where: { id },
+            data: {
+              name: body.name,
+              semester: body.semester,
+              lecturer: body.lecturer,
+              examDate: fromDay(body.examDate),
+              archivedAt:
+                body.archived === undefined
+                  ? undefined
+                  : body.archived
+                    ? (current.archivedAt ?? new Date())
+                    : null,
+              deviceId,
+            },
+          });
+          return c.json<ModuleDetail>(await loadDetail(id));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .delete("/:id", async (c) => {
+        try {
+          const id = c.req.param("id");
+          await load(id);
+          // Soft delete (sync rule): the outline stays attached, hidden with its module.
+          await db.module.update({ where: { id }, data: { deletedAt: new Date(), deviceId } });
+          return c.body(null, 204);
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      // ---------- Outline ----------
+      .post("/:id/outline", async (c) => {
+        try {
+          const moduleId = c.req.param("id");
+          await load(moduleId);
+          const body = nodeInput.parse(await c.req.json());
+          const parentId = body.parentId ?? null;
+          if (parentId && (await nodeOf(parentId)).moduleId !== moduleId)
+            throw new NotFound("outline_node_not_found");
+          await db.moduleOutlineNode.create({
+            data: {
+              moduleId,
+              parentId,
+              title: body.title,
+              position: await nextPosition({ moduleId, parentId }),
+              deviceId,
+            },
+          });
+          return c.json<ModuleDetail>(await loadDetail(moduleId), 201);
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .post("/:id/outline/import", async (c) => {
+        try {
+          const moduleId = c.req.param("id");
+          await load(moduleId);
+          const body = importInput.parse(await c.req.json());
+          await insertOutline(moduleId, parseOutline(body.text), null);
+          return c.json<ModuleDetail>(await loadDetail(moduleId));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .patch("/outline/:nodeId", async (c) => {
+        try {
+          const node = await nodeOf(c.req.param("nodeId"));
+          const body = nodeUpdate.parse(await c.req.json());
+          if (body.title) {
+            await db.moduleOutlineNode.update({
+              where: { id: node.id },
+              data: { title: body.title, deviceId },
+            });
+          }
+          if (body.move) {
+            const siblings = await db.moduleOutlineNode.findMany({
+              where: { moduleId: node.moduleId, parentId: node.parentId, ...LIVE },
+            });
+            await moveRow("node", node, siblings, body.move);
+          }
+          return c.json<ModuleDetail>(await loadDetail(node.moduleId));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .delete("/outline/:nodeId", async (c) => {
+        try {
+          const node = await nodeOf(c.req.param("nodeId"));
+          await deleteNode(node.id, new Date());
+          return c.json<ModuleDetail>(await loadDetail(node.moduleId));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      // ---------- Terms ----------
+      .post("/outline/:nodeId/terms", async (c) => {
+        try {
+          const node = await nodeOf(c.req.param("nodeId"));
+          const body = termInput.parse(await c.req.json());
+          await db.moduleTerm.create({
+            data: {
+              outlineNodeId: node.id,
+              label: body.label,
+              position: await nextPosition({ outlineNodeId: node.id }),
+              deviceId,
+            },
+          });
+          return c.json<ModuleDetail>(await loadDetail(node.moduleId), 201);
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .patch("/terms/:termId", async (c) => {
+        try {
+          const term = await termOf(c.req.param("termId"));
+          const body = termUpdate.parse(await c.req.json());
+          if (body.label !== undefined || body.goal !== undefined) {
+            await db.moduleTerm.update({
+              where: { id: term.id },
+              data: { label: body.label, goal: body.goal, deviceId },
+            });
+          }
+          if (body.move) {
+            const siblings = await db.moduleTerm.findMany({
+              where: { outlineNodeId: term.outlineNodeId, ...LIVE },
+            });
+            await moveRow("term", term, siblings, body.move);
+          }
+          return c.json<ModuleDetail>(await loadDetail(term.outlineNode.moduleId));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .delete("/terms/:termId", async (c) => {
+        try {
+          const term = await termOf(c.req.param("termId"));
+          await db.moduleTerm.update({ where: { id: term.id }, data: { deletedAt: new Date(), deviceId } });
+          return c.json<ModuleDetail>(await loadDetail(term.outlineNode.moduleId));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+  );
 }

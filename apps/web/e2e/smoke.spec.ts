@@ -101,3 +101,50 @@ test("providers are connected through the dialog behind the dashed card", async 
   await dialog.getByRole("button", { name: en["provider.dialog.back"] }).click();
   await expect(dialog.getByRole("heading")).toHaveText(en["provider.add.title"]);
 });
+
+test("a module is created with a pasted outline, edited, archived and deleted", async ({ page }) => {
+  const name = `Numerical Methods ${Date.now()}`;
+  await page.goto("/modules");
+  await page.getByRole("button", { name: en["modules.new"] }).first().click();
+  await page.getByLabel(en["module.field.name"], { exact: true }).fill(name);
+  await page.getByLabel(en["module.field.examDate"]).fill("2027-03-11");
+  await page.getByText(en["module.structure.paste"]).click();
+  await page
+    .getByLabel(en["outline.paste.label"], { exact: true })
+    .fill("1 Floating point\n- Machine epsilon\n2 Linear systems\n2.1 LU decomposition\n- Pivoting");
+  await page.getByRole("button", { name: en["modules.create"] }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  await expect(page.getByTestId("chapter")).toHaveCount(2);
+  await expect(page.getByRole("region", { name: "2.1 LU decomposition" })).toBeVisible();
+
+  // Learning goal and a new term survive a reload.
+  await page
+    .getByRole("radiogroup", { name: "Learning goal for Pivoting" })
+    .getByText(en["goal.long_term.label"])
+    .click();
+  await page.getByRole("button", { name: "Actions for Floating point" }).click();
+  await page.getByRole("menuitem", { name: en["outline.addTerm"] }).click();
+  await page.getByLabel(en["outline.termName"]).fill("Rounding error");
+  await page.getByRole("button", { name: en["common.add"], exact: true }).click();
+  await expect(page.getByText("Rounding error")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Rounding error")).toBeVisible();
+  await expect(
+    page
+      .getByRole("radiogroup", { name: "Learning goal for Pivoting" })
+      .getByRole("radio", { checked: true }),
+  ).toHaveText(en["goal.long_term.label"]);
+
+  // Archive moves it out of the sidebar; delete removes it.
+  await page.getByRole("button", { name: en["module.settings.open"] }).click();
+  await page.getByRole("button", { name: en["module.settings.archive"] }).click();
+  await expect(page.getByText(en["module.archivedBadge"])).toBeVisible();
+  await expect(page.getByRole("navigation", { name: en["nav.label"] }).getByText(name)).toHaveCount(0);
+
+  await page.getByRole("button", { name: en["module.settings.open"] }).click();
+  await page.getByRole("button", { name: en["module.settings.delete"] }).click();
+  await page.getByRole("button", { name: en["module.delete.confirm"] }).click();
+  await expect(page).toHaveURL(/\/modules$/);
+  await expect(page.getByText(name)).toHaveCount(0);
+});

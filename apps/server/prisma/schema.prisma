@@ -25,6 +25,8 @@ model Module {
   id        String    @id @default(uuid(7))
   name      String
   semester  String?
+  /// Who teaches it, shown under the module name ("Prof. Kessler").
+  lecturer  String?
   examDate  DateTime?
   archivedAt DateTime?
 

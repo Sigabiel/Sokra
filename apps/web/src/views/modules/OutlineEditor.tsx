@@ -1,0 +1,372 @@
+import type { LearningGoal, ModuleDetail, ModuleTermDto, OutlineNodeDto } from "@sokra/shared";
+import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu.tsx";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
+import { useT } from "@/i18n/LocaleProvider.tsx";
+import type { MessageKey } from "@/i18n/locales.ts";
+import { api } from "@/lib/api.ts";
+import { cn } from "@/lib/utils.ts";
+import { InlineInput } from "./InlineInput.tsx";
+import { GOALS, useModuleMutation } from "./shared.tsx";
+
+export type GoalFilter = "all" | LearningGoal | "unassigned";
+
+const matches = (term: ModuleTermDto, filter: GoalFilter) =>
+  filter === "all" || (term.goal ?? "unassigned") === filter;
+
+const hasMatch = (node: OutlineNodeDto, filter: GoalFilter): boolean =>
+  filter === "all" ||
+  node.terms.some((t) => matches(t, filter)) ||
+  node.children.some((c) => hasMatch(c, filter));
+
+const countTerms = (node: OutlineNodeDto): number =>
+  node.terms.length + node.children.reduce((sum, c) => sum + countTerms(c), 0);
+
+/** Sections are nested at most this deep below a chapter (as in the outline import). */
+const MAX_DEPTH = 3;
+
+function useOutlineActions(moduleId: string) {
+  return {
+    addNode: useModuleMutation(moduleId, (v: { title: string; parentId: string | null }) =>
+      api.addOutlineNode(moduleId, v),
+    ),
+    updateNode: useModuleMutation(moduleId, (v: { id: string; title?: string; move?: "up" | "down" }) =>
+      api.updateOutlineNode(v.id, { title: v.title, move: v.move }),
+    ),
+    deleteNode: useModuleMutation(moduleId, (id: string) => api.deleteOutlineNode(id)),
+    addTerm: useModuleMutation(moduleId, (v: { nodeId: string; label: string }) =>
+      api.addTerm(v.nodeId, { label: v.label }),
+    ),
+    updateTerm: useModuleMutation(
+      moduleId,
+      (v: { id: string; label?: string; goal?: LearningGoal | null; move?: "up" | "down" }) =>
+        api.updateTerm(v.id, { label: v.label, goal: v.goal, move: v.move }),
+    ),
+    deleteTerm: useModuleMutation(moduleId, (id: string) => api.deleteTerm(id)),
+  };
+}
+type Actions = ReturnType<typeof useOutlineActions>;
+
+function RowMenu({
+  label,
+  onRename,
+  onMove,
+  onDelete,
+  first,
+  last,
+  extra,
+}: {
+  label: string;
+  onRename: () => void;
+  onMove: (direction: "up" | "down") => void;
+  onDelete: () => void;
+  first: boolean;
+  last: boolean;
+  extra?: React.ReactNode;
+}) {
+  const t = useT();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="size-7 text-muted-foreground" aria-label={label}>
+          <MoreHorizontal aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onRename}>
+          <Pencil aria-hidden />
+          {t("outline.rename")}
+        </DropdownMenuItem>
+        {extra}
+        <DropdownMenuItem disabled={first} onSelect={() => onMove("up")}>
+          <ArrowUp aria-hidden />
+          {t("outline.moveUp")}
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={last} onSelect={() => onMove("down")}>
+          <ArrowDown aria-hidden />
+          {t("outline.moveDown")}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+          <Trash2 aria-hidden />
+          {t("outline.delete")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function TermRow({
+  term,
+  actions,
+  first,
+  last,
+}: {
+  term: ModuleTermDto;
+  actions: Actions;
+  first: boolean;
+  last: boolean;
+}) {
+  const t = useT();
+  const [renaming, setRenaming] = useState(false);
+  return (
+    <li className="group flex min-h-12 items-center gap-3 border-t px-4 py-2" data-testid="term">
+      {renaming ? (
+        <InlineInput
+          label={t("outline.termName")}
+          initial={term.label}
+          onSave={(label) => {
+            actions.updateTerm.mutate({ id: term.id, label });
+            setRenaming(false);
+          }}
+          onCancel={() => setRenaming(false)}
+        />
+      ) : (
+        <span className="flex-1 pl-4">{term.label}</span>
+      )}
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        value={term.goal ?? ""}
+        onValueChange={(goal) =>
+          actions.updateTerm.mutate({ id: term.id, goal: (goal || null) as LearningGoal | null })
+        }
+        aria-label={t("outline.goalFor", { term: term.label })}
+      >
+        {GOALS.map((goal) => (
+          <ToggleGroupItem key={goal} value={goal} className="px-2.5 type-small">
+            {t(`goal.${goal}.label` as MessageKey)}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <RowMenu
+        label={t("outline.termActions", { term: term.label })}
+        first={first}
+        last={last}
+        onRename={() => setRenaming(true)}
+        onMove={(move) => actions.updateTerm.mutate({ id: term.id, move })}
+        onDelete={() => actions.deleteTerm.mutate(term.id)}
+      />
+    </li>
+  );
+}
+
+function NodeBlock({
+  node,
+  number,
+  depth,
+  filter,
+  actions,
+  first,
+  last,
+}: {
+  node: OutlineNodeDto;
+  number: string;
+  depth: number;
+  filter: GoalFilter;
+  actions: Actions;
+  first: boolean;
+  last: boolean;
+}) {
+  const t = useT();
+  const [mode, setMode] = useState<"idle" | "rename" | "addTerm" | "addSection">("idle");
+  const terms = node.terms.filter((term) => matches(term, filter));
+  const children = node.children.filter((child) => hasMatch(child, filter));
+  const chapter = depth === 0;
+  const visibleTerms = node.terms.map((term, i) => ({ term, i })).filter(({ term }) => matches(term, filter));
+
+  return (
+    <section
+      className={cn(chapter ? "overflow-hidden rounded-lg border bg-card" : "")}
+      aria-label={`${number} ${node.title}`}
+      data-testid={chapter ? "chapter" : "section"}
+    >
+      <header
+        className={cn(
+          "group flex min-h-11 items-center gap-3 px-4",
+          chapter ? "bg-muted py-2" : "border-t pt-3 pb-1 type-small text-muted-foreground",
+        )}
+      >
+        {mode === "rename" ? (
+          <InlineInput
+            label={t("outline.nodeName")}
+            initial={node.title}
+            onSave={(title) => {
+              actions.updateNode.mutate({ id: node.id, title });
+              setMode("idle");
+            }}
+            onCancel={() => setMode("idle")}
+          />
+        ) : (
+          <h3 className={cn("flex-1", chapter ? "type-body font-medium" : "type-small")}>
+            <span className={cn("mr-2", chapter && "font-semibold")}>{number}</span>
+            {node.title}
+          </h3>
+        )}
+        {chapter && mode !== "rename" && (
+          <span className="type-small text-muted-foreground">
+            {t("outline.termCount", { count: countTerms(node) })}
+          </span>
+        )}
+        <RowMenu
+          label={t("outline.nodeActions", { node: node.title })}
+          first={first}
+          last={last}
+          onRename={() => setMode("rename")}
+          onMove={(move) => actions.updateNode.mutate({ id: node.id, move })}
+          onDelete={() => actions.deleteNode.mutate(node.id)}
+          extra={
+            <>
+              <DropdownMenuItem onSelect={() => setMode("addTerm")}>
+                <Plus aria-hidden />
+                {t("outline.addTerm")}
+              </DropdownMenuItem>
+              {depth < MAX_DEPTH - 1 && (
+                <DropdownMenuItem onSelect={() => setMode("addSection")}>
+                  <Plus aria-hidden />
+                  {t("outline.addSection")}
+                </DropdownMenuItem>
+              )}
+            </>
+          }
+        />
+      </header>
+
+      {terms.length > 0 && (
+        <ul>
+          {visibleTerms.map(({ term, i }) => (
+            <TermRow
+              key={term.id}
+              term={term}
+              actions={actions}
+              first={i === 0}
+              last={i === node.terms.length - 1}
+            />
+          ))}
+        </ul>
+      )}
+      {mode === "addTerm" && (
+        <div className="flex border-t px-4 py-2 pl-8">
+          <InlineInput
+            label={t("outline.termName")}
+            placeholder={t("outline.termPlaceholder")}
+            submitLabel={t("common.add")}
+            onSave={(label) => actions.addTerm.mutate({ nodeId: node.id, label })}
+            onCancel={() => setMode("idle")}
+          />
+        </div>
+      )}
+
+      {children.map((child) => {
+        const index = node.children.indexOf(child);
+        return (
+          <NodeBlock
+            key={child.id}
+            node={child}
+            number={`${number}.${index + 1}`}
+            depth={depth + 1}
+            filter={filter}
+            actions={actions}
+            first={index === 0}
+            last={index === node.children.length - 1}
+          />
+        );
+      })}
+      {mode === "addSection" && (
+        <div className="flex border-t px-4 py-2">
+          <InlineInput
+            label={t("outline.sectionName")}
+            placeholder={t("outline.sectionPlaceholder")}
+            submitLabel={t("common.add")}
+            onSave={(title) => {
+              actions.addNode.mutate({ title, parentId: node.id });
+              setMode("idle");
+            }}
+            onCancel={() => setMode("idle")}
+          />
+        </div>
+      )}
+      {filter === "all" && node.terms.length === 0 && node.children.length === 0 && mode === "idle" && (
+        <div className="border-t px-4 py-2">
+          <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setMode("addTerm")}>
+            <Plus aria-hidden />
+            {t("outline.addTerm")}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function OutlineEditor({
+  module,
+  filter,
+  onPaste,
+}: {
+  module: ModuleDetail;
+  filter: GoalFilter;
+  onPaste: () => void;
+}) {
+  const t = useT();
+  const actions = useOutlineActions(module.id);
+  const [adding, setAdding] = useState(false);
+  const chapters = module.outline.filter((node) => hasMatch(node, filter));
+  const failed = Object.values(actions).some((a) => a.isError);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {failed && <p className="type-small text-rate-again">{t("module.saveError")}</p>}
+      {chapters.map((node) => {
+        const index = module.outline.indexOf(node);
+        return (
+          <NodeBlock
+            key={node.id}
+            node={node}
+            number={String(index + 1)}
+            depth={0}
+            filter={filter}
+            actions={actions}
+            first={index === 0}
+            last={index === module.outline.length - 1}
+          />
+        );
+      })}
+      {filter !== "all" && chapters.length === 0 && (
+        <p className="py-6 text-center text-muted-foreground">{t("outline.noMatch")}</p>
+      )}
+      {adding ? (
+        <div className="flex rounded-lg border bg-card px-4 py-2">
+          <InlineInput
+            label={t("outline.chapterName")}
+            placeholder={t("outline.chapterPlaceholder")}
+            submitLabel={t("common.add")}
+            onSave={(title) => {
+              actions.addNode.mutate({ title, parentId: null });
+              setAdding(false);
+            }}
+            onCancel={() => setAdding(false)}
+          />
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setAdding(true)}>
+            <Plus aria-hidden />
+            {t("outline.addChapter")}
+          </Button>
+          <Button variant="ghost" onClick={onPaste}>
+            {t("outline.paste.open")}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
