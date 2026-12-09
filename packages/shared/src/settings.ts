@@ -1,6 +1,13 @@
 /** Settings and usage shapes shared by server and web. */
 
-export const PROVIDER_IDS = ["google", "anthropic", "openai", "ollama", "openai-compatible"] as const;
+export const PROVIDER_IDS = [
+  "google",
+  "anthropic",
+  "openai",
+  "ollama-cloud",
+  "ollama",
+  "openai-compatible",
+] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
 /** What a model is chosen for in Settings. Embeddings run locally and come later. */
@@ -27,9 +34,18 @@ export interface ProviderUpdate {
   baseURL?: string | null;
 }
 
+/** List price in US dollars per million tokens. */
+export interface ModelPrice {
+  inputPerMTok: number;
+  outputPerMTok: number;
+  cacheReadPerMTok?: number;
+}
+
 export interface ModelOption {
   spec: ModelSpec;
   label: string;
+  /** From the models.dev catalog or the built-in table; null when unknown or free (local). */
+  price?: ModelPrice | null;
 }
 
 export type ModelChoices = Record<ModelPurpose, ModelSpec | null>;
@@ -58,7 +74,7 @@ export interface UsageSummary {
   range: UsageRange;
   /** First day of the range (YYYY-MM-DD, local time of the server). */
   from: string;
-  /** Date the price table was last checked (YYYY-MM-DD). */
+  /** Date the prices were last checked: last models.dev fetch, else the built-in table (YYYY-MM-DD). */
   pricesChecked: string;
   totalUsd: number;
   /** Spending in the current calendar month, for the limit. */

@@ -1,5 +1,5 @@
-import type { ModelChoices, ModelTestResult, ProviderStatus, UsageSummary } from "@sokra/shared";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { ModelChoices, ModelOption, ModelTestResult, ProviderStatus, UsageSummary } from "@sokra/shared";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { estimateCost } from "../ai/prices.ts";
 import type { AiContext } from "../ai/run.ts";
 import { createApp } from "../app.ts";
@@ -46,6 +46,27 @@ describe("providers", () => {
       json("PUT", { baseURL: "http://localhost:11434/v1" }),
     );
     expect((await res.json()) as ProviderStatus).toMatchObject({ ready: true, local: true });
+  });
+
+  it("lists Ollama Cloud models with the key as bearer token", async () => {
+    const before = (await (await app.request("/api/settings/providers")).json()) as ProviderStatus[];
+    expect(before.find((p) => p.id === "ollama-cloud")).toMatchObject({ ready: false, local: false });
+    await app.request("/api/settings/providers/ollama-cloud", json("PUT", { apiKey: "oc-key-9z9z" }));
+
+    const fetchMock = vi.fn(async () => Response.json({ data: [{ id: "kimi-k3:cloud" }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const res = await app.request("/api/settings/providers/ollama-cloud/models");
+      expect(await res.json()).toEqual<ModelOption[]>([
+        { spec: "ollama-cloud:kimi-k3:cloud", label: "kimi-k3:cloud", price: null },
+      ]);
+      expect(fetchMock).toHaveBeenCalledWith("https://ollama.com/v1/models", {
+        headers: { Authorization: "Bearer oc-key-9z9z" },
+        signal: expect.anything(),
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("rejects unknown providers and invalid base URLs", async () => {

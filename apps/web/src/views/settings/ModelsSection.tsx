@@ -84,6 +84,7 @@ function ModelRow({
   lists: { provider: ProviderId; query: { data?: ModelOption[]; error: Error | null } }[];
 }) {
   const t = useT();
+  const fmt = useFormat();
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: (spec: string) => api.setModel(purpose, spec),
@@ -99,7 +100,11 @@ function ModelRow({
       </th>
       <td className="py-2 pr-4">
         <Select value={value ?? ""} onValueChange={(spec) => save.mutate(spec)} disabled={lists.length === 0}>
-          <SelectTrigger className="w-full" aria-label={t(`purpose.${purpose}.label` as MessageKey)}>
+          {/* The price is listed in the menu only, so the chosen model name keeps the full width. */}
+          <SelectTrigger
+            className="w-full [&_[data-price]]:hidden"
+            aria-label={t(`purpose.${purpose}.label` as MessageKey)}
+          >
             <SelectValue
               placeholder={lists.length === 0 ? t("settings.models.noProvider") : t("settings.models.choose")}
             />
@@ -113,6 +118,14 @@ function ModelRow({
                   {query.data.map((m) => (
                     <SelectItem key={m.spec} value={m.spec}>
                       {m.label}
+                      {m.price && (
+                        <span data-price className="type-mono text-muted-foreground">
+                          {t("settings.models.price", {
+                            input: fmt.usd(m.price.inputPerMTok),
+                            output: fmt.usd(m.price.outputPerMTok),
+                          })}
+                        </span>
+                      )}
                     </SelectItem>
                   ))}
                 </SelectGroup>

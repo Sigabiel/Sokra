@@ -1,15 +1,17 @@
+import type { ModelPrice } from "@sokra/shared";
+import type { PriceCatalog } from "./catalog.ts";
+
 /**
- * List prices in US dollars, used to estimate what each call cost. Prices change: the date says when
- * a row was checked. Models without a row are logged with an unknown cost; local models cost nothing.
+ * Built-in list prices in US dollars, used when the models.dev catalog (catalog.ts) has no row for a
+ * model or was never reached, and for realtime voice, which the catalog prices per token, not per
+ * minute. The date says when the rows were checked. Models without any price are logged with an
+ * unknown cost; local models cost nothing.
  *
  * Text models: per million input / output tokens. Realtime voice: per minute of conversation.
  */
 export const PRICES_CHECKED = "2026-12-09";
 
-interface TokenPrice {
-  inputPerMTok: number;
-  outputPerMTok: number;
-}
+type TokenPrice = ModelPrice;
 interface MinutePrice {
   perMinute: number;
 }
@@ -38,10 +40,22 @@ export interface UsageAmounts {
   audioSeconds: number;
 }
 
+/** Token price of a text model: the catalog first, then the built-in table. */
+export function tokenPrice(spec: string, catalog?: PriceCatalog): ModelPrice | null {
+  const builtIn = PRICES[spec];
+  return catalog?.get(spec) ?? (builtIn && !("perMinute" in builtIn) ? builtIn : null);
+}
+
 /** Estimated cost in US dollars, or null when the model has no known price. */
-export function estimateCost(spec: string, usage: UsageAmounts, local: boolean): number | null {
+export function estimateCost(
+  spec: string,
+  usage: UsageAmounts,
+  local: boolean,
+  catalog?: PriceCatalog,
+): number | null {
   if (local) return 0;
-  const price = PRICES[spec];
+  const builtIn = PRICES[spec];
+  const price = builtIn && "perMinute" in builtIn ? builtIn : tokenPrice(spec, catalog);
   if (!price) return null;
   if ("perMinute" in price) return (usage.audioSeconds / 60) * price.perMinute;
   return (usage.inputTokens * price.inputPerMTok + usage.outputTokens * price.outputPerMTok) / 1_000_000;

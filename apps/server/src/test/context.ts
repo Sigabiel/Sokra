@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MockLanguageModelV4 } from "ai/test";
 import { inject } from "vitest";
+import { PriceCatalog } from "../ai/catalog.ts";
 import type { AiContext } from "../ai/run.ts";
 import { openData } from "../db.ts";
 import { SettingsStore } from "../settings/store.ts";
@@ -32,5 +33,7 @@ export function testContext(): AiContext & { dataDir: string } {
   copyFileSync(join(inject("dataDir"), "sokra.db"), join(dataDir, "sokra.db"));
   const data = openData(dataDir);
   const settings = new SettingsStore(mkdtempSync(join(tmpdir(), "sokra-settings-")));
-  return { ...data, dataDir, settings, model: () => mockModel() };
+  // Never reaches models.dev: the catalog stays empty unless a test refreshes it with its own fetch.
+  const prices = new PriceCatalog(dataDir, () => Promise.reject(new Error("offline in tests")));
+  return { ...data, dataDir, settings, prices, model: () => mockModel() };
 }

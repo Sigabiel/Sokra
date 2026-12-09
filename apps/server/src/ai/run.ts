@@ -3,17 +3,19 @@ import { generateText, type LanguageModel } from "ai";
 import type { DataContext } from "../db.ts";
 import type { UsagePurpose } from "../generated/prisma/enums.ts";
 import type { SettingsStore } from "../settings/store.ts";
+import type { PriceCatalog } from "./catalog.ts";
 import { languageModel, ProviderError } from "./providers.ts";
 import { recordUsage } from "./usage.ts";
 
 /** Everything that calls models: data, settings, and how a spec becomes a model (swapped in tests). */
 export interface AiContext extends DataContext {
   settings: SettingsStore;
+  prices: PriceCatalog;
   model: (spec: ModelSpec) => LanguageModel;
 }
 
-export function aiContext(data: DataContext, settings: SettingsStore): AiContext {
-  return { ...data, settings, model: (spec) => languageModel(settings, spec) };
+export function aiContext(data: DataContext, settings: SettingsStore, prices: PriceCatalog): AiContext {
+  return { ...data, settings, prices, model: (spec) => languageModel(settings, spec) };
 }
 
 export function chosenModel(ctx: AiContext, purpose: ModelPurpose): ModelSpec {
@@ -37,7 +39,7 @@ export async function generateFor(
   const result = await generateText({ model: ctx.model(spec), ...request });
   const inputTokens = result.usage.inputTokens ?? 0;
   const outputTokens = result.usage.outputTokens ?? 0;
-  const costUsd = await recordUsage(ctx, ctx.settings, {
+  const costUsd = await recordUsage(ctx, ctx.settings, ctx.prices, {
     spec,
     purpose: logAs,
     inputTokens,

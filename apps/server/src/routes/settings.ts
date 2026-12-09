@@ -11,7 +11,15 @@ import {
 } from "@sokra/shared";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
-import { isProviderId, listModels, ProviderError, parseSpec, providerStatus } from "../ai/providers.ts";
+import { tokenPrice } from "../ai/prices.ts";
+import {
+  isLocalProvider,
+  isProviderId,
+  listModels,
+  ProviderError,
+  parseSpec,
+  providerStatus,
+} from "../ai/providers.ts";
 import { type AiContext, testModel } from "../ai/run.ts";
 import { summarizeUsage } from "../ai/usage.ts";
 
@@ -35,8 +43,10 @@ const budgetUpdate = z.object({
 
 function fail(c: Context, error: unknown) {
   if (error instanceof ProviderError) {
-    const status = error.code === "list_failed" ? 502 : 400;
-    return c.json<ApiError>({ error: error.code }, status);
+    if (error.code === "list_failed") {
+      return c.json<ApiError & { message: string }>({ error: error.code, message: error.message }, 502);
+    }
+    return c.json<ApiError>({ error: error.code }, 400);
   }
   if (error instanceof z.ZodError) return c.json<ApiError>({ error: "invalid_request" }, 400);
   // Model call failed at the provider (bad key, unknown model, rate limit, network).
@@ -74,7 +84,14 @@ export function settingsRoutes(ctx: AiContext) {
       if (!isProviderId(id)) return c.json<ApiError>({ error: "unknown_provider" }, 404);
       try {
         const kind = c.req.query("kind") === "live" ? "live" : "text";
-        return c.json<ModelOption[]>(await listModels(settings, id, kind));
+        const [models] = await Promise.all([listModels(settings, id, kind), ctx.prices.refresh()]);
+        return c.json<ModelOption[]>(
+          models.map((m) => ({
+            ...m,
+            // Models on this computer cost nothing; voice is priced per minute, not per token.
+            price: kind === "text" && !isLocalProvider(settings, id) ? tokenPrice(m.spec, ctx.prices) : null,
+          })),
+        );
       } catch (error) {
         return fail(c, error);
       }
@@ -118,6 +135,8 @@ export function usageRoutes(ctx: AiContext) {
   return new Hono().get("/", async (c) => {
     const q = c.req.query("range");
     const range = q === "month" || q === "all" ? q : "week";
-    return c.json<UsageSummary>(await summarizeUsage(ctx, range));
+    const summary = await summarizeUsage(ctx, range);
+    const fetched = ctx.prices.fetchedAt();
+    return c.json<UsageSummary>(fetched ? { ...summary, pricesChecked: fetched.slice(0, 10) } : summary);
   });
 }

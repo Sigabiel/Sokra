@@ -2,6 +2,7 @@ import type { ModelSpec, UsageGroup, UsageRange, UsageSummary } from "@sokra/sha
 import type { DataContext } from "../db.ts";
 import type { UsagePurpose } from "../generated/prisma/enums.ts";
 import type { SettingsStore } from "../settings/store.ts";
+import type { PriceCatalog } from "./catalog.ts";
 import { estimateCost, PRICES_CHECKED, type UsageAmounts } from "./prices.ts";
 import { isLocalProvider, parseSpec } from "./providers.ts";
 
@@ -9,10 +10,11 @@ import { isLocalProvider, parseSpec } from "./providers.ts";
 export async function recordUsage(
   { db, deviceId }: DataContext,
   store: SettingsStore,
+  catalog: PriceCatalog,
   entry: { spec: ModelSpec; purpose: UsagePurpose } & UsageAmounts,
 ) {
   const { provider, model } = parseSpec(entry.spec);
-  const costUsd = estimateCost(entry.spec, entry, isLocalProvider(store, provider));
+  const costUsd = estimateCost(entry.spec, entry, isLocalProvider(store, provider), catalog);
   await db.usageLog.create({
     data: {
       provider,

@@ -27,6 +27,8 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
   anthropic: { key: "required" },
   openai: { key: "required" },
   ollama: { key: "optional", defaultBaseURL: "http://localhost:11434/v1" },
+  // Ollama's hosted models: OpenAI-compatible API with an ollama.com key. Prices come from models.dev.
+  "ollama-cloud": { key: "required", defaultBaseURL: "https://ollama.com/v1" },
   "openai-compatible": { key: "optional" },
 };
 
@@ -94,6 +96,7 @@ export function languageModel(store: SettingsStore, spec: ModelSpec): LanguageMo
     case "openai":
       return createOpenAI({ apiKey: key })(model);
     case "ollama":
+    case "ollama-cloud":
     case "openai-compatible":
       return createOpenAICompatible({ name: provider, baseURL: baseURL ?? "", apiKey: key ?? "none" })(model);
   }
