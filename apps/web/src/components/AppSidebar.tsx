@@ -1,0 +1,103 @@
+import { Link, useMatchRoute } from "@tanstack/react-router";
+import {
+  BookOpenText,
+  FileText,
+  Layers,
+  type LucideIcon,
+  MessageSquareText,
+  Network,
+  Settings,
+  SquareStack,
+} from "lucide-react";
+import { ServerStatus } from "@/components/ServerStatus.tsx";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar.tsx";
+import { useT } from "@/i18n/LocaleProvider.tsx";
+import type { MessageKey } from "@/i18n/locales.ts";
+import logo from "../../../../docs/design-system/logo/sokra-mark.svg";
+
+interface NavItem {
+  to: string;
+  label: MessageKey;
+  icon: LucideIcon;
+  /** Only the exact path counts as active (the hub would otherwise match every route). */
+  exact?: boolean;
+}
+
+/** Same entries and order as the sidebar in docs/mockups. */
+const MAIN_NAV: NavItem[] = [
+  { to: "/", label: "nav.hub", icon: BookOpenText, exact: true },
+  { to: "/modules", label: "nav.modules", icon: Layers },
+  { to: "/sessions", label: "nav.sessions", icon: MessageSquareText },
+  { to: "/flashcards", label: "nav.flashcards", icon: SquareStack },
+  { to: "/concepts", label: "nav.concepts", icon: Network },
+  { to: "/material", label: "nav.material", icon: FileText },
+];
+
+function NavLink({ item }: { item: NavItem }) {
+  const t = useT();
+  const matchRoute = useMatchRoute();
+  const isActive = Boolean(matchRoute({ to: item.to, fuzzy: !item.exact }));
+  const Icon = item.icon;
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton asChild isActive={isActive}>
+        <Link to={item.to} aria-current={isActive ? "page" : undefined}>
+          <Icon />
+          <span>{t(item.label)}</span>
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+export function AppSidebar() {
+  const t = useT();
+  return (
+    <Sidebar aria-label={t("nav.label")}>
+      <SidebarHeader className="px-4 pt-5 pb-3">
+        <Link to="/" className="flex items-center gap-2.5">
+          <img src={logo} alt="" className="h-4" />
+          <span className="type-heading">Sokra</span>
+        </Link>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {MAIN_NAV.map((item) => (
+                <NavLink key={item.to} item={item} />
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>{t("nav.modulesGroup")}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            {/* Filled from the database in M4. */}
+            <p className="px-2 type-small text-muted-foreground">{t("nav.noModules")}</p>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter className="pb-4">
+        <SidebarMenu>
+          <NavLink item={{ to: "/settings", label: "nav.settings", icon: Settings }} />
+        </SidebarMenu>
+        <ServerStatus />
+      </SidebarFooter>
+    </Sidebar>
+  );
+}
