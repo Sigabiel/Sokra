@@ -7,10 +7,16 @@ import {
   type ModelPurpose,
   type ModelTestResult,
   type ModuleDetail,
+  type ModuleInput,
   type ModuleSummary,
+  type ModuleUpdate,
+  type OutlineNodeInput,
+  type OutlineNodeUpdate,
   type ProviderId,
   type ProviderStatus,
   type ProviderUpdate,
+  type TermInput,
+  type TermUpdate,
   type UsageRange,
   type UsageSummary,
 } from "@sokra/shared";
@@ -37,6 +43,7 @@ async function request<T>(path: string, init?: { method: string; body?: unknown 
     const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
     throw new ApiError(path, res.status, body.error, body.message);
   }
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
@@ -44,6 +51,23 @@ export const api = {
   health: () => request<HealthResponse>("/health"),
   modules: () => request<ModuleSummary[]>("/modules"),
   module: (id: string) => request<ModuleDetail>(`/modules/${encodeURIComponent(id)}`),
+  createModule: (body: ModuleInput) => request<ModuleDetail>("/modules", { method: "POST", body }),
+  updateModule: (id: string, body: ModuleUpdate) =>
+    request<ModuleDetail>(`/modules/${id}`, { method: "PATCH", body }),
+  deleteModule: (id: string) => request<void>(`/modules/${id}`, { method: "DELETE" }),
+  addOutlineNode: (moduleId: string, body: OutlineNodeInput) =>
+    request<ModuleDetail>(`/modules/${moduleId}/outline`, { method: "POST", body }),
+  importOutline: (moduleId: string, text: string) =>
+    request<ModuleDetail>(`/modules/${moduleId}/outline/import`, { method: "POST", body: { text } }),
+  updateOutlineNode: (nodeId: string, body: OutlineNodeUpdate) =>
+    request<ModuleDetail>(`/modules/outline/${nodeId}`, { method: "PATCH", body }),
+  deleteOutlineNode: (nodeId: string) =>
+    request<ModuleDetail>(`/modules/outline/${nodeId}`, { method: "DELETE" }),
+  addTerm: (nodeId: string, body: TermInput) =>
+    request<ModuleDetail>(`/modules/outline/${nodeId}/terms`, { method: "POST", body }),
+  updateTerm: (termId: string, body: TermUpdate) =>
+    request<ModuleDetail>(`/modules/terms/${termId}`, { method: "PATCH", body }),
+  deleteTerm: (termId: string) => request<ModuleDetail>(`/modules/terms/${termId}`, { method: "DELETE" }),
   providers: () => request<ProviderStatus[]>("/settings/providers"),
   updateProvider: (id: ProviderId, body: ProviderUpdate) =>
     request<ProviderStatus>(`/settings/providers/${id}`, { method: "PUT", body }),
