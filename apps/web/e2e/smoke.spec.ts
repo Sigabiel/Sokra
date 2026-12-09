@@ -107,7 +107,12 @@ test("a module is created with a pasted outline, edited, archived and deleted", 
   await page.goto("/modules");
   await page.getByRole("button", { name: en["modules.new"] }).first().click();
   await page.getByLabel(en["module.field.name"], { exact: true }).fill(name);
-  await page.getByLabel(en["module.field.examDate"]).fill("2027-03-11");
+  await page.getByLabel(en["module.field.examDate"]).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /20(th)?, \d{4}/ })
+    .click();
+  await expect(page.getByLabel(en["module.field.examDate"])).toContainText("20");
   await page.getByText(en["module.structure.paste"]).click();
   await page
     .getByLabel(en["outline.paste.label"], { exact: true })

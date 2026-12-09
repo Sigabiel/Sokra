@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useId, useState } from "react";
+import { DatePicker } from "@/components/DatePicker.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
@@ -141,11 +142,11 @@ export function NewModulePanel({ onCancel }: { onCancel: () => void }) {
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="module-exam">{t("module.field.examDate")}</Label>
-          <Input
+          <DatePicker
             id="module-exam"
-            type="date"
             value={examDate}
-            onChange={(e) => setExamDate(e.target.value)}
+            onChange={setExamDate}
+            placeholder={t("datePicker.placeholder")}
           />
         </div>
       </div>

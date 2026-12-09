@@ -242,5 +242,7 @@
   "outline.paste.label": "Outline",
   "outline.paste.submit": "Add to outline",
   "outline.paste.hint": "Numbered lines become chapters and sections, lines starting with a dash become terms. Page numbers at the end are dropped.",
-  "outline.paste.example": "3 Differential calculus\n3.1 Partial derivatives\n- Schwarz's theorem\n3.2 The gradient"
+  "outline.paste.example": "3 Differential calculus\n3.1 Partial derivatives\n- Schwarz's theorem\n3.2 The gradient",
+  "datePicker.clear": "Clear date",
+  "datePicker.placeholder": "Pick a date"
 }
