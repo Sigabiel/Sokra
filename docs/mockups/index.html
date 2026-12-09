@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn Harness – Views</title>
+<link rel="stylesheet" href="../design-system/tokens.css">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; background: var(--surface-sunken); color: var(--ink); font: var(--text-body); }
+  header { padding: var(--space-8) var(--space-8) var(--space-4); display: flex; align-items: baseline; gap: var(--space-4); flex-wrap: wrap; }
+  h1 { font: var(--text-display); margin: 0; }
+  header p { margin: 0; color: var(--ink-muted); }
+  header a { color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: var(--space-8); padding: var(--space-4) var(--space-8) var(--space-12); }
+  .board { display: flex; flex-direction: column; gap: var(--space-2); text-decoration: none; color: inherit; }
+  .board span { font: var(--text-heading); }
+  .board small { font: var(--text-small); color: var(--ink-muted); }
+  .frame { --s: .3; width: calc(1440px * var(--s)); height: calc(var(--h) * var(--s)); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+  .frame iframe { width: 1440px; height: var(--h); border: 0; transform: scale(var(--s)); transform-origin: 0 0; pointer-events: none; }
+  .board:hover .frame, .board:focus-visible .frame { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Views</h1>
+  <p>Click to open a view at full size. The views link to each other. · <a href="flow.html">UI-Flow</a> · <a href="../design-system/index.html">Design system</a></p>
+</header>
+<main class="grid">
+  <a class="board" href="Main.html"><span>Learning Hub</span><div class="frame" style="--h:1120px"><iframe src="Main.html" title="Learning Hub" loading="lazy" tabindex="-1"></iframe></div><small>Main.html</small></a>
+  <a class="board" href="Session.html"><span>Session with voice</span><div class="frame" style="--h:960px"><iframe src="Session.html" title="Session with voice" loading="lazy" tabindex="-1"></iframe></div><small>Session.html</small></a>
+  <a class="board" href="Quiz.html"><span>Quiz</span><div class="frame" style="--h:960px"><iframe src="Quiz.html" title="Quiz" loading="lazy" tabindex="-1"></iframe></div><small>Quiz.html</small></a>
+  <a class="board" href="Bearbeiten.html"><span>Edit cards</span><div class="frame" style="--h:960px"><iframe src="Bearbeiten.html" title="Edit cards" loading="lazy" tabindex="-1"></iframe></div><small>Bearbeiten.html</small></a>
+  <a class="board" href="Konzepte.html"><span>Concept browser</span><div class="frame" style="--h:960px"><iframe src="Konzepte.html" title="Concept browser" loading="lazy" tabindex="-1"></iframe></div><small>Konzepte.html</small></a>
+  <a class="board" href="Material.html"><span>Raw material</span><div class="frame" style="--h:960px"><iframe src="Material.html" title="Raw material" loading="lazy" tabindex="-1"></iframe></div><small>Material.html</small></a>
+</main>
+</body>
+</html>

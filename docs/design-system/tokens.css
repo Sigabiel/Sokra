@@ -1,0 +1,100 @@
+/* Generated from tokens.json by scripts/build-tokens.py. Do not edit by hand. */
+
+:root {
+  color-scheme: light dark;
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --text-display: 600 32px/38px var(--font-sans);
+  --text-title: 600 22px/28px var(--font-sans);
+  --text-heading: 600 17px/24px var(--font-sans);
+  --text-body: 400 15px/22px var(--font-sans);
+  --text-small: 400 13px/18px var(--font-sans);
+  --text-label: 500 12px/16px var(--font-sans);
+  --text-card-face: 500 24px/32px var(--font-serif);
+  --text-reading: 400 17px/28px var(--font-serif);
+  --text-mono: 400 13px/20px var(--font-mono);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(20,21,19,0.06), 0 6px 16px rgba(20,21,19,0.06);
+  --surface: #F7F5F0;
+  --surface-raised: #FFFFFF;
+  --surface-sunken: #EFECE5;
+  --line: #DEDAD0;
+  --line-strong: #84877E;
+  --ink: #1A1C19;
+  --ink-muted: #5E6259;
+  --accent: #0B6E69;
+  --on-accent: #FFFFFF;
+  --accent-soft: #D8EEEA;
+  --live: #C2410C;
+  --on-live: #FFFFFF;
+  --live-soft: #FBE3D6;
+  --concept: #8A5A00;
+  --concept-soft: #F5E9CC;
+  --rate-again: #B42318;
+  --rate-hard: #9A4A00;
+  --rate-good: #067647;
+  --rate-easy: #175CD3;
+  --diff-add: #DDF3E4;
+  --diff-remove: #FBE0DD;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface: #141513;
+    --surface-raised: #1C1E1B;
+    --surface-sunken: #0E0F0D;
+    --line: #2C2F2A;
+    --line-strong: #6C7068;
+    --ink: #ECEAE3;
+    --ink-muted: #A3A79D;
+    --accent: #4FC1B5;
+    --on-accent: #08201E;
+    --accent-soft: #12302D;
+    --live: #FF8A5B;
+    --on-live: #2A1206;
+    --live-soft: #3A1E12;
+    --concept: #E5B456;
+    --concept-soft: #33280F;
+    --rate-again: #F97066;
+    --rate-hard: #FDB022;
+    --rate-good: #47CD89;
+    --rate-easy: #84ADFF;
+    --diff-add: #123323;
+    --diff-remove: #3A1714;
+  }
+}
+
+:root[data-theme="dark"] {
+  --surface: #141513;
+  --surface-raised: #1C1E1B;
+  --surface-sunken: #0E0F0D;
+  --line: #2C2F2A;
+  --line-strong: #6C7068;
+  --ink: #ECEAE3;
+  --ink-muted: #A3A79D;
+  --accent: #4FC1B5;
+  --on-accent: #08201E;
+  --accent-soft: #12302D;
+  --live: #FF8A5B;
+  --on-live: #2A1206;
+  --live-soft: #3A1E12;
+  --concept: #E5B456;
+  --concept-soft: #33280F;
+  --rate-again: #F97066;
+  --rate-hard: #FDB022;
+  --rate-good: #47CD89;
+  --rate-easy: #84ADFF;
+  --diff-add: #123323;
+  --diff-remove: #3A1714;
+}

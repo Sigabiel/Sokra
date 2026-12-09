@@ -1,0 +1,302 @@
+# Learn Harness – Architecture
+
+As of December 9, 2026 · Ben
+
+## Goal and principles
+
+Learn Harness is a local desktop app in which you talk to an AI about study material, by voice or text. While it talks, the AI shows on screen what it is talking about, and it turns the conversations into flashcards that it quizzes you on later.
+
+- **Local first:** The app runs on the learner’s computer. Documents, indexes, cards and learning history are stored locally. Cloud sync comes later, but the data model is already prepared for it.
+- **Bring your own provider (BYO):** You connect your own AI providers, as in opencode, including local models via Ollama or LM Studio.
+- **Voice everywhere:** Voice mode can be started from any session and takes over its context.
+- **Make content visible:** The agent opens sources, highlights passages and drives interactive visualizations while it speaks.
+- **Lean context:** The session contains only what is relevant right now. Everything else the model fetches by tool from a knowledge base, so the context does not rot (context rot).
+- **The human confirms changes:** Write actions by the AI appear as a proposal with before/after and are only applied after confirmation.
+- **Nothing is off limits at first:** In the first phase there are no hard restrictions on providers or features.
+- **Internationalized from the start:** English is the source language of code, docs and interface. The interface is localized through message catalogs; German is the first additional locale (see [Internationalization](#internationalization-i18n)).
+
+## System overview and stack
+
+The app consists of four local parts. Only the core talks to AI providers; data and indexes never leave the computer.
+
+```mermaid
+flowchart LR
+  subgraph App["Desktop app (local, Electron)"]
+    direction TB
+    UI["<b>Interface</b><br/>Learning Hub, sessions with text and voice, review queue<br/>Visuals in a sandboxed iframe (MCP Apps bridge)"]
+    Core["<b>Core (TypeScript)</b><br/>Provider abstraction (AI SDK) and voice adapters<br/>Tools, background agent, FSRS, i18n<br/>Code mode sandbox (Deno or QuickJS)"]
+    Worker["<b>Worker (Python)</b><br/>Ingestion: parser, figures<br/>Formulas, local embeddings"]
+    Store["<b>Storage</b><br/>SQLite + FTS5 + sqlite-vec<br/>Blob folder (by hash)"]
+    UI <-->|"Tool calls, events"| Core
+    Core -->|Jobs| Worker
+    Core <-->|"Read, write"| Store
+    Worker --> Store
+  end
+  Provider["<b>AI providers</b><br/>Cloud APIs via key<br/>Gemini, OpenAI, …<br/>Ollama, LM Studio"]
+  Sync["<b>Cloud sync</b><br/>later, optional<br/>Source data + blobs"]
+  Core <-->|API| Provider
+  Store <-.->|Sync| Sync
+  style Core stroke-width:2px
+  style Sync stroke-dasharray: 5 4
+```
+
+*Everything runs locally; only model calls leave the computer.*
+
+The core is the hub: it serves the interface, hands ingestion jobs to the worker, reads and writes storage and calls all models, including the vision models used for ingestion.
+
+| Part | Technology | Rationale |
+| --- | --- | --- |
+| Shell and interface | Electron (alternative: Tauri) | The TS ecosystem (AI SDK, MCP SDK, Playwright) runs directly in the main process |
+| Core | TypeScript | One language for providers, tools, sandbox and interface |
+| Worker | Python sidecar | Parsers like Marker and ML tooling exist mainly in Python |
+| Storage | SQLite with FTS5 and sqlite-vec, blob folder | One file, no server; hybrid search (full text + vectors) built in |
+
+## Providers and models
+
+Text and vision models run through a shared provider abstraction, voice through dedicated adapters, embeddings always locally.
+
+| Area | Solution | Rationale |
+| --- | --- | --- |
+| Text and vision | Vercel AI SDK (as in opencode) | All major providers plus Ollama and LM Studio, unified tool calling |
+| Voice (realtime) | Own adapters for Gemini Live and OpenAI Realtime/Live | The realtime APIs differ a lot; there is no shared library |
+| Voice (fallback) | Cascade adapter: Whisper + any LLM + TTS | Works with every provider and fully locally; tool calls go through the text model |
+| Embeddings | Small multilingual model, locally via ONNX | Independent of the chat provider; otherwise every provider switch means re-indexing everything |
+| API keys | Operating system keychain | No keys in config files |
+
+The voice adapter has a narrow interface: `connect`, `sendAudio`, `onAudio`, `onToolCall`, `sendToolResult`, `close`. The rest of the app knows only this interface.
+
+**State of tool calling in speech models (December 2026):** The paid realtime models (GPT-Realtime, GPT-Live, Gemini Live, Grok Voice) support function calling reliably. Among open models, NVIDIA VoiceChat 11B can call tools but needs an 80 GB GPU; Moshi and PersonaPlex cannot. The recommended start is Gemini Live: it is the cheapest (about $0.013 per conversation minute) and speaks German well.
+
+## Voice mode
+
+Voice is not a separate area but a channel of every session: a button or hotkey starts it, and the model joins with the session’s context.
+
+**Activation**
+
+1. Every session stores its state: topic, open content, current section, conversation history.
+2. On start, the core builds the system prompt from it: the module’s table of contents, the current section, the list of concepts in it (names and IDs) and a summary of the conversation so far.
+3. The voice adapter connects to the selected provider and registers the tools of the current mode.
+4. Text and voice write to the same transcript. You can switch between them at any time.
+
+**Screen sync via frontend tools**
+
+These tools only drive the interface and return immediately, so no pause in speech occurs:
+
+| Tool | Effect |
+| --- | --- |
+| `show_content(doc_id, section_id)` | Open a section and scroll to it |
+| `show_source(doc, page, bbox)` | Show the original PDF page and highlight the region |
+| `highlight(section_id, text_span)` | Highlight the passage currently being discussed |
+| `show_visual(id)` | Open an interactive visual |
+| `goto_step`, `set_param`, `highlight(anchor)`, `play`, `pause` | Drive a visual (see Visualizations) |
+| `get_state()` | Read what the user changed in the visual |
+| `ask_knowledge(question)` | Delegate to the background agent (see Code mode) |
+
+**Long sessions:** Older turns are regularly condensed into a summary. This keeps the context lean and lowers costs with realtime APIs, because otherwise every turn re-reads the whole history.
+
+## Raw material and ingestion
+
+Raw material (mostly PDFs and slides) is fully indexed, including formulas and figures. It is the source that concepts, cards and visuals point back to.
+
+**Upload:** Through the chat or the raw material area in the Learning Hub. Both paths land in the same ingestion queue, which runs in the background and shows its status in the hub (e.g. “processed, 3 formulas to review”).
+
+**Pipeline**
+
+1. **Render pages:** Every page is stored as an image.
+2. **Parse layout:** Text-heavy documents go through a layout parser (Marker; alternative MinerU, note AGPL-3). Result: text, tables, formulas as LaTeX and figures, each with a bounding box.
+3. **Slides via vision model:** Slide decks go page by page as images to a vision model (“transcribe and explain, formulas as LaTeX”). With little text and many images this is more reliable than a parser. The method is chosen per document.
+4. **Figures:** Every figure is cropped and stored. A vision model describes it (axes, message, concept shown) and, where possible, extracts structure (data points, nodes, edges) so it can later be rebuilt interactively.
+5. **Check formulas:** Detected formulas are rendered with KaTeX and compared against the original crop by a vision model. Differences go to the review queue.
+6. **Build sections:** The elements are assembled into sections with stable IDs.
+7. **Further processing:** Extract and match concepts (knowledge base), compute embeddings, pre-generate visuals.
+
+**Without a GPU:** Marker works best with a GPU. Without one, the worker sends the page images to the vision model of the connected provider or to a local model such as Qwen-VL.
+
+**At query time: find by text, show the image.** Search runs over text, LaTeX and figure descriptions. If the hit is visual, the model gets the actual image crop in its context. Optionally, page-image embeddings (ColPali/ColQwen approach) are added to find purely visual pages too.
+
+## Knowledge base
+
+Every concept exists exactly once and has its own form per module. The model queries the knowledge base by tool instead of loading other modules into the session.
+
+**Data model**
+
+```
+Concept            id, name, aliases[], short_definition (context-free)
+ConceptContext     concept_id, module_id, definition_in_context, notation, examples, source_sections[]
+ConceptRelation    from, to, type (prerequisite | is_a | related | distinct_from)
+SectionMention     section_id → concept_id
+```
+
+Example: “Gradient” is a concept. In Analysis it is a vector of partial derivatives, in ML the direction for gradient descent; the notation differs (∇f vs. ∂L/∂θ). Those are two `ConceptContext` entries.
+
+**Entity resolution (the hard part)**
+
+1. Per section, a text model extracts the concepts that occur, with their local definition.
+2. Candidate match via aliases and embedding similarity to existing concepts.
+3. An LLM decides: same concept, new context, or new concept.
+4. Uncertain cases go to the review queue. There you can merge and split concepts by voice or text.
+
+Concepts from material in different languages (e.g. “Ableitung” in German notes and “derivative” in English slides) are matched the same way: aliases may span languages, and the multilingual embedding model puts them close together.
+
+**Query tools**
+
+| Tool | Returns |
+| --- | --- |
+| `lookup_concept(name, module_id?)` | Short definition, version in the current module, one line per difference in other modules |
+| `compare_concept(concept_id, module_a, module_b)` | Side-by-side of two contexts |
+| `related_concepts(concept_id, type?)` | Related concepts, e.g. prerequisites |
+
+**Against context rot**
+
+- Only the module’s table of contents, the current section and that section’s concept list stay in the context permanently (a few hundred tokens).
+- Tool responses are short and have a hard upper limit.
+- Search is hybrid (full text + vectors), because pure vector search often misses on technical terms and notation.
+- Prefetch: when a section is opened, the core preloads the contexts of its concepts. With voice this saves a tool round trip mid-sentence.
+
+## Code mode and background agent
+
+Data-heavy queries are written by a background agent as a short script against a typed API. Only the final result enters the context, not the intermediate results.
+
+**Example:** find weak concepts that appear in several modules, in one round trip instead of 20 tool calls:
+
+```ts
+const cards = await kb.listCards({ module: "analysis", due: true });
+const concepts = await Promise.all(
+  [...new Set(cards.map(c => c.conceptId))].map(id => kb.getConcept(id))
+);
+return concepts
+  .filter(c => c.contexts.length > 1 && c.retention < 0.7)
+  .map(c => ({ id: c.id, name: c.name, modules: c.contexts.map(x => x.module) }));
+```
+
+**Building blocks**
+
+- **API:** TypeScript types with doc comments are generated from the tools and passed as the description of `run_code(code)`.
+- **Sandbox:** Deno subprocess without permissions, or QuickJS as WASM. No network, no file system, only the `kb.*` bindings via RPC. Limits on time, memory and size of the return value.
+- **Writes only as proposals:** Read calls run freely. Write calls (`updateCard`, `mergeConcepts`, `deleteCard`) produce a diff that the frontend shows and the user confirms.
+
+**Split with voice:** Realtime speech models are optimized for speaking and write worse code with more latency mid-conversation. The voice model therefore only uses fast direct tools and delegates everything else via `ask_knowledge(question)` to the background agent (a strong text model with `run_code`). Meanwhile it bridges the wait verbally. In text chat you talk to the same agent directly.
+
+## Visualizations
+
+Visualizations run on two levels: fixed app UI declaratively, and arbitrary interactive visuals as HTML in a sandbox that the agent drives through a manifest.
+
+**Level 1: declarative app UI.** Flashcard, quiz view, before/after diff and concept comparison come from a fixed component catalog (A2UI or a small catalog of our own). These parts are fast and consistent. A2UI is not suited for arbitrary drawings, because it deliberately executes no code and only knows registered components.
+
+**Level 2: visuals as HTML in a sandbox.** Simulations, animations and diagrams run as HTML in a sandboxed iframe. Communication follows the MCP Apps standard (JSON-RPC 2.0 over postMessage, SDK `@modelcontextprotocol/ext-apps`). This lets the visuals be used in other hosts later.
+
+Every visual ships a manifest through which the agent drives it generically:
+
+```json
+{
+  "id": "gradient-descent-2d",
+  "concepts": ["gradient", "learning-rate"],
+  "params":  { "lr": { "min": 0.001, "max": 1, "default": 0.1 } },
+  "steps":   ["start", "first-step", "oscillation", "convergence"],
+  "anchors": ["loss-surface", "current-point", "gradient-arrow"]
+}
+```
+
+The model speaks and meanwhile calls `goto_step("oscillation")` and `highlight("gradient-arrow")`. In the other direction the visual reports user actions (“learning rate set to 0.9”) back over the bridge.
+
+Text inside a visual (labels, step names) comes from the visual’s own message table and follows the active locale; IDs such as step and anchor names stay language-neutral.
+
+**Runtime in the iframe:** A curated library instead of free-form HTML, plus `harness.js` for manifest, steps, anchors and bridge.
+
+| Purpose | Library |
+| --- | --- |
+| Math, graphs | Mafs or JSXGraph, KaTeX for formulas |
+| Data, charts | D3 |
+| 3D | Three.js |
+| Animation | GSAP or Motion |
+| Physics | Matter.js |
+| Structure diagrams | Mermaid |
+
+**Pre-generate instead of live:** Generating a simulation takes seconds to minutes.
+
+1. During ingestion the background agent creates a visual per section or concept and attaches it to the concept. That makes it reusable in every module.
+2. Playwright renders it headless, collects console errors and takes screenshots per step. A vision model reviews them; on errors a correction loop runs. Then the user approves it.
+3. Live, the voice model only calls finished visuals. If one is missing, it is generated in the background while the conversation continues.
+
+## Flashcards and learning
+
+Every session produces flashcards bound to concepts. Review follows FSRS, in two phases: edit and quiz.
+
+**Creation:** During or after a session the core sends the transcript asynchronously to a text model. It produces cards with front, back, `concept_id`, `context_id`, source section and tags. Because cards hang off concepts, cross-module cards are possible too (“How does X differ between module A and B?”).
+
+**Review:** The FSRS algorithm (e.g. `py-fsrs` or a TS port) computes from the learning history when a card is due, per concept context. This makes it visible that you know a concept well in one module but not in another.
+
+**Two modes with their own prompt and tool set**
+
+| Mode | Tools |
+| --- | --- |
+| Edit | `list_cards`, `show_card`, `update_card`, `create_card`, `delete_card`, `merge_cards` |
+| Quiz | `next_due_card`, `show_card(hidden_back)`, `reveal_card`, `grade_card(again\|hard\|good\|easy)` |
+| Both | `set_mode(edit\|quiz)` |
+
+- **Quizzing:** The model asks the question by voice, grades the free answer and turns it into an FSRS rating. The user can override the rating by click or sentence, because models tend to grade too generously.
+- **Editing by voice:** Every change appears as before/after and is only saved after confirmation, so speech recognition errors cannot destroy cards.
+
+**Learning Hub (usable without an AI session)**
+
+- Flashcard overview and due reviews, also quizzable the classic way without AI
+- Concept browser with all contexts and links to the sources
+- Raw material area with upload and ingestion status per document
+- Review queue: uncertain formulas, concept assignments and new visuals for approval
+
+## Internationalization (i18n)
+
+English is the source language for code, docs, mockups and interface strings. The interface is localized; learning content is not.
+
+| Layer | Approach |
+| --- | --- |
+| Interface strings | Message catalogs per locale (`en` source, `de` first translation), keyed by ID, ICU message format for plurals and variables. A library such as i18next or FormatJS in the renderer. |
+| Formatting | Dates, times, numbers, relative times and lists via `Intl` with the active locale |
+| Locale choice | Follows the operating system by default; can be overridden in settings. Stored per device, not synced. |
+| AI output | The system prompt carries the interface locale; the agent answers in it unless the learner speaks another language or asks otherwise |
+| Voice | The voice adapter passes the locale to the provider (speech recognition and synthesis language); spoken commands and ratings are matched against the active locale’s words |
+| Learning content | Material, cards, concepts and transcripts keep the language they were created in. Each card stores its `lang`. |
+| Visuals | Labels come from the visual’s message table; IDs stay language-neutral |
+| Quality | CI checks that every key in `en` exists in every shipped locale; screens are tested with the `de` locale because German strings run about 30 % longer |
+
+## Data model and sync preparation
+
+Sync comes later. These rules cost nothing today and make it easy then.
+
+| Rule | Why |
+| --- | --- |
+| UUIDv7 as the ID everywhere, no auto-increment | IDs do not collide across devices and sort by time |
+| Store source data and derived data separately | Only source data has to be synced; the rest can be recomputed on every device |
+| Learning history as an append-only event log (card, time, rating) | FSRS state is computed from it; logs from several devices merge without conflicts |
+| `updated_at`, `deleted_at`, `device_id` on editable rows | Basis for conflict resolution; soft delete instead of deleting |
+| Blobs named by hash | Existing files never have to be transferred again |
+| Store the model ID per embedding | A model switch is detectable and can be re-indexed selectively |
+
+**Source data:** Raw documents, cards, own edits, concept merges and splits, approvals, learning events.
+
+**Derived data:** Parse results, figure descriptions, embeddings, FTS index, generated visuals (these can be synced as a cache, because regenerating them is expensive).
+
+**Options for later:** SQLite sync solutions such as cr-sqlite, PowerSync or Turso, or a small sync server of our own. Blobs fit into any S3-compatible storage, including self-hosted.
+
+## Open questions and next steps
+
+**Open questions**
+
+- How many modules are typical, and how many pages of raw material per module? The effort for ingestion and entity resolution depends on it.
+- Which subjects come first (math/engineering vs. text)? That decides how important formulas and simulations are compared with text.
+- Electron or Tauri as the shell?
+- A component catalog of our own or A2UI for the declarative app UI?
+- Which local embedding model (multilinguality, size)?
+- Which i18n library (i18next or FormatJS)?
+
+**Suggested order**
+
+- [ ] Data model in SQLite (concepts, contexts, sections, cards, events, blobs) following the sync rules
+- [ ] Ingestion for a single PDF: pages, parser, figures, sections
+- [ ] Text chat with provider abstraction and the knowledge base tools, interface strings through i18n from the first screen
+- [ ] Flashcards from transcripts, FSRS, Learning Hub without AI
+- [ ] Voice adapter for Gemini Live with the screen sync tools
+- [ ] Code mode and background agent with `ask_knowledge`
+- [ ] Visual runtime with manifest, first pre-generated visuals, Playwright checks
+- [ ] German locale complete for all screens
+- [ ] Cascade adapter for fully local operation

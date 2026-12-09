@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn Harness – Design system</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+  body { background: var(--surface); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: var(--space-8); }
+  header { display: flex; align-items: baseline; gap: var(--space-4); flex-wrap: wrap; justify-content: space-between; }
+  h1 { font: var(--text-display); margin: 0; }
+  h2 { font: var(--text-title); margin: var(--space-12) 0 var(--space-4); }
+  h3 { font: var(--text-label); text-transform: uppercase; letter-spacing: .02em; color: var(--ink-muted); margin: var(--space-6) 0 var(--space-2); }
+  p, li { color: var(--ink-muted); }
+  a { color: var(--accent); }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); }
+  .sw { border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-raised); }
+  .sw i { display: block; height: 56px; border-bottom: 1px solid var(--line); }
+  .sw div { padding: var(--space-2) var(--space-3); font: var(--text-small); }
+  .sw code { display: block; font: var(--text-mono); font-size: 11px; color: var(--ink-muted); }
+  .comp { border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; background: var(--surface); }
+  .comp iframe { display: block; width: 100%; border: 0; }
+  .comp p { margin: 0; padding: var(--space-2) var(--space-4); border-top: 1px solid var(--line); font: var(--text-small); background: var(--surface-raised); }
+  .theme { font: inherit; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Learn Harness · Design system</h1>
+    <span><a href="README.md">Brand book (README.md)</a> · <a href="../mockups/index.html">Views</a> · <button class="lh-btn lh-btn-sm theme" type="button">Switch theme</button></span>
+  </header>
+
+  <div class="comp" style="margin-top:var(--space-6)"><iframe src="components/Cover/preview.html" title="Cover" style="height:288px"></iframe></div>
+
+  <h2>Color</h2>
+  <p>Values come from <code>tokens.json</code> → <code>tokens.css</code>. Meaning and rules are in the README.</p>
+  <div class="swatches" id="swatches"></div>
+
+  <h2>Components</h2>
+  <h3>Actions</h3>
+  <div class="comp"><iframe src="components/Button/preview.html" title="Button" style="height:76px"></iframe><p><a href="components/Button/README.md">Button</a></p></div>
+  <h3>Knowledge</h3>
+  <div class="comp"><iframe src="components/ConceptChip/preview.html" title="ConceptChip" style="height:76px"></iframe><p><a href="components/ConceptChip/README.md">ConceptChip</a></p></div>
+  <h3>Learning</h3>
+  <div class="comp"><iframe src="components/Flashcard/preview.html" title="Flashcard" style="height:360px"></iframe><p><a href="components/Flashcard/README.md">Flashcard</a></p></div>
+  <div class="comp" style="margin-top:var(--space-3)"><iframe src="components/RatingBar/preview.html" title="RatingBar" style="height:96px"></iframe><p><a href="components/RatingBar/README.md">RatingBar</a></p></div>
+  <h3>AI proposals</h3>
+  <div class="comp"><iframe src="components/ProposalDiff/preview.html" title="ProposalDiff" style="height:210px"></iframe><p><a href="components/ProposalDiff/README.md">ProposalDiff</a></p></div>
+  <h3>Voice</h3>
+  <div class="comp"><iframe src="components/VoiceBar/preview.html" title="VoiceBar" style="height:150px"></iframe><p><a href="components/VoiceBar/README.md">VoiceBar</a></p></div>
+</div>
+<script>
+  const names = ["surface","surface-raised","surface-sunken","line","line-strong","ink","ink-muted","accent","on-accent","accent-soft","live","on-live","live-soft","concept","concept-soft","rate-again","rate-hard","rate-good","rate-easy","diff-add","diff-remove"];
+  const box = document.getElementById("swatches");
+  function render() {
+    const cs = getComputedStyle(document.documentElement);
+    box.innerHTML = names.map(n => `<div class="sw"><i style="background:var(--${n})"></i><div>${n}<code>${cs.getPropertyValue("--" + n).trim()}</code></div></div>`).join("");
+  }
+  render();
+  // Switch theme, including inside the preview iframes
+  document.querySelector(".theme").addEventListener("click", () => {
+    const root = document.documentElement;
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    const next = dark ? "light" : "dark";
+    root.dataset.theme = next;
+    document.querySelectorAll("iframe").forEach(f => { try { f.contentDocument.documentElement.dataset.theme = next; } catch (e) {} });
+    render();
+  });
+</script>
+</body>
+</html>

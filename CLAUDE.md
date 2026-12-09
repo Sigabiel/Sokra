@@ -1,0 +1,31 @@
+# Sokra
+
+Learning harness: understand study material with an AI (voice or text), then consolidate it with spaced repetition (FSRS). Working name in the drafts: “Learn Harness”.
+
+## Language and i18n
+
+- Write code, comments, docs, commit messages, PR descriptions and mockups in **English**.
+- The app is internationalized. English (`en`) is the source locale, German (`de`) the first translation. Never hard-code user-facing strings in app code; use message keys. Details in `docs/architecture.md` (Internationalization) and `docs/design-system/README.md` (Voice and language, i18n).
+
+## Architecture
+
+`docs/architecture.md` is the architecture concept (stack, providers, voice, ingestion, knowledge base, i18n, sync). Read it before implementation work and keep it up to date when decisions are made.
+
+## Design: where things live
+
+- `docs/design-system/README.md` – brand book: principles, voice, i18n, color rules, typography, layout. Read before any design work.
+- `docs/design-system/tokens.json` – single source for color, type, spacing, radii, shadows (light and dark).
+- `docs/design-system/tokens.css` – generated. After every change to `tokens.json`: `python3 scripts/build-tokens.py`.
+- `docs/design-system/components.css` – components as CSS classes with the `lh-` prefix. One preview per component in `components/<Name>/preview.html`, description in `components/<Name>/README.md`.
+- `docs/mockups/*.html` – one file per view, 1440 px wide, static HTML without a build step. `docs/mockups/index.html` shows all of them; `docs/mockups/flow.html` shows the UI flow.
+
+## Building and changing mockups
+
+- Every mockup is a self-contained HTML file. No framework, no bundler, no external scripts. Google Fonts is the only external resource.
+- Color, spacing and type come from the design system. For new mockups include `../design-system/tokens.css` and `../design-system/components.css` and use `var(--…)` and `lh-` classes instead of fixed hex values. (The six imported views still have values hard-coded; switch them to tokens when reworking them.)
+- Views link to each other with relative paths (`Session.html`) so they work the same locally and on GitHub Pages.
+- Content is realistic, in English, in the voice from the brand book (direct, no exclamation marks, no emojis). Leave room for German strings, which run about 30 % longer.
+- New view: create the file in `docs/mockups/`, add a tile in `docs/mockups/index.html`, and add a node in `SCREENS` plus its transitions in `FLOWS` in `docs/mockups/flow.html`.
+- New link between views: also add it as a transition in `FLOWS` (flow.html) so the UI flow stays correct.
+- New component: classes in `components.css`, a folder under `components/` with `preview.html` and `README.md`, an entry in `docs/design-system/index.html`.
+- To check, take a screenshot with Playwright (Chromium is preinstalled in the cloud container), e.g. `python3 -m http.server -d docs 8000` and open the page.

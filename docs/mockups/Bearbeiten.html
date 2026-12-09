@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit cards</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B6E69}a:hover{color:#08524E}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:#1A1C19;text-decoration:none;font-size:14px;line-height:20px}
+.nav:hover{background:#E4E0D7;color:#1A1C19}
+.nav.on{background:#D8EEEA;font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:18px;font-weight:500;padding:3px 8px;border-radius:6px;background:#F5E9CC;color:#8A5A00;white-space:nowrap}
+.btn{font:inherit;font-size:14px;line-height:20px;font-weight:500;min-height:36px;padding:0 16px;border-radius:10px;border:1px solid #84877E;background:#FFFFFF;color:#1A1C19;display:inline-flex;align-items:center;gap:8px;cursor:pointer;text-decoration:none;box-sizing:border-box}
+.btn:hover{background:#EFECE5;color:#1A1C19}
+.btn.p{background:#0B6E69;border-color:#0B6E69;color:#FFFFFF}
+.btn.s{min-height:28px;font-size:13px;padding:0 12px;border-radius:6px}
+.btn.g{border-color:transparent;background:transparent;color:#5E6259}
+.panel{background:#FFFFFF;border:1px solid #DEDAD0;border-radius:10px}
+.lbl{font-size:12px;line-height:16px;font-weight:500;color:#5E6259;letter-spacing:.02em;text-transform:uppercase}
+</style>
+</head>
+<body>
+<div style="display:flex;flex-wrap:wrap;min-height:960px;background:#F7F5F0;color:#1A1C19;font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:15px;line-height:22px">
+<nav aria-label="Main navigation" style="flex:0 1 232px;box-sizing:border-box;padding:20px 12px;border-right:1px solid #DEDAD0;background:#EFECE5;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:10px;padding:0 10px 16px"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#0B6E69"/><g transform="translate(0,2)"><rect x="4" y="10.0" width="2" height="4" rx="1" fill="#F7F5F0"/><rect x="8" y="7.0" width="2" height="10" rx="1" fill="#F7F5F0"/><rect x="12" y="5.0" width="2" height="14" rx="1" fill="#F7F5F0"/><rect x="16" y="8.0" width="2" height="8" rx="1" fill="#F7F5F0"/><rect x="20" y="6.0" width="2" height="12" rx="1" fill="#F7F5F0"/></g></svg><span style="font-weight:600;font-size:16px">Learn Harness</span></div>
+<a class="nav" href="Main.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Learning Hub</span></a><a class="nav" href="Session.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Sessions</span></a><a class="nav on" href="Quiz.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg><span>Flashcards</span></a><a class="nav" href="Konzepte.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.3 7l7.4.6M7.2 8.2l2 7.4M16.6 10l-5 6.3"/></svg><span>Concepts</span></a><a class="nav" href="Material.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Raw material</span></a>
+<div class="lbl" style="padding:20px 10px 6px">Modules · due</div>
+<a class="nav" href="Konzepte.html"><span style="width:8px;height:8px;border-radius:2px;background:#8A5A00"></span><span style="flex:1">Analysis II</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5E6259">18</span></a><a class="nav" href="Konzepte.html"><span style="width:8px;height:8px;border-radius:2px;background:#8A5A00"></span><span style="flex:1">Machine Learning</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5E6259">21</span></a><a class="nav" href="Konzepte.html"><span style="width:8px;height:8px;border-radius:2px;background:#8A5A00"></span><span style="flex:1">Linear Algebra</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5E6259">3</span></a>
+<div style="flex:1"></div>
+<div style="padding:10px;border-top:1px solid #DEDAD0;margin-top:16px;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:18px">
+<span style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:#067647"></span>Gemini Live connected</span>
+<span style="color:#5E6259">Local · nothing synced</span>
+</div>
+</nav>
+<main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:24px 32px;display:flex;flex-direction:column;gap:20px">
+<header style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
+<div><p style="margin:0;font-size:13px;line-height:18px;color:#5E6259">Cards from session “Gradient descent” · yesterday</p><h1 style="margin:0;font-size:22px;line-height:28px;font-weight:600">Review and edit cards</h1></div>
+<div style="display:flex;gap:12px;flex-wrap:wrap"><a class="btn" href="Session.html" style="border-color:#C2410C;color:#C2410C"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Edit by voice</a><button type="button" class="btn p"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Accept all 8</button></div>
+</header>
+<div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
+<section class="panel" aria-label="Cards" style="flex:1 1 380px;min-width:0;overflow:hidden">
+<div style="display:flex;justify-content:space-between;padding:12px 16px"><span class="lbl">8 cards</span><span style="font-size:12px;line-height:16px;color:#5E6259">Order as discussed</span></div>
+<ul style="list-style:none;margin:0;padding:0">
+<li style="display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-top:1px solid #DEDAD0;background:#FFFFFF"><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px"><span style="font-family:'Source Serif 4',Georgia,serif;font-size:15px;line-height:22px">What is the update rule of gradient descent?</span><span style="display:flex;gap:8px;align-items:center"><span class="chip" style="font-size:12px;padding:1px 6px">Gradient</span></span></span><span style="font-size:12px;line-height:16px;font-weight:500;color:#0B6E69;background:#D8EEEA;padding:2px 8px;border-radius:999px;white-space:nowrap">new</span></li>
+<li style="display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-top:1px solid #DEDAD0;background:#D8EEEA"><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px"><span style="font-family:'Source Serif 4',Georgia,serif;font-size:15px;line-height:22px">What does the learning rate control in gradient descent?</span><span style="display:flex;gap:8px;align-items:center"><span class="chip" style="font-size:12px;padding:1px 6px">Learning rate</span></span></span><span style="font-size:12px;line-height:16px;font-weight:500;color:#9A4A00;background:#F5E9CC;padding:2px 8px;border-radius:999px;white-space:nowrap">Proposal</span></li>
+<li style="display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-top:1px solid #DEDAD0;background:#FFFFFF"><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px"><span style="font-family:'Source Serif 4',Georgia,serif;font-size:15px;line-height:22px">Why does the negative gradient point in the direction of steepest descent?</span><span style="display:flex;gap:8px;align-items:center"><span class="chip" style="font-size:12px;padding:1px 6px">Gradient</span></span></span><span style="font-size:12px;line-height:16px;font-weight:500;color:#5E6259;background:#EFECE5;padding:2px 8px;border-radius:999px;white-space:nowrap">reviewed</span></li>
+<li style="display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-top:1px solid #DEDAD0;background:#FFFFFF"><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px"><span style="font-family:'Source Serif 4',Georgia,serif;font-size:15px;line-height:22px">Under which condition on η does the method converge (Theorem 4.4)?</span><span style="display:flex;gap:8px;align-items:center"><span class="chip" style="font-size:12px;padding:1px 6px">Lipschitz continuity</span></span></span><span style="font-size:12px;line-height:16px;font-weight:500;color:#0B6E69;background:#D8EEEA;padding:2px 8px;border-radius:999px;white-space:nowrap">new</span></li>
+<li style="display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-top:1px solid #DEDAD0;background:#FFFFFF"><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px"><span style="font-family:'Source Serif 4',Georgia,serif;font-size:15px;line-height:22px">How do you spot a learning rate that is too large in a contour plot?</span><span style="display:flex;gap:8px;align-items:center"><span class="chip" style="font-size:12px;padding:1px 6px">Learning rate</span></span></span><span style="font-size:12px;line-height:16px;font-weight:500;color:#0B6E69;background:#D8EEEA;padding:2px 8px;border-radius:999px;white-space:nowrap">new</span></li>
+<li style="display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-top:1px solid #DEDAD0;background:#FFFFFF"><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px"><span style="font-family:'Source Serif 4',Georgia,serif;font-size:15px;line-height:22px">How does η in Analysis II differ from the learning rate in ML?</span><span style="display:flex;gap:8px;align-items:center"><span class="chip" style="font-size:12px;padding:1px 6px">Learning rate</span></span></span><span style="font-size:12px;line-height:16px;font-weight:500;color:#0B6E69;background:#D8EEEA;padding:2px 8px;border-radius:999px;white-space:nowrap">new</span></li>
+</ul>
+</section>
+<section aria-label="Proposals" style="flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:17px;line-height:24px;font-weight:600">2 open proposals</h2><span style="font-size:12px;line-height:16px;color:#5E6259">nothing is saved without you</span></div>
+<div class="panel" style="overflow:hidden">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #DEDAD0;font-size:13px;line-height:18px"><span><span style="font-weight:600">Proposal:</span> Change back</span><span style="font-size:12px;line-height:16px;color:#5E6259">by voice · just now</span></div>
+<div style="padding:16px;font-family:'Source Serif 4',Georgia,serif;font-size:16px;line-height:26px">The learning rate determines <span style="background:#FBE0DD;text-decoration:line-through;border-radius:3px;padding:0 2px">how often</span> <span style="background:#DDF3E4;border-radius:3px;padding:0 2px">how far</span> the algorithm moves along the negative gradient in each step. <span style="background:#DDF3E4;border-radius:3px;padding:0 2px">Too large: oscillation, too small: slow convergence.</span></div>
+<div style="display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;background:#EFECE5"><button type="button" class="btn s g">Discard</button><button type="button" class="btn s p">Accept</button></div>
+</div>
+<div class="panel" style="overflow:hidden">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #DEDAD0;font-size:13px;line-height:18px"><span><span style="font-weight:600">Proposal:</span> Merge concepts</span><span style="font-size:12px;line-height:16px;color:#5E6259">Code mode · background agent</span></div>
+<div style="padding:16px;font-family:'Source Serif 4',Georgia,serif;font-size:16px;line-height:26px"><span style="font-family:'IBM Plex Sans',sans-serif;font-size:14px;line-height:22px;display:flex;flex-direction:column;gap:10px"><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="chip">Step size η</span><span style="color:#5E6259">Analysis II</span><span aria-hidden="true">+</span><span class="chip">Learning Rate</span><span style="color:#5E6259">Machine Learning</span></span><span>One concept “Learning rate” with two contexts. 3 cards and 1 visual will be moved.</span></span></div>
+<div style="display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;background:#EFECE5"><button type="button" class="btn s g">Keep separate</button><button type="button" class="btn s p">Merge</button></div>
+</div>
+<div style="display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:10px;border:1px dashed #84877E;font-size:13px;line-height:18px;color:#5E6259"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Say for example “Make card 5 shorter” or “Delete the duplicate card about the update rule”.</span></div>
+</section>
+</div>
+</main>
+</div>
+</body>
+</html>

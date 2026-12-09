@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../components.css">
+<title>Learn Harness</title>
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--surface); color:var(--ink); font-family:var(--font-sans); overflow:hidden; }
+  .cover { position:relative; height:288px; overflow:hidden; }
+  .art { position:absolute; top:0; left:480px; width:480px; height:288px; overflow:hidden; }
+  .art svg { display:block; width:480px; height:288px; }
+  .brand { fill:var(--accent); }
+  .concept { fill:var(--concept); }
+  .deep { fill:var(--ink); }
+  .live { fill:var(--live); }
+  .cut { fill:var(--surface); }
+  .words { position:absolute; left:var(--space-8); bottom:var(--space-8); max-width:440px; }
+  .name { margin:0; font-size:96px; line-height:.95; font-weight:600; letter-spacing:-.025em; color:var(--ink); }
+  .tag { margin:var(--space-3) 0 0 4px; font-size:14px; line-height:20px; color:var(--ink-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      accent 128x232 slab bled off the top (primary action colour, the brand) · concept 96x104 bled off the top · ink 336x112 bleeding off the right edge · live 64x24 pill once (it only ever means "voice is on") — about 35% of 960x288
+  arrangement one tall accent slab with satellites; accent, ink bottoms on one line at y=216, space-4 gutters
+  pattern     literal motif: a voice waveform, from "Live is unmistakable" — pills at a space-4 pitch cut out of the ink block in surface
+  scales      gutters space-4; pitch space-4; pill width space-2 with rx half of it; corners radius-lg; live pill rx half its height
+-->
+<rect class="brand" x="16" y="-16" width="128" height="232" rx="16"/>
+<rect class="concept" x="160" y="-16" width="96" height="104" rx="16"/>
+<rect class="deep" x="160" y="104" width="336" height="112" rx="16"/>
+<rect class="cut" x="184" y="152" width="8" height="16" rx="4"/>
+<rect class="cut" x="200" y="144" width="8" height="32" rx="4"/>
+<rect class="cut" x="216" y="136" width="8" height="48" rx="4"/>
+<rect class="cut" x="232" y="148" width="8" height="24" rx="4"/>
+<rect class="cut" x="248" y="128" width="8" height="64" rx="4"/>
+<rect class="cut" x="264" y="140" width="8" height="40" rx="4"/>
+<rect class="cut" x="280" y="120" width="8" height="80" rx="4"/>
+<rect class="cut" x="296" y="132" width="8" height="56" rx="4"/>
+<rect class="cut" x="312" y="144" width="8" height="32" rx="4"/>
+<rect class="cut" x="328" y="124" width="8" height="72" rx="4"/>
+<rect class="cut" x="344" y="136" width="8" height="48" rx="4"/>
+<rect class="cut" x="360" y="148" width="8" height="24" rx="4"/>
+<rect class="cut" x="376" y="132" width="8" height="56" rx="4"/>
+<rect class="cut" x="392" y="140" width="8" height="40" rx="4"/>
+<rect class="cut" x="408" y="152" width="8" height="16" rx="4"/>
+<rect class="cut" x="424" y="144" width="8" height="32" rx="4"/>
+<rect class="cut" x="440" y="148" width="8" height="24" rx="4"/>
+<rect class="cut" x="456" y="156" width="8" height="8" rx="4"/>
+<rect class="live" x="16" y="232" width="64" height="24" rx="12"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">Learn<br>Harness</h1>
+<p class="tag">Talk through the material. See what is being discussed. Keep it.</p>
+</div>
+</div>
+</body>
+</html>

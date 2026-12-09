@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn Harness – UI flow</title>
+<link rel="stylesheet" href="../design-system/tokens.css">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; background: var(--surface-sunken); color: var(--ink); font: var(--text-body); }
+  header { padding: var(--space-8) var(--space-8) var(--space-2); display: flex; align-items: baseline; gap: var(--space-4); flex-wrap: wrap; }
+  h1 { font: var(--text-display); margin: 0; }
+  h2 { font: var(--text-title); margin: var(--space-12) 0 var(--space-4); }
+  header p, .hint { margin: 0; color: var(--ink-muted); }
+  a { color: var(--accent); }
+  .hint { padding: 0 var(--space-8); font: var(--text-small); }
+
+  .scroll { overflow: auto; padding: var(--space-6) var(--space-8) var(--space-8); }
+  .canvas { position: relative; width: 1400px; height: 1340px; }
+  svg.edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .edge { fill: none; stroke: var(--line-strong); stroke-width: 1.5; transition: stroke .15s, opacity .15s; }
+  .edge.back { stroke-dasharray: 5 4; }
+  .canvas.focus .edge, .canvas.focus .elabel { opacity: .12; }
+  .canvas.focus .edge.on { opacity: 1; stroke: var(--accent); stroke-width: 2; }
+  .canvas.focus .elabel.on { opacity: 1; border-color: var(--accent); color: var(--ink); }
+  .elabel { position: absolute; z-index: 2; transform: translate(-50%, -50%); font: var(--text-label); white-space: nowrap; padding: 2px 8px; border-radius: var(--radius-pill); border: 1px solid var(--line); background: var(--surface-raised); color: var(--ink-muted); transition: opacity .15s; }
+
+  .node { position: absolute; width: 360px; display: flex; flex-direction: column; gap: var(--space-2); text-decoration: none; color: inherit; }
+  .node .head { display: flex; align-items: baseline; gap: var(--space-2); }
+  .node .head span { font: var(--text-heading); }
+  .node .head small { font: var(--text-mono); font-size: 11px; color: var(--ink-muted); }
+  .node .start { font: var(--text-label); color: var(--on-accent); background: var(--accent); padding: 1px 6px; border-radius: var(--radius-sm); }
+  .frame { --s: .25; width: calc(1440px * var(--s)); height: calc(var(--h) * var(--s)); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+  .frame iframe { width: 1440px; height: var(--h); border: 0; transform: scale(var(--s)); transform-origin: 0 0; pointer-events: none; }
+  .node:hover .frame, .node:focus-visible .frame, .node.on .frame { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .node:focus-visible { outline: none; }
+
+  .table-wrap { padding: 0 var(--space-8) var(--space-12); max-width: 1000px; }
+  table { border-collapse: collapse; width: 100%; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
+  th, td { text-align: left; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); font: var(--text-small); vertical-align: top; }
+  th { font: var(--text-label); text-transform: uppercase; letter-spacing: .02em; color: var(--ink-muted); background: var(--surface-sunken); }
+  td:last-child { color: var(--ink-muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>UI flow</h1>
+  <p>Which view leads to which. Hover a view to see only its transitions, click to open it. · <a href="index.html">All views</a> · <a href="../design-system/index.html">Design system</a></p>
+</header>
+<p class="hint">Solid: forward in the learning flow. Dashed: jump back to the source or the conversation. The sidebar leads from every view to Learning Hub, Sessions, Flashcards, Concepts and Raw material; those paths are not drawn.</p>
+
+<div class="scroll">
+  <div class="canvas" id="canvas">
+    <svg class="edges" id="edges" aria-hidden="true">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+      </defs>
+    </svg>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <h2>Transitions</h2>
+  <table>
+    <thead><tr><th>From</th><th>To</th><th>Trigger</th><th>Where on screen</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+
+<script>
+// Source of truth for the flow. When adding a view or a link in a mockup,
+// add it here: a node in SCREENS, a transition in FLOWS.
+const SCREENS = {
+  Main:       { title: "Learning Hub",       h: 1120, x: 0,    y: 500, start: true },
+  Material:   { title: "Raw material",        h: 960,  x: 520,  y: 170 },
+  Session:    { title: "Session with voice",  h: 960,  x: 520,  y: 550 },
+  Konzepte:   { title: "Concept browser",    h: 960,  x: 520,  y: 930 },
+  Quiz:       { title: "Quiz",               h: 960,  x: 1040, y: 350 },
+  Bearbeiten: { title: "Edit cards",  h: 960,  x: 1040, y: 810 },
+};
+
+// back: true = jump back (dashed). route: [start side, end side] forces the path
+// around other views (t, b, l, r). at: position of the label on the curve (0–1).
+const FLOWS = [
+  { from: "Main",       to: "Material",   label: "Upload material",        where: "Header; “Compare” under To review" },
+  { from: "Main",       to: "Session",    label: "Continue learning",      where: "Continue learning card (text or voice), Recent sessions" },
+  { from: "Main",       to: "Konzepte",   label: "Open module",            where: "Module tiles; “View” on a new concept" },
+  { from: "Main",       to: "Quiz",       label: "Start review",           where: "Primary button in the header", route: ["t", "t"] },
+  { from: "Main",       to: "Bearbeiten", label: "Review cards",           where: "“Edit” on 12 new cards from a session", route: ["b", "b"] },
+  { from: "Session",    to: "Bearbeiten", label: "Queued cards",           where: "Note in the conversation: “2 cards … View”" },
+  { from: "Session",    to: "Material",   label: "Open original",          where: "Header of the source panel", back: true },
+  { from: "Konzepte",   to: "Quiz",       label: "Quiz cards",             where: "Primary button on the concept", at: 0.75 },
+  { from: "Konzepte",   to: "Bearbeiten", label: "Edit concept",           where: "“Edit” button" },
+  { from: "Konzepte",   to: "Session",    label: "Source / visual",        where: "“Sources” per module; visual “Open”", back: true },
+  { from: "Quiz",       to: "Session",    label: "Go to source",           where: "Source reference on the flashcard", back: true },
+  { from: "Bearbeiten", to: "Session",    label: "Edit by voice",          where: "Header", back: true },
+];
+
+const W = 360, S = 0.25, HEAD = 30;
+const canvas = document.getElementById("canvas");
+const svg = document.getElementById("edges");
+const NS = "http://www.w3.org/2000/svg";
+
+// Nodes
+for (const [id, n] of Object.entries(SCREENS)) {
+  const a = document.createElement("a");
+  a.className = "node"; a.href = id + ".html"; a.dataset.id = id;
+  a.style.left = n.x + "px"; a.style.top = n.y + "px";
+  a.innerHTML = `<div class="head">${n.start ? '<b class="start">Start</b>' : ""}<span>${n.title}</span><small>${id}.html</small></div>
+    <div class="frame" style="--h:${n.h}px"><iframe src="${id}.html" title="${n.title}" loading="lazy" tabindex="-1"></iframe></div>`;
+  canvas.appendChild(a);
+  n.box = { x: n.x, y: n.y + HEAD, w: W, h: n.h * S };
+}
+
+// Anchor points: pick a side by relative position, spread several edges along a side
+function side(a, b) {
+  const dx = (b.x + b.w / 2) - (a.x + a.w / 2), dy = (b.y + b.h / 2) - (a.y + a.h / 2);
+  if (Math.abs(dx) > 200) return dx > 0 ? ["r", "l"] : ["l", "r"];
+  return dy > 0 ? ["b", "t"] : ["t", "b"];
+}
+const ports = {};
+FLOWS.forEach((f, i) => {
+  const [s1, s2] = f.route || side(SCREENS[f.from].box, SCREENS[f.to].box);
+  f.ps = s1; f.pt = s2;
+  (ports[f.from + s1] ||= []).push({ i, end: "s", other: f.to });
+  (ports[f.to + s2] ||= []).push({ i, end: "t", other: f.from });
+});
+function pt(id, s, k, n) {
+  const b = SCREENS[id].box, t = (k + 1) / (n + 1);
+  if (s === "r") return [b.x + b.w, b.y + b.h * t];
+  if (s === "l") return [b.x, b.y + b.h * t];
+  if (s === "b") return [b.x + b.w * t, b.y + b.h];
+  return [b.x + b.w * t, b.y - HEAD];
+}
+for (const [key, list] of Object.entries(ports)) {
+  const id = key.slice(0, -1), s = key.slice(-1);
+  // sort by the position of the other end so edges cross less
+  const vert = s === "l" || s === "r";
+  list.sort((p, q) => vert ? SCREENS[p.other].y - SCREENS[q.other].y : SCREENS[p.other].x - SCREENS[q.other].x);
+  list.forEach((p, k) => { FLOWS[p.i][p.end === "s" ? "a" : "b"] = pt(id, s, k, list.length); });
+}
+const dir = { r: [1, 0], l: [-1, 0], b: [0, 1], t: [0, -1] };
+
+FLOWS.forEach(f => {
+  const [x1, y1] = f.a, [x2, y2] = f.b;
+  const c = Math.max(60, Math.hypot(x2 - x1, y2 - y1) * 0.4);
+  const c1 = [x1 + dir[f.ps][0] * c, y1 + dir[f.ps][1] * c];
+  const c2 = [x2 + dir[f.pt][0] * c, y2 + dir[f.pt][1] * c];
+  const p = document.createElementNS(NS, "path");
+  p.setAttribute("d", `M${x1} ${y1} C${c1} ${c2} ${x2} ${y2}`);
+  p.setAttribute("class", "edge" + (f.back ? " back" : ""));
+  p.setAttribute("marker-end", "url(#arr)");
+  svg.appendChild(p); f.path = p;
+  // Label on the curve
+  const m = p.getPointAtLength(p.getTotalLength() * (f.at ?? 0.5));
+  const l = document.createElement("span");
+  l.className = "elabel"; l.textContent = f.label;
+  l.style.left = m.x + "px"; l.style.top = m.y + "px";
+  canvas.appendChild(l); f.lab = l;
+});
+
+// Hover: show only the transitions of this view
+canvas.querySelectorAll(".node").forEach(n => {
+  const on = () => {
+    canvas.classList.add("focus"); n.classList.add("on");
+    FLOWS.forEach(f => { const hit = f.from === n.dataset.id || f.to === n.dataset.id; f.path.classList.toggle("on", hit); f.lab.classList.toggle("on", hit); });
+  };
+  const off = () => { canvas.classList.remove("focus"); n.classList.remove("on"); };
+  n.addEventListener("mouseenter", on); n.addEventListener("focus", on);
+  n.addEventListener("mouseleave", off); n.addEventListener("blur", off);
+});
+
+// Table
+document.getElementById("rows").innerHTML = FLOWS.map(f =>
+  `<tr><td><a href="${f.from}.html">${SCREENS[f.from].title}</a></td><td><a href="${f.to}.html">${SCREENS[f.to].title}</a></td><td>${f.label}</td><td>${f.where}</td></tr>`).join("");
+</script>
+</body>
+</html>
