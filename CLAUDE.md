@@ -11,6 +11,12 @@ Learning harness: understand study material with an AI (voice or text), then con
 
 `docs/architecture.md` is the architecture concept (stack, providers, voice, ingestion, knowledge base, i18n, sync). Read it before implementation work and keep it up to date when decisions are made. `docs/implementation-plan.md` holds the stack decisions, repo layout and milestones; each milestone is its own PR, and Ben tests and reviews each one before the next starts.
 
+## App code
+
+- pnpm workspace: `apps/web` (React + Vite), `apps/server` (Hono, binds to 127.0.0.1 only), `packages/shared` (types shared by both). `pnpm dev` runs both; the web dev server proxies `/api` to the server.
+- Before pushing, run `pnpm ci` (Biome, typecheck, Vitest, build). Format with `pnpm format`.
+- One milestone of `docs/implementation-plan.md` per PR.
+
 ## Design: where things live
 
 - `docs/design-system/README.md` – brand book: principles, voice, i18n, color rules, typography, layout. Read before any design work.
