@@ -1,5 +1,7 @@
 /** Types and constants shared by the web app and the server. */
 
+export * from "./api.ts";
+
 /** Every API route lives under this prefix; the web dev server proxies it to the Node server. */
 export const API_PREFIX = "/api";
 

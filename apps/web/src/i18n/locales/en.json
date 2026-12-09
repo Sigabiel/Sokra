@@ -42,5 +42,6 @@
   "settings.language.description": "Language of the interface. Learning material, cards and concepts keep the language they were written in.",
   "settings.language.label": "Interface language",
   "settings.language.system": "System default ({language})",
-  "settings.providers.later": "Providers, models and costs follow in milestone {milestone}."
+  "settings.providers.later": "Providers, models and costs follow in milestone {milestone}.",
+  "view.module.notFound": "This module does not exist or was deleted."
 }

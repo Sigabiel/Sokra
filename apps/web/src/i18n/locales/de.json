@@ -42,5 +42,6 @@
   "settings.language.description": "Sprache der Oberfläche. Lernmaterial, Karten und Konzepte bleiben in der Sprache, in der sie geschrieben sind.",
   "settings.language.label": "Sprache der Oberfläche",
   "settings.language.system": "Systemsprache ({language})",
-  "settings.providers.later": "Provider, Modelle und Kosten folgen in Meilenstein {milestone}."
+  "settings.providers.later": "Provider, Modelle und Kosten folgen in Meilenstein {milestone}.",
+  "view.module.notFound": "Dieses Modul gibt es nicht oder es wurde gelöscht."
 }

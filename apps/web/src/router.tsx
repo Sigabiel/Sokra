@@ -1,6 +1,7 @@
 import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
 import { AppSidebar } from "@/components/AppSidebar.tsx";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar.tsx";
+import { ModuleView } from "@/views/ModuleView.tsx";
 import { SettingsView } from "@/views/SettingsView.tsx";
 import {
   ConceptsView,
@@ -9,7 +10,6 @@ import {
   HubView,
   MaterialView,
   ModulesView,
-  ModuleView,
   SessionView,
 } from "@/views/shells.tsx";
 

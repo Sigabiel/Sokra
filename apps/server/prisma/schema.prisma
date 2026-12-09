@@ -1,0 +1,374 @@
+// Sokra data model. See docs/architecture.md: "Knowledge base" and "Data model and sync preparation".
+//
+// Conventions (sync rules from the architecture):
+// - IDs are UUIDv7: unique across devices and sortable by time.
+// - Source data (written by the learner or confirmed by them) carries updatedAt, deletedAt and deviceId.
+//   Rows are soft-deleted (deletedAt), never removed.
+// - Derived data (parse results, sections) can be recomputed on every device and has no sync columns.
+// - Learning history is an append-only event log; FSRS state is computed from it.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ---------- Modules: the professor's structure ----------
+
+model Module {
+  id        String    @id @default(uuid(7))
+  name      String
+  semester  String?
+  examDate  DateTime?
+  archivedAt DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  deviceId  String
+
+  outline   ModuleOutlineNode[]
+  contexts  ConceptContext[]
+  documents Document[]
+  sessions  Session[]
+}
+
+/// One chapter or section of a module's outline, as the professor structures it. Tree via parentId.
+model ModuleOutlineNode {
+  id       String  @id @default(uuid(7))
+  moduleId String
+  parentId String?
+  /// Order among siblings. Fractional, so a node can move between two others without renumbering.
+  position Float
+  title    String
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  deviceId  String
+
+  module   Module              @relation(fields: [moduleId], references: [id])
+  parent   ModuleOutlineNode?  @relation("OutlineTree", fields: [parentId], references: [id])
+  children ModuleOutlineNode[] @relation("OutlineTree")
+  terms    ModuleTerm[]
+  sections Section[]
+  sessions Session[]
+
+  @@index([moduleId, parentId, position])
+}
+
+enum LearningGoal {
+  long_term
+  until_exam
+  reference
+}
+
+/// A term in the module outline (e.g. "Step size η"), optionally linked to a concept in the knowledge base.
+model ModuleTerm {
+  id            String        @id @default(uuid(7))
+  outlineNodeId String
+  label         String
+  conceptId     String?
+  /// Null until the learner decides (new terms from ingestion arrive unassigned).
+  goal          LearningGoal?
+  position      Float
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  deviceId  String
+
+  outlineNode ModuleOutlineNode @relation(fields: [outlineNodeId], references: [id])
+  concept     Concept?          @relation(fields: [conceptId], references: [id])
+
+  @@index([outlineNodeId, position])
+  @@index([conceptId])
+}
+
+// ---------- Knowledge base: each concept once, with a form per module ----------
+
+model Concept {
+  id              String @id @default(uuid(7))
+  name            String
+  /// Alternative names, possibly in other languages: string[].
+  aliases         Json   @default("[]")
+  /// Context-free one-line definition.
+  shortDefinition String @default("")
+  lang            String
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  deviceId  String
+
+  contexts      ConceptContext[]
+  relationsFrom ConceptRelation[] @relation("RelationFrom")
+  relationsTo   ConceptRelation[] @relation("RelationTo")
+  terms         ModuleTerm[]
+  mentions      SectionMention[]
+  cards         Card[]
+}
+
+/// How a concept appears in one module: definition, notation and examples in that context.
+model ConceptContext {
+  id                  String  @id @default(uuid(7))
+  conceptId           String
+  moduleId            String
+  definitionInContext String
+  notation            String?
+  /// string[]
+  examples            Json    @default("[]")
+  /// Section IDs this context was taken from: string[].
+  sourceSectionIds    Json    @default("[]")
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  deviceId  String
+
+  concept Concept @relation(fields: [conceptId], references: [id])
+  module  Module  @relation(fields: [moduleId], references: [id])
+  cards   Card[]
+
+  @@unique([conceptId, moduleId])
+}
+
+enum ConceptRelationType {
+  prerequisite
+  is_a
+  related
+  distinct_from
+}
+
+model ConceptRelation {
+  id     String              @id @default(uuid(7))
+  fromId String
+  toId   String
+  type   ConceptRelationType
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  deviceId  String
+
+  from Concept @relation("RelationFrom", fields: [fromId], references: [id])
+  to   Concept @relation("RelationTo", fields: [toId], references: [id])
+
+  @@unique([fromId, toId, type])
+}
+
+// ---------- Raw material ----------
+
+/// A file in the blob folder, named by its content hash (sha256, hex). Existing blobs never move again.
+model Blob {
+  hash      String   @id
+  size      Int
+  mimeType  String
+  createdAt DateTime @default(now())
+
+  documents Document[]
+}
+
+enum DocumentStatus {
+  queued
+  processing
+  ready
+  failed
+}
+
+/// An uploaded script or slide deck. The file is source data; its sections are derived.
+model Document {
+  id        String         @id @default(uuid(7))
+  moduleId  String?
+  title     String
+  blobHash  String
+  pageCount Int?
+  lang      String?
+  /// Indexing state on this device (derived; each device indexes on its own).
+  status    DocumentStatus @default(queued)
+  error     String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  deviceId  String
+
+  module   Module?   @relation(fields: [moduleId], references: [id])
+  blob     Blob      @relation(fields: [blobHash], references: [hash])
+  sections Section[]
+
+  @@index([moduleId])
+}
+
+/// Derived: a section built from a document during indexing, with a stable ID. Recomputable.
+model Section {
+  id            String  @id @default(uuid(7))
+  documentId    String
+  outlineNodeId String?
+  position      Int
+  title         String
+  /// Plain text with formulas as LaTeX.
+  text          String
+  pageStart     Int
+  pageEnd       Int
+
+  createdAt DateTime @default(now())
+
+  document    Document           @relation(fields: [documentId], references: [id])
+  outlineNode ModuleOutlineNode? @relation(fields: [outlineNodeId], references: [id])
+  mentions    SectionMention[]
+
+  @@index([documentId, position])
+  @@index([outlineNodeId])
+}
+
+/// Derived: which concepts a section mentions.
+model SectionMention {
+  sectionId String
+  conceptId String
+
+  section Section @relation(fields: [sectionId], references: [id])
+  concept Concept @relation(fields: [conceptId], references: [id])
+
+  @@id([sectionId, conceptId])
+  @@index([conceptId])
+}
+
+// ---------- Sessions ----------
+
+model Session {
+  id            String    @id @default(uuid(7))
+  moduleId      String?
+  outlineNodeId String?
+  title         String
+  /// Rolling summary of older turns, so long sessions stay lean (see architecture, voice mode).
+  summary       String?
+  endedAt       DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  deviceId  String
+
+  module      Module?            @relation(fields: [moduleId], references: [id])
+  outlineNode ModuleOutlineNode? @relation(fields: [outlineNodeId], references: [id])
+  messages    Message[]
+  cards       Card[]
+
+  @@index([moduleId])
+}
+
+enum MessageRole {
+  user
+  assistant
+  tool
+}
+
+enum Channel {
+  text
+  voice
+}
+
+/// One turn of the shared transcript. Text and voice write to the same session.
+model Message {
+  id        String      @id @default(uuid(7))
+  sessionId String
+  role      MessageRole
+  channel   Channel     @default(text)
+  text      String
+  /// Tool calls and results, attachments: provider-neutral JSON.
+  parts     Json?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  deviceId  String
+
+  session Session @relation(fields: [sessionId], references: [id])
+
+  @@index([sessionId, createdAt])
+}
+
+// ---------- Flashcards and learning history ----------
+
+model Card {
+  id               String    @id @default(uuid(7))
+  conceptId        String?
+  conceptContextId String?
+  sessionId        String?
+  sourceSectionId  String?
+  front            String
+  back             String
+  /// string[]
+  tags             Json      @default("[]")
+  /// Language the card was written in; content is not translated.
+  lang             String
+  /// Set when an until-exam card passes its exam date. Retired cards are kept, not deleted.
+  retiredAt        DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  deviceId  String
+
+  concept        Concept?        @relation(fields: [conceptId], references: [id])
+  conceptContext ConceptContext? @relation(fields: [conceptContextId], references: [id])
+  session        Session?        @relation(fields: [sessionId], references: [id])
+  reviews        ReviewEvent[]
+
+  @@index([conceptId])
+  @@index([conceptContextId])
+}
+
+enum Rating {
+  again
+  hard
+  good
+  easy
+}
+
+/// Append-only: one row per review. Never updated, so logs from several devices merge without conflicts.
+model ReviewEvent {
+  id         String   @id @default(uuid(7))
+  cardId     String
+  reviewedAt DateTime @default(now())
+  rating     Rating
+  durationMs Int?
+  deviceId   String
+
+  card Card @relation(fields: [cardId], references: [id])
+
+  @@index([cardId, reviewedAt])
+}
+
+// ---------- Usage and costs (per device, never synced) ----------
+
+enum UsagePurpose {
+  chat
+  voice
+  visual
+  ingestion
+  cards
+}
+
+model UsageLog {
+  id           String       @id @default(uuid(7))
+  at           DateTime     @default(now())
+  provider     String
+  model        String
+  purpose      UsagePurpose
+  inputTokens  Int          @default(0)
+  outputTokens Int          @default(0)
+  audioSeconds Float        @default(0)
+  /// Estimated from the price table at the time of the call.
+  costUsd      Float?
+  deviceId     String
+
+  @@index([at])
+}
