@@ -9,7 +9,7 @@ export const en = {
   "stage.empty.body": "Start voice and ask about a concept, for example “Explain gradient descent”. The tutor calls visualize when a picture helps.",
   "stage.pending": "Drawing “{topic}”",
   "stage.history": "Earlier visuals",
-  "stage.meta": "{kind} · {model} · {seconds} s",
+  "stage.meta": "{model} · {seconds} s",
   "transcript.title": "Conversation",
   "transcript.you": "You",
   "transcript.tutor": "Tutor",

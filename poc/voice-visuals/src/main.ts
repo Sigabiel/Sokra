@@ -1,6 +1,5 @@
 import "../../../docs/design-system/tokens.css";
 import "../../../docs/design-system/components.css";
-import "katex/dist/katex.min.css";
 import "./styles.css";
 
 import type { ServerConfig, Visual } from "../shared.ts";
@@ -86,16 +85,15 @@ async function showVisual(v: Visual) {
     <p class="caption"></p>`;
   card.querySelector("h2")!.textContent = v.title;
   card.querySelector(".meta")!.textContent = t("stage.meta", {
-    kind: v.kind,
     model: v.model,
     seconds: (v.ms / 1000).toFixed(1),
   });
   card.querySelector(".caption")!.textContent = v.caption;
   try {
-    await renderVisual(card.querySelector(".visual-body")!, v);
+    renderVisual(card.querySelector(".visual-body")!, v);
   } catch (err) {
     card.querySelector(".visual-body")!.innerHTML = `<pre class="render-error"></pre>`;
-    card.querySelector(".render-error")!.textContent = `${err}\n\n${v.code}`;
+    card.querySelector(".render-error")!.textContent = `${err}\n\n${v.html}`;
   }
   if (prev) addThumb(prev);
 }
@@ -114,7 +112,11 @@ async function addThumb(v: Visual) {
     void showVisual(v);
   };
   $("history").prepend(b);
-  await renderVisual(b.querySelector(".thumb-body")!, { ...v, id: `${v.id}-t${Date.now()}` }).catch(() => {});
+  try {
+    renderVisual(b.querySelector(".thumb-body")!, v, "thumb");
+  } catch {
+    /* a broken visual simply shows an empty thumbnail */
+  }
 }
 
 // ---------- tool log ----------

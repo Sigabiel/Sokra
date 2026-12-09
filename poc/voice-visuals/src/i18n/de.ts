@@ -11,7 +11,7 @@ export const de: Record<MessageKey, string> = {
   "stage.empty.body": "Starte die Sprache und frag nach einem Konzept, zum Beispiel „Erklär mir das Gradientenverfahren“. Der Tutor ruft visualize auf, wenn ein Bild hilft.",
   "stage.pending": "Zeichne „{topic}“",
   "stage.history": "Frühere Grafiken",
-  "stage.meta": "{kind} · {model} · {seconds} s",
+  "stage.meta": "{model} · {seconds} s",
   "transcript.title": "Gespräch",
   "transcript.you": "Du",
   "transcript.tutor": "Tutor",

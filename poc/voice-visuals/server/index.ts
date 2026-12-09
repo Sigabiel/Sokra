@@ -52,7 +52,7 @@ app.post("/api/visualize", async (req, res) => {
   if (!body?.topic || !body?.description) return res.status(400).json({ error: "topic and description required" });
   try {
     const visual = MOCK ? await mockVisual(body) : await generateVisual(body);
-    console.log(`[visualize] ${visual.kind} "${visual.title}" in ${visual.ms} ms (${visual.model})`);
+    console.log(`[visualize] "${visual.title}" in ${visual.ms} ms (${visual.model})`);
     res.json(visual);
   } catch (err) {
     console.error("[visualize]", err);
