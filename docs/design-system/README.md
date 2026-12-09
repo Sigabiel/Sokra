@@ -36,6 +36,7 @@ Sokra is a local learning app: you talk or type with an AI about study material,
 | `concept` | A concept from the knowledge base | Regular links |
 | `rate-again` … `rate-easy` | The four FSRS ratings; again and hard also for errors and warnings | Color without a label |
 | `diff-add`, `diff-remove` | Change proposals from the AI | Success or error messages |
+| `chart-1` … `chart-3` | Categorical series in charts, in this fixed order, always with a legend (validated for color vision deficiency) | Anything that is not a chart series |
 
 Light is the only active theme for now. Dark values exist in `tokens.json` but only apply with `data-theme="dark"` on the root element; mockups do not follow the operating system’s dark mode until dark mode is designed for every view.
 

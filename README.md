@@ -9,7 +9,7 @@ Requires Node 22+ and pnpm (`corepack enable` installs the pinned version).
 ```bash
 pnpm install
 pnpm dev        # web app on http://localhost:5173, API server on 127.0.0.1:8787
-pnpm ci         # lint, typecheck, tests, build and Playwright, as in CI
+pnpm run ci     # lint, typecheck, tests, build and Playwright, as in CI
 pnpm --filter @sokra/server db:seed   # optional: add the example module "Analysis II"
 ```
 

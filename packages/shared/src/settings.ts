@@ -1,0 +1,81 @@
+/** Settings and usage shapes shared by server and web. */
+
+export const PROVIDER_IDS = ["google", "anthropic", "openai", "ollama", "openai-compatible"] as const;
+export type ProviderId = (typeof PROVIDER_IDS)[number];
+
+/** What a model is chosen for in Settings. Embeddings run locally and come later. */
+export const MODEL_PURPOSES = ["chat", "agent", "voice", "vision"] as const;
+export type ModelPurpose = (typeof MODEL_PURPOSES)[number];
+
+/** `<provider>:<model id>`, e.g. `anthropic:claude-sonnet-5-5`. */
+export type ModelSpec = `${ProviderId}:${string}`;
+
+export interface ProviderStatus {
+  id: ProviderId;
+  /** True when the provider can be used: a key is stored, or it needs none (local Ollama). */
+  ready: boolean;
+  /** Last four characters of the stored key, so you can tell keys apart. Never the key itself. */
+  keyHint: string | null;
+  baseURL: string | null;
+  /** Runs on this computer (Ollama or an OpenAI-compatible server on localhost). */
+  local: boolean;
+}
+
+export interface ProviderUpdate {
+  /** New key; null removes it; omitted keeps it. */
+  apiKey?: string | null;
+  baseURL?: string | null;
+}
+
+export interface ModelOption {
+  spec: ModelSpec;
+  label: string;
+}
+
+export type ModelChoices = Record<ModelPurpose, ModelSpec | null>;
+
+export interface ModelTestResult {
+  spec: ModelSpec;
+  text: string;
+  ms: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number | null;
+}
+
+export interface Budget {
+  /** Monthly spending limit in US dollars; null for none. */
+  monthlyLimitUsd: number | null;
+  /** Share of the limit (0–100) at which Settings shows a warning. */
+  warnAtPercent: number;
+}
+
+export type UsageRange = "week" | "month" | "all";
+/** How costs are grouped in Settings, as in the architecture: voice, text, ingestion. */
+export type UsageGroup = "voice" | "text" | "ingestion";
+
+export interface UsageSummary {
+  range: UsageRange;
+  /** First day of the range (YYYY-MM-DD, local time of the server). */
+  from: string;
+  /** Date the price table was last checked (YYYY-MM-DD). */
+  pricesChecked: string;
+  totalUsd: number;
+  /** Spending in the current calendar month, for the limit. */
+  monthUsd: number;
+  groups: Record<
+    UsageGroup,
+    { costUsd: number; inputTokens: number; outputTokens: number; audioSeconds: number }
+  >;
+  perDay: { date: string; voice: number; text: number; ingestion: number }[];
+  byModel: {
+    provider: string;
+    model: string;
+    purposes: string[];
+    inputTokens: number;
+    outputTokens: number;
+    audioSeconds: number;
+    /** Null when no price is known for the model. */
+    costUsd: number | null;
+  }[];
+}

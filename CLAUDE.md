@@ -17,7 +17,7 @@ Learning harness: understand study material with an AI (voice or text), then con
 - UI components are shadcn/ui (new-york) in `apps/web/src/components/ui/`, owned and customized by us. Add more with `pnpm dlx shadcn add <name>` in `apps/web`. Theming lives in `apps/web/src/styles/app.css`, which only maps shadcn color names onto the design tokens: no hex values in app code. Type scale via `type-display`, `type-title`, `type-heading`, `type-body`, `type-small`, `type-label`, `type-mono`.
 - Strings: `apps/web/src/i18n/locales/en.json` and `de.json` (ICU format), used through `useT()`. Add every key to both; a test checks keys and arguments match.
 - New view: route in `apps/web/src/router.tsx`, sidebar entry in `AppSidebar.tsx` if it has one, and an entry in `VIEWS` in `apps/web/e2e/smoke.spec.ts`.
-- Before pushing, run `pnpm ci` (Biome, typecheck, Vitest, build, Playwright smoke tests). Format with `pnpm format`.
+- Before pushing, run `pnpm run ci` (Biome, typecheck, Vitest, build, Playwright smoke tests). Format with `pnpm format`.
 - Data: Prisma on SQLite, schema in `apps/server/prisma/schema.prisma` (sync rules in its header comment). Data lives in `~/.sokra` (override `SOKRA_DATA_DIR`). After a schema change run `pnpm --filter @sokra/server db:migrate <name>`; it creates the migration against a scratch database in `apps/server/.data`, never against real data. `pnpm dev` applies pending migrations on start. `pnpm --filter @sokra/server db:seed` adds the example module.
 - One milestone of `docs/implementation-plan.md` per PR.
 

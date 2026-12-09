@@ -1,0 +1,123 @@
+import {
+  type ApiError,
+  type Budget,
+  MODEL_PURPOSES,
+  type ModelChoices,
+  type ModelOption,
+  type ModelSpec,
+  PROVIDER_IDS,
+  type ProviderStatus,
+  type UsageSummary,
+} from "@sokra/shared";
+import { type Context, Hono } from "hono";
+import { z } from "zod";
+import { isProviderId, listModels, ProviderError, parseSpec, providerStatus } from "../ai/providers.ts";
+import { type AiContext, testModel } from "../ai/run.ts";
+import { summarizeUsage } from "../ai/usage.ts";
+
+const providerUpdate = z.object({
+  apiKey: z.string().trim().min(1).max(500).nullable().optional(),
+  baseURL: z
+    .url({ protocol: /^https?$/ })
+    .nullable()
+    .optional(),
+});
+
+const modelUpdate = z.object({
+  purpose: z.enum(MODEL_PURPOSES),
+  spec: z.string().min(3).max(200).nullable(),
+});
+
+const budgetUpdate = z.object({
+  monthlyLimitUsd: z.number().positive().max(100_000).nullable(),
+  warnAtPercent: z.number().int().min(1).max(100),
+});
+
+function fail(c: Context, error: unknown) {
+  if (error instanceof ProviderError) {
+    const status = error.code === "list_failed" ? 502 : 400;
+    return c.json<ApiError>({ error: error.code }, status);
+  }
+  if (error instanceof z.ZodError) return c.json<ApiError>({ error: "invalid_request" }, 400);
+  // Model call failed at the provider (bad key, unknown model, rate limit, network).
+  const message = error instanceof Error ? error.message : String(error);
+  return c.json<ApiError & { message: string }>(
+    { error: "provider_error", message: message.slice(0, 300) },
+    502,
+  );
+}
+
+export function settingsRoutes(ctx: AiContext) {
+  const { settings } = ctx;
+  return new Hono()
+    .get("/providers", (c) =>
+      c.json<ProviderStatus[]>(PROVIDER_IDS.map((id) => providerStatus(settings, id))),
+    )
+    .put("/providers/:id", async (c) => {
+      const id = c.req.param("id");
+      if (!isProviderId(id)) return c.json<ApiError>({ error: "unknown_provider" }, 404);
+      try {
+        const body = providerUpdate.parse(await c.req.json());
+        if (body.apiKey !== undefined) settings.setKey(id, body.apiKey);
+        if (body.baseURL !== undefined) {
+          settings.update((s) => {
+            s.providers[id] = { ...s.providers[id], baseURL: body.baseURL ?? undefined };
+          });
+        }
+        return c.json<ProviderStatus>(providerStatus(settings, id));
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
+    .get("/providers/:id/models", async (c) => {
+      const id = c.req.param("id");
+      if (!isProviderId(id)) return c.json<ApiError>({ error: "unknown_provider" }, 404);
+      try {
+        const kind = c.req.query("kind") === "live" ? "live" : "text";
+        return c.json<ModelOption[]>(await listModels(settings, id, kind));
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
+    .get("/models", (c) => c.json<ModelChoices>(settings.get().models))
+    .put("/models", async (c) => {
+      try {
+        const { purpose, spec } = modelUpdate.parse(await c.req.json());
+        if (spec) parseSpec(spec);
+        const updated = settings.update((s) => {
+          s.models[purpose] = spec as ModelSpec | null;
+        });
+        return c.json<ModelChoices>(updated.models);
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
+    .post("/models/:purpose/test", async (c) => {
+      const purpose = c.req.param("purpose");
+      if (purpose !== "chat" && purpose !== "agent" && purpose !== "vision") {
+        return c.json<ApiError>({ error: "not_testable" }, 400);
+      }
+      try {
+        return c.json(await testModel(ctx, purpose));
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
+    .get("/budget", (c) => c.json<Budget>(settings.get().budget))
+    .put("/budget", async (c) => {
+      try {
+        const budget = budgetUpdate.parse(await c.req.json());
+        return c.json<Budget>(settings.update((s) => (s.budget = budget)).budget);
+      } catch (error) {
+        return fail(c, error);
+      }
+    });
+}
+
+export function usageRoutes(ctx: AiContext) {
+  return new Hono().get("/", async (c) => {
+    const q = c.req.query("range");
+    const range = q === "month" || q === "all" ? q : "week";
+    return c.json<UsageSummary>(await summarizeUsage(ctx, range));
+  });
+}
