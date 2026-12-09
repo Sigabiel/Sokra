@@ -1,6 +1,6 @@
-# Learn Harness — Design system
+# Sokra — Design system
 
-Learn Harness is a local learning app: you talk or type with an AI about study material, it shows on screen what it is talking about, and it turns the conversation into flashcards. The design system is calm, precise and close to the source. It should carry hours of studying, not compete for attention.
+Sokra is a local learning app: you talk or type with an AI about study material, it shows on screen what it is talking about, and it turns the conversation into flashcards. The design system is calm, precise and close to the source. It should carry hours of studying, not compete for attention.
 
 ## Principles
 

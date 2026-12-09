@@ -1,0 +1,81 @@
+# Sokra – Implementation plan
+
+As of December 9, 2026 · Ben
+
+Builds on [architecture.md](architecture.md), the mockups in `docs/mockups/` and the voice PoC in `poc/voice-visuals`.
+
+## Guiding idea
+
+The PoC already proved the core loop (talk to a tutor, see visuals while it talks). The real app therefore starts from the foundation: modules and indexed material first, then sessions on top of that material, then flashcards, then the rest.
+
+- Every milestone is one pull request (two at most) and ends with something Ben can try in the browser.
+- Ben tests and reviews each PR himself. The next milestone starts only after the previous one is merged.
+- `main` stays runnable after every merge.
+
+## Stack
+
+| Area | Choice | Why |
+| --- | --- | --- |
+| Delivery | Local web app: `pnpm dev` starts a Node server and the Vite dev server, the app opens in the browser | Fastest way to a usable app. A desktop shell (Tauri, not Electron) can wrap the same web UI and server later. |
+| Language | TypeScript everywhere, strict | One language for server, providers, tools and UI. |
+| UI | React + Vite | |
+| Components | shadcn/ui on Tailwind CSS v4, themed from `docs/design-system/tokens.json` | Accessible components that we only customize. The tokens build script also emits the Tailwind/shadcn theme variables, so colors, radii and type still come from one source. The existing `lh-` components are rebuilt as customized shadcn components when their view is implemented. |
+| Routing and data fetching | TanStack Router + TanStack Query | Typed routes, caching and loading states for server data. |
+| Server | Node with Hono, requests validated with zod, typed client for the web app | Small and typed end to end. Keeps API keys out of the browser, as the PoC server does. |
+| Database | SQLite through Prisma (driver adapter `better-sqlite3`), Prisma Migrate | Full-text search (FTS5) and later vector search (`sqlite-vec`) are set up in hand-written SQL migrations and queried with `$queryRaw`, because Prisma does not model them. |
+| IDs | UUIDv7, generated in the app | Sync rule from the architecture. |
+| AI | Vercel AI SDK: Google, Anthropic, Ollama, OpenAI-compatible | Provider registry and `<provider>:<model>` strings carry over from the PoC. |
+| Voice | `@google/genai` Live with the PoC's adapter interface | The server hands out ephemeral tokens, the browser talks to Gemini Live directly, as in the PoC. |
+| Spaced repetition | `ts-fsrs` | TypeScript FSRS, no Python needed for scheduling. |
+| API keys | Entered in Settings, stored by the server in a local file outside the repo (readable only by the user), never sent to the browser | A browser has no keychain. With Tauri this moves to the OS keychain. |
+| Data location | `~/.sokra/` (database, blobs, keys), overridable with `SOKRA_DATA_DIR` | Keeps learning data out of the repo. |
+| i18n | FormatJS (`react-intl`), ICU messages, catalogs `en.json` and `de.json` | ICU format as required by the architecture. |
+| PDF handling | pdf.js on the server for page images and text, the provider's vision model for slides and figures | No Python needed at first. The Python worker (Marker) comes later for formula-heavy scripts. |
+| Tests | Vitest for server and shared code, Playwright for one smoke test per view (also with the `de` locale) | |
+| Lint and format | Biome | One tool instead of ESLint + Prettier. |
+| Package manager | pnpm workspaces | |
+| CI | GitHub Actions: typecheck, lint, tests, i18n key check | |
+
+## Repo layout
+
+```
+apps/
+  web/                     React + Vite: routes per view, shadcn components, voice client, visual iframe host
+    src/components/ui/     shadcn components, customized
+    src/locales/           en.json, de.json
+  server/                  Hono API, Prisma, AI providers, ingestion jobs, keys, usage metering
+    prisma/                schema.prisma, migrations (incl. hand-written FTS5 SQL)
+packages/
+  shared/                  types and zod schemas shared by web and server, tool definitions
+docs/                      architecture, design system, mockups, this plan
+poc/voice-visuals/         stays as reference until the voice milestone, then deleted
+```
+
+## Milestones
+
+**M0 – Tooling.** pnpm workspace, TypeScript, Biome, Vitest, CI, `pnpm dev` starting server and web together. Done when `pnpm dev` serves an empty page and CI is green.
+
+**M1 – App skeleton.** Tailwind + shadcn themed from the design tokens, sidebar from the mockups, routes for all nine views as empty shells, i18n with `en` and `de`, locale from the browser with an override in Settings, CI check that every `en` key exists in `de`. Done when every sidebar entry opens its view and German works.
+
+**M2 – Data model.** Prisma schema and first migration for Module, ModuleOutlineNode, ModuleTerm, Concept, ConceptContext, Document, Section, Session, Message, Card, ReviewEvent, UsageLog and Blob, all with UUIDv7 and the sync columns (`updatedAt`, `deletedAt`, `deviceId`). Seed script with one example module. Done when the database is created on first start and the seed data shows up through the API.
+
+**M3 – Providers, keys and costs.** Settings view: connect providers, enter keys, choose a model per purpose (chat, voice, visuals, ingestion, cards), price table, every model call written to UsageLog, spending per day and provider split into voice, text and ingestion. Done when a key entered in Settings is used by a test call that then shows up with its cost.
+
+**M4 – Module creation and management.** Modules and Module views on real data: create, rename and archive a module, set the exam date, build the professor's outline, set a learning goal per term. Done when Ben can create a real module with its chapter structure and it survives a restart.
+
+**M5 – Document indexing.** Material view: upload PDFs and slides per module, background queue with status, page images, text via pdf.js, slides and figures via the vision model, sections with stable IDs linked to the module outline, FTS5 search. Done when a real script is indexed, searchable, and its sections hang off the module's chapters.
+
+**M6 – Text session.** Session view with streaming chat on a module section, transcript stored, system prompt from the module outline and the current section, tools `show_content`, `show_source`, `highlight` and search over the indexed material. Done when Ben can learn a chapter in text while the tutor opens and highlights the right page.
+
+**M7 – Visuals in the session.** Port `visualize` and the sandboxed iframe (CSP, opaque origin) from the PoC into the session's visual panel. Done when the text tutor draws interactive visuals next to the chat.
+
+**M8 – Voice mode.** Port the Gemini Live adapter, mic worklet, player and tool registry; voice toggle inside the session, shared transcript between text and voice, audio minutes in UsageLog. Delete `poc/`. Done when Ben can switch a running session to voice and back without losing context.
+
+**M9 – Flashcards and FSRS.** After a session a text model proposes cards bound to concepts; proposals appear as before/after and are saved only after confirmation. Bearbeiten view, classic Quiz without AI (ts-fsrs, append-only ReviewEvent log), due counts in the Learning Hub, learning goals respected (until-exam cards retire after the exam date). Done when Ben reviews yesterday's cards the next morning.
+
+**Afterwards (order agreed when we get there):** AI quiz and editing by text and voice; concept extraction, matching across modules, review queue and Konzepte view; local embeddings with `sqlite-vec`; code mode and `ask_knowledge`; Python worker with Marker and formula checks; pre-generated visuals with manifest and Playwright review; more voice adapters (OpenAI Realtime, local cascade); Tauri shell; sync.
+
+## Open
+
+- **First real module:** which module and PDF serve as the test case from M4 on.
+- **Concepts before sessions?** M5 indexes documents into sections but does not extract concepts yet; sessions in M6 work on sections. Concept extraction comes after flashcards unless we decide to pull it forward.

@@ -6,6 +6,8 @@ Learn harness to accelerate understanding concepts and learning them fast afterw
 
 [`docs/architecture.md`](docs/architecture.md): stack, providers, voice mode, ingestion, knowledge base, visualizations, i18n, sync preparation.
 
+[`docs/implementation-plan.md`](docs/implementation-plan.md): stack decisions, repo layout and the milestones, one pull request each.
+
 ## Design
 
 Mockups and the design system live as plain HTML files in [`docs/`](docs/). No build step:
