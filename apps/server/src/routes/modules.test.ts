@@ -1,6 +1,7 @@
 import type { ModuleDetail, ModuleSummary } from "@sokra/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
+import { IngestQueue } from "../ingest/queue.ts";
 import { testContext } from "../test/context.ts";
 
 let ctx: ReturnType<typeof testContext>;
@@ -17,7 +18,7 @@ const send = async <T = ModuleDetail>(method: string, path: string, body?: unkno
 
 beforeAll(() => {
   ctx = testContext();
-  app = createApp(ctx);
+  app = createApp(ctx, new IngestQueue(ctx));
 });
 afterAll(() => ctx.db.$disconnect());
 

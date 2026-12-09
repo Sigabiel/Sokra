@@ -112,6 +112,8 @@ Raw material (mostly PDFs and slides) is fully indexed, including formulas and f
 
 **Without a GPU:** Marker works best with a GPU. Without one, the worker sends the page images to the vision model of the connected provider or to a local model such as Qwen-VL.
 
+**Current state (M5):** The core does steps 1, 3 and 6 itself, in TypeScript and without the Python worker. pdf.js extracts the text per page and renders each page to a PNG (`@napi-rs/canvas`). A document counts as slides when most pages are landscape or carry little text; slides and near-empty pages go to the model chosen for “Vision (ingestion)”, if any. Sections come from the PDF bookmarks, else from numbered headings, else one per slide or per five pages, and are linked to the module outline by number and title words. Slide decks get two levels: the background model (or the chat model) groups consecutive slides into topics, guided by the module outline; without a model, slide series sharing a title prefix are grouped. Sections that only frame the material (title slide, learning outcomes, recap, reading list, acknowledgements) get the role *frame*: searchable, never linked, never turned into concepts. Sections are sources, not concepts: concept extraction reads the content sections of a chapter and proposes concepts for the learner to confirm. Search is SQLite FTS5 over section titles and text. Layout parsing with Marker, figures and formula checks come later with the worker.
+
 **At query time: find by text, show the image.** Search runs over text, LaTeX and figure descriptions. If the hit is visual, the model gets the actual image crop in its context. Optionally, page-image embeddings (ColPali/ColQwen approach) are added to find purely visual pages too.
 
 ## Knowledge base

@@ -28,12 +28,12 @@ export function mockModel(inputTokens = 1_000_000, outputTokens = 100_000) {
  * SQLite allows one writer at a time), with its own settings folder (so keys and model choices don't
  * leak between test files) and a mock model instead of real providers.
  */
-export function testContext(): AiContext & { dataDir: string } {
+export function testContext(): AiContext {
   const dataDir = mkdtempSync(join(tmpdir(), "sokra-test-"));
   copyFileSync(join(inject("dataDir"), "sokra.db"), join(dataDir, "sokra.db"));
   const data = openData(dataDir);
   const settings = new SettingsStore(mkdtempSync(join(tmpdir(), "sokra-settings-")));
   // Never reaches models.dev: the catalog stays empty unless a test refreshes it with its own fetch.
   const prices = new PriceCatalog(dataDir, () => Promise.reject(new Error("offline in tests")));
-  return { ...data, dataDir, settings, prices, model: () => mockModel() };
+  return { ...data, settings, prices, model: () => mockModel() };
 }

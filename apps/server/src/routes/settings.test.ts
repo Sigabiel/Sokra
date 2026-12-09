@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { estimateCost } from "../ai/prices.ts";
 import type { AiContext } from "../ai/run.ts";
 import { createApp } from "../app.ts";
+import { IngestQueue } from "../ingest/queue.ts";
 import { testContext } from "../test/context.ts";
 
 let ctx: AiContext;
@@ -16,7 +17,7 @@ const json = (method: string, body: unknown) => ({
 
 beforeAll(() => {
   ctx = testContext();
-  app = createApp(ctx);
+  app = createApp(ctx, new IngestQueue(ctx));
 });
 afterAll(() => ctx.db.$disconnect());
 

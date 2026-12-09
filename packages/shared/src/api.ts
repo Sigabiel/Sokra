@@ -81,3 +81,64 @@ export interface TermUpdate {
 export interface ApiError {
   error: string;
 }
+
+// ---------- Documents (raw material) ----------
+
+export type DocumentStatus = "queued" | "processing" | "ready" | "failed";
+export type DocumentKind = "script" | "slides";
+
+export interface DocumentSummary {
+  id: string;
+  title: string;
+  moduleId: string | null;
+  moduleName: string | null;
+  pageCount: number | null;
+  kind: DocumentKind | null;
+  status: DocumentStatus;
+  /** Pages done while indexing. */
+  progress: number;
+  error: string | null;
+  /** Pages read by the vision model. */
+  visionPages: number;
+  sectionCount: number;
+  /** Sections hung off the module outline. */
+  linkedSections: number;
+  createdAt: string;
+}
+
+/** content: material to learn; frame: title slide, learning outcomes, recap, reading list and the like. */
+export type SectionRole = "content" | "frame";
+
+export interface SectionDto {
+  id: string;
+  /** Topic the section belongs to (slides grouped into topics); null at the top level. */
+  parentId: string | null;
+  role: SectionRole;
+  title: string;
+  pageStart: number;
+  pageEnd: number;
+  outlineNodeId: string | null;
+  /** First words of the section text; empty for topics, whose text is in their slides. */
+  preview: string;
+}
+
+export interface DocumentDetail extends DocumentSummary {
+  sections: SectionDto[];
+}
+
+export interface SectionUpdate {
+  outlineNodeId?: string | null;
+  role?: SectionRole;
+}
+
+export interface SearchHit {
+  sectionId: string;
+  documentId: string;
+  documentTitle: string;
+  moduleId: string | null;
+  title: string;
+  pageStart: number;
+  pageEnd: number;
+  /** Excerpt with hits between \u0002 and \u0003. */
+  snippet: string;
+}

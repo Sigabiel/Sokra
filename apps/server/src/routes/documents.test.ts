@@ -1,0 +1,272 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { DocumentDetail, DocumentSummary, ModuleDetail, SearchHit } from "@sokra/shared";
+import { MockLanguageModelV4 } from "ai/test";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createApp } from "../app.ts";
+import { IngestQueue } from "../ingest/queue.ts";
+import { ensureSearchIndex } from "../ingest/search.ts";
+import { testContext } from "../test/context.ts";
+
+const fixture = (name: string) => readFileSync(join(import.meta.dirname, "../test/fixtures", name));
+
+let ctx: ReturnType<typeof testContext>;
+let queue: IngestQueue;
+let app: ReturnType<typeof createApp>;
+let moduleId: string;
+
+const json = async <T>(res: Response) => (await res.json()) as T;
+const upload = (name: string, query: string) =>
+  app.request(`/api/documents?${query}&name=${encodeURIComponent(name)}`, {
+    method: "POST",
+    headers: { "content-type": "application/pdf" },
+    body: fixture(name),
+  });
+
+beforeAll(async () => {
+  ctx = testContext();
+  await ensureSearchIndex(ctx.db);
+  queue = new IngestQueue(ctx);
+  app = createApp(ctx, queue);
+  const created = await app.request("/api/modules", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      name: "Analysis II",
+      outline:
+        "1 Metric spaces\n2 Differentiation in ℝⁿ\n2.1 Partial derivatives\n2.2 The gradient\n3 Implicit functions",
+    }),
+  });
+  moduleId = (await json<ModuleDetail>(created)).id;
+});
+afterAll(() => ctx.db.$disconnect());
+
+describe("indexing a script", () => {
+  let doc: DocumentSummary;
+
+  it("accepts a PDF upload and queues it", async () => {
+    const res = await upload("notes.pdf", `moduleId=${moduleId}`);
+    expect(res.status).toBe(201);
+    doc = await json<DocumentSummary>(res);
+    expect(doc).toMatchObject({ title: "notes", moduleId, moduleName: "Analysis II" });
+    await queue.idle();
+  });
+
+  it("reads text, renders pages and builds sections linked to the outline", async () => {
+    const detail = await json<DocumentDetail>(await app.request(`/api/documents/${doc.id}`));
+    expect(detail).toMatchObject({ status: "ready", kind: "slides", pageCount: 5, progress: 5 });
+    // Short pages: the fixture has little text per page, so it counts as slides without a vision model.
+    expect(detail.visionPages).toBe(0);
+    expect(detail.sections.map((s) => s.title)).toEqual([
+      "notes",
+      "1 Metric spaces",
+      "2 Differentiation in Rn",
+      "2.2 The gradient",
+      "3 Implicit functions",
+    ]);
+    expect(detail.linkedSections).toBe(4);
+
+    const page = await app.request(`/api/documents/${doc.id}/pages/2`);
+    expect(page.headers.get("content-type")).toBe("image/png");
+    expect((await page.arrayBuffer()).byteLength).toBeGreaterThan(1000);
+    expect((await app.request(`/api/documents/${doc.id}/file`)).headers.get("content-type")).toBe(
+      "application/pdf",
+    );
+  });
+
+  it("finds sections by words, with marked snippets", async () => {
+    const hits = await json<SearchHit[]>(await app.request(`/api/search?q=steepest%20asc`));
+    expect(hits[0]).toMatchObject({ title: "2.2 The gradient", documentId: doc.id, pageStart: 4 });
+    expect(hits[0]?.snippet).toContain("\u0002steepest\u0003");
+    expect(await json<SearchHit[]>(await app.request(`/api/search?q=gradient&moduleId=other`))).toEqual([]);
+  });
+
+  it("lets the learner relink a section", async () => {
+    const detail = await json<DocumentDetail>(await app.request(`/api/documents/${doc.id}`));
+    const section = detail.sections[0];
+    const module = await json<ModuleDetail>(await app.request(`/api/modules/${moduleId}`));
+    const res = await app.request(`/api/sections/${section?.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ outlineNodeId: module.outline[0]?.id }),
+    });
+    expect(res.status).toBe(200);
+    const after = await json<DocumentDetail>(await app.request(`/api/documents/${doc.id}`));
+    expect(after.sections[0]?.outlineNodeId).toBe(module.outline[0]?.id);
+  });
+
+  it("marks a section as frame, which unlinks it and its slides, and refuses links while it is", async () => {
+    const detail = await json<DocumentDetail>(await app.request(`/api/documents/${doc.id}`));
+    const section = detail.sections[0];
+    const patch = (body: object) =>
+      app.request(`/api/sections/${section?.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    expect((await patch({ role: "frame" })).status).toBe(200);
+    let after = await json<DocumentDetail>(await app.request(`/api/documents/${doc.id}`));
+    expect(after.sections[0]).toMatchObject({ role: "frame", outlineNodeId: null });
+    expect(after.sectionCount).toBe(detail.sectionCount - 1);
+
+    const module = await json<ModuleDetail>(await app.request(`/api/modules/${moduleId}`));
+    expect((await patch({ outlineNodeId: module.outline[0]?.id })).status).toBe(400);
+    expect((await patch({})).status).toBe(400);
+    expect((await patch({ role: "content" })).status).toBe(200);
+    after = await json<DocumentDetail>(await app.request(`/api/documents/${doc.id}`));
+    expect(after.sections[0]?.role).toBe("content");
+  });
+
+  it("does not index the same file twice in a module", async () => {
+    const res = await upload("notes.pdf", `moduleId=${moduleId}`);
+    expect(res.status).toBe(200);
+    expect((await json<DocumentSummary>(res)).id).toBe(doc.id);
+  });
+
+  it("deletes a document with its sections and search entries", async () => {
+    expect(
+      (
+        await app.request(`/api/documents/${doc.id}`, {
+          method: "DELETE",
+          headers: { "content-type": "application/json" },
+        })
+      ).status,
+    ).toBe(204);
+    expect((await app.request(`/api/documents/${doc.id}`)).status).toBe(404);
+    expect(await json<SearchHit[]>(await app.request(`/api/search?q=steepest`))).toEqual([]);
+    expect(await ctx.db.section.count({ where: { documentId: doc.id } })).toBe(0);
+  });
+});
+
+describe("slides through the vision model", () => {
+  it("transcribes every slide with the chosen vision model and logs the cost", async () => {
+    ctx.settings.update((s) => {
+      s.models.vision = "anthropic:claude-haiku-5-5";
+    });
+    const res = await upload("slides.pdf", "");
+    const doc = await json<DocumentSummary>(res);
+    await queue.idle();
+    const detail = await json<DocumentDetail>(await app.request(`/api/documents/${doc.id}`));
+    expect(detail).toMatchObject({
+      status: "ready",
+      kind: "slides",
+      pageCount: 3,
+      visionPages: 3,
+      moduleId: null,
+    });
+    // The mock model answers "OK" for every page; that text replaces the thin text layer.
+    const pages = await ctx.db.documentPage.findMany({ where: { documentId: doc.id } });
+    expect(pages.map((p) => [p.text, p.method])).toEqual([
+      ["OK", "vision"],
+      ["OK", "vision"],
+      ["OK", "vision"],
+    ]);
+    expect(detail.sections).toHaveLength(3);
+    expect(await ctx.db.usageLog.count({ where: { purpose: "ingestion" } })).toBe(3);
+  });
+});
+
+describe("structuring a slide deck", () => {
+  const tree = (d: DocumentDetail) =>
+    d.sections.map((s) => `${s.parentId ? "  " : ""}${s.role === "frame" ? "[frame] " : ""}${s.title}`);
+  const deck = async (moduleQuery: string) => {
+    await ctx.db.document.updateMany({ where: { title: "deck" }, data: { deletedAt: new Date() } });
+    const doc = await json<DocumentSummary>(await upload("deck.pdf", moduleQuery));
+    await queue.idle();
+    return json<DocumentDetail>(await app.request(`/api/documents/${doc.id}`));
+  };
+
+  it("marks frame slides by their titles when no text model is chosen", async () => {
+    ctx.settings.update((s) => {
+      s.models.vision = null;
+      s.models.agent = null;
+      s.models.chat = null;
+    });
+    const detail = await deck("");
+    expect(tree(detail)).toEqual([
+      "[frame] Light and materials",
+      "[frame] Learning outcomes",
+      "The BRDF",
+      "Energy conservation",
+      "Snell's law",
+      "Total internal reflection",
+      "[frame] Suggested reading",
+    ]);
+    expect(detail.sectionCount).toBe(4);
+  });
+
+  it("groups slides into topics proposed by the background model and links the topics", async () => {
+    ctx.settings.update((s) => {
+      s.models.agent = "anthropic:claude-haiku-5-5";
+    });
+    const prompts: string[] = [];
+    const original = ctx.model;
+    ctx.model = () =>
+      new MockLanguageModelV4({
+        doGenerate: async (options) => {
+          prompts.push(JSON.stringify(options.prompt));
+          const plan = {
+            topics: [
+              { title: "BRDF", start: 3, end: 4 },
+              { title: "Implicit functions", start: 5, end: 6 },
+            ],
+            frame: [1, 2, 7],
+          };
+          return {
+            content: [{ type: "text", text: `Here you go:\n${JSON.stringify(plan)}` }],
+            finishReason: { unified: "stop", raw: "stop" },
+            usage: {
+              inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+              outputTokens: { total: 10, text: 10, reasoning: 0 },
+            },
+            warnings: [],
+          };
+        },
+      });
+    try {
+      const detail = await deck(`moduleId=${moduleId}`);
+      expect(tree(detail)).toEqual([
+        "[frame] Light and materials",
+        "[frame] Learning outcomes",
+        "BRDF",
+        "  The BRDF",
+        "  Energy conservation",
+        "Implicit functions",
+        "  Snell's law",
+        "  Total internal reflection",
+        "[frame] Suggested reading",
+      ]);
+      expect(prompts[0]).toContain("3 Implicit functions");
+      // The topic's link reaches its slides; search finds slides, not the empty topics.
+      const topic = detail.sections.find((s) => s.title === "Implicit functions");
+      const slide = detail.sections.find((s) => s.title === "Snell's law");
+      expect(topic?.outlineNodeId).toBeTruthy();
+      expect(slide?.outlineNodeId).toBe(topic?.outlineNodeId);
+      const hits = await json<SearchHit[]>(await app.request(`/api/search?q=refraction`));
+      expect(hits.map((h) => h.title)).toEqual(["Snell's law"]);
+    } finally {
+      ctx.model = original;
+    }
+  });
+});
+
+describe("upload rules", () => {
+  it("rejects files that are not PDFs and unknown modules", async () => {
+    const notPdf = await app.request("/api/documents?name=x.pdf", {
+      method: "POST",
+      headers: { "content-type": "application/pdf" },
+      body: "hello",
+    });
+    expect(notPdf.status).toBe(415);
+    expect((await upload("notes.pdf", "moduleId=nope")).status).toBe(404);
+  });
+
+  it("only accepts raw PDF bodies on the upload route", async () => {
+    const res = await app.request(`/api/modules`, {
+      method: "POST",
+      headers: { "content-type": "application/pdf" },
+      body: fixture("notes.pdf"),
+    });
+    expect(res.status).toBe(415);
+  });
+});

@@ -1,5 +1,5 @@
 import type { ModelPurpose, ModelSpec, ModelTestResult } from "@sokra/shared";
-import { generateText, type LanguageModel } from "ai";
+import { generateText, type LanguageModel, type ModelMessage } from "ai";
 import type { DataContext } from "../db.ts";
 import type { UsagePurpose } from "../generated/prisma/enums.ts";
 import type { SettingsStore } from "../settings/store.ts";
@@ -32,7 +32,10 @@ export async function generateFor(
   ctx: AiContext,
   purpose: Exclude<ModelPurpose, "voice">,
   logAs: UsagePurpose,
-  request: { system?: string; prompt: string; maxOutputTokens?: number },
+  request: { system?: string; maxOutputTokens?: number } & (
+    | { prompt: string }
+    | { messages: ModelMessage[] }
+  ),
 ) {
   const spec = chosenModel(ctx, purpose);
   const started = performance.now();

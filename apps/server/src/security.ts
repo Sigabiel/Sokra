@@ -7,7 +7,8 @@ const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
  * to it. This guard keeps those pages out:
  * - Host must be local, which defeats DNS rebinding (a foreign domain resolving to 127.0.0.1).
  * - An Origin, when the browser sends one, must be local too.
- * - Writes must be JSON, which a foreign page cannot send without a CORS preflight that we never allow.
+ * - Writes must be JSON (or a PDF upload), which a foreign page cannot send without a CORS preflight
+ *   that we never allow.
  */
 export const localOnly: MiddlewareHandler = async (c, next) => {
   const host = c.req.header("host");
@@ -24,7 +25,8 @@ export const localOnly: MiddlewareHandler = async (c, next) => {
 
   if (c.req.method !== "GET" && c.req.method !== "HEAD") {
     const type = c.req.header("content-type") ?? "";
-    if (!type.startsWith("application/json")) return c.json({ error: "json_required" }, 415);
+    const upload = type === "application/pdf" && c.req.method === "POST" && c.req.path.endsWith("/documents");
+    if (!type.startsWith("application/json") && !upload) return c.json({ error: "json_required" }, 415);
   }
   await next();
 };
