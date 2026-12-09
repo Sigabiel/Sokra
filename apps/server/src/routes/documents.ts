@@ -14,7 +14,16 @@ const include = {
   module: { select: { name: true } },
   pages: { select: { method: true } },
   sections: {
-    select: { id: true, title: true, pageStart: true, pageEnd: true, outlineNodeId: true, text: true },
+    select: {
+      id: true,
+      parentId: true,
+      role: true,
+      title: true,
+      pageStart: true,
+      pageEnd: true,
+      outlineNodeId: true,
+      text: true,
+    },
     orderBy: { position: "asc" as const },
   },
 };
@@ -33,6 +42,8 @@ type Row = {
   pages: { method: "text" | "vision" }[];
   sections: {
     id: string;
+    parentId: string | null;
+    role: "content" | "frame";
     title: string;
     pageStart: number;
     pageEnd: number;
@@ -53,8 +64,9 @@ function summary(d: Row): DocumentSummary {
     progress: d.progress,
     error: d.error,
     visionPages: d.pages.filter((p) => p.method === "vision").length,
-    sectionCount: d.sections.length,
-    linkedSections: d.sections.filter((s) => s.outlineNodeId).length,
+    // Top-level content sections: topics and slides or chapters outside a topic.
+    sectionCount: d.sections.filter((s) => !s.parentId && s.role === "content").length,
+    linkedSections: d.sections.filter((s) => !s.parentId && s.role === "content" && s.outlineNodeId).length,
     createdAt: d.createdAt.toISOString(),
   };
 }
@@ -65,6 +77,8 @@ function detail(d: Row): DocumentDetail {
     sections: d.sections.map(
       (s): SectionDto => ({
         id: s.id,
+        parentId: s.parentId,
+        role: s.role,
         title: s.title,
         pageStart: s.pageStart,
         pageEnd: s.pageEnd,
@@ -177,7 +191,9 @@ export function documentRoutes(ctx: AiContext, queue: IngestQueue) {
     });
 }
 
-const sectionUpdate = z.object({ outlineNodeId: z.string().nullable() });
+const sectionUpdate = z
+  .object({ outlineNodeId: z.string().nullable().optional(), role: z.enum(["content", "frame"]).optional() })
+  .refine((b) => b.outlineNodeId !== undefined || b.role !== undefined);
 
 export function sectionRoutes({ db }: AiContext) {
   return new Hono().patch("/:id", async (c) => {
@@ -188,12 +204,23 @@ export function sectionRoutes({ db }: AiContext) {
         include: { document: true },
       });
       if (!section || section.document.deletedAt) return notFound(c, "section_not_found");
+      if (body.outlineNodeId && section.role === "frame" && body.role !== "content")
+        return c.json<ApiError>({ error: "frame_section" }, 400);
       if (body.outlineNodeId) {
         const node = await db.moduleOutlineNode.findFirst({ where: { id: body.outlineNodeId, ...LIVE } });
         if (!node || node.moduleId !== section.document.moduleId)
           return notFound(c, "outline_node_not_found");
       }
-      await db.section.update({ where: { id: section.id }, data: { outlineNodeId: body.outlineNodeId } });
+      // A topic passes its link and role on to its slides; frame sections are never linked.
+      const data = {
+        ...(body.role !== undefined && { role: body.role }),
+        ...(body.outlineNodeId !== undefined && { outlineNodeId: body.outlineNodeId }),
+        ...(body.role === "frame" && { outlineNodeId: null }),
+      };
+      await db.section.updateMany({
+        where: { OR: [{ id: section.id }, { parentId: section.id }] },
+        data,
+      });
       return c.json({ ok: true });
     } catch (error) {
       if (error instanceof z.ZodError) return c.json<ApiError>({ error: "invalid_request" }, 400);

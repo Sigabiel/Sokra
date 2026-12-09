@@ -238,10 +238,20 @@ model DocumentPage {
   @@id([documentId, page])
 }
 
+/// What a section is for: content to learn, or frame around it (title slide, learning outcomes,
+/// recap, reading list, acknowledgements). Frame sections stay searchable but never become concepts.
+enum SectionRole {
+  content
+  frame
+}
+
 model Section {
-  id            String  @id @default(uuid(7))
+  id            String      @id @default(uuid(7))
   documentId    String
+  /// Topic this section belongs to (slides grouped into topics); null for top-level sections.
+  parentId      String?
   outlineNodeId String?
+  role          SectionRole @default(content)
   position      Int
   title         String
   /// Plain text with formulas as LaTeX.
@@ -252,10 +262,13 @@ model Section {
   createdAt DateTime @default(now())
 
   document    Document           @relation(fields: [documentId], references: [id])
+  parent      Section?           @relation("SectionTree", fields: [parentId], references: [id])
+  children    Section[]          @relation("SectionTree")
   outlineNode ModuleOutlineNode? @relation(fields: [outlineNodeId], references: [id])
   mentions    SectionMention[]
 
   @@index([documentId, position])
+  @@index([parentId])
   @@index([outlineNodeId])
 }
 

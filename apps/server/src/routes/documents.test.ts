@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DocumentDetail, DocumentSummary, ModuleDetail, SearchHit } from "@sokra/shared";
+import { MockLanguageModelV4 } from "ai/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { IngestQueue } from "../ingest/queue.ts";
@@ -94,6 +95,28 @@ describe("indexing a script", () => {
     expect(after.sections[0]?.outlineNodeId).toBe(module.outline[0]?.id);
   });
 
+  it("marks a section as frame, which unlinks it and its slides, and refuses links while it is", async () => {
+    const detail = await json<DocumentDetail>(await app.request(`/api/documents/${doc.id}`));
+    const section = detail.sections[0];
+    const patch = (body: object) =>
+      app.request(`/api/sections/${section?.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    expect((await patch({ role: "frame" })).status).toBe(200);
+    let after = await json<DocumentDetail>(await app.request(`/api/documents/${doc.id}`));
+    expect(after.sections[0]).toMatchObject({ role: "frame", outlineNodeId: null });
+    expect(after.sectionCount).toBe(detail.sectionCount - 1);
+
+    const module = await json<ModuleDetail>(await app.request(`/api/modules/${moduleId}`));
+    expect((await patch({ outlineNodeId: module.outline[0]?.id })).status).toBe(400);
+    expect((await patch({})).status).toBe(400);
+    expect((await patch({ role: "content" })).status).toBe(200);
+    after = await json<DocumentDetail>(await app.request(`/api/documents/${doc.id}`));
+    expect(after.sections[0]?.role).toBe("content");
+  });
+
   it("does not index the same file twice in a module", async () => {
     const res = await upload("notes.pdf", `moduleId=${moduleId}`);
     expect(res.status).toBe(200);
@@ -140,6 +163,90 @@ describe("slides through the vision model", () => {
     ]);
     expect(detail.sections).toHaveLength(3);
     expect(await ctx.db.usageLog.count({ where: { purpose: "ingestion" } })).toBe(3);
+  });
+});
+
+describe("structuring a slide deck", () => {
+  const tree = (d: DocumentDetail) =>
+    d.sections.map((s) => `${s.parentId ? "  " : ""}${s.role === "frame" ? "[frame] " : ""}${s.title}`);
+  const deck = async (moduleQuery: string) => {
+    await ctx.db.document.updateMany({ where: { title: "deck" }, data: { deletedAt: new Date() } });
+    const doc = await json<DocumentSummary>(await upload("deck.pdf", moduleQuery));
+    await queue.idle();
+    return json<DocumentDetail>(await app.request(`/api/documents/${doc.id}`));
+  };
+
+  it("marks frame slides by their titles when no text model is chosen", async () => {
+    ctx.settings.update((s) => {
+      s.models.vision = null;
+      s.models.agent = null;
+      s.models.chat = null;
+    });
+    const detail = await deck("");
+    expect(tree(detail)).toEqual([
+      "[frame] Light and materials",
+      "[frame] Learning outcomes",
+      "The BRDF",
+      "Energy conservation",
+      "Snell's law",
+      "Total internal reflection",
+      "[frame] Suggested reading",
+    ]);
+    expect(detail.sectionCount).toBe(4);
+  });
+
+  it("groups slides into topics proposed by the background model and links the topics", async () => {
+    ctx.settings.update((s) => {
+      s.models.agent = "anthropic:claude-haiku-5-5";
+    });
+    const prompts: string[] = [];
+    const original = ctx.model;
+    ctx.model = () =>
+      new MockLanguageModelV4({
+        doGenerate: async (options) => {
+          prompts.push(JSON.stringify(options.prompt));
+          const plan = {
+            topics: [
+              { title: "BRDF", start: 3, end: 4 },
+              { title: "Implicit functions", start: 5, end: 6 },
+            ],
+            frame: [1, 2, 7],
+          };
+          return {
+            content: [{ type: "text", text: `Here you go:\n${JSON.stringify(plan)}` }],
+            finishReason: { unified: "stop", raw: "stop" },
+            usage: {
+              inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+              outputTokens: { total: 10, text: 10, reasoning: 0 },
+            },
+            warnings: [],
+          };
+        },
+      });
+    try {
+      const detail = await deck(`moduleId=${moduleId}`);
+      expect(tree(detail)).toEqual([
+        "[frame] Light and materials",
+        "[frame] Learning outcomes",
+        "BRDF",
+        "  The BRDF",
+        "  Energy conservation",
+        "Implicit functions",
+        "  Snell's law",
+        "  Total internal reflection",
+        "[frame] Suggested reading",
+      ]);
+      expect(prompts[0]).toContain("3 Implicit functions");
+      // The topic's link reaches its slides; search finds slides, not the empty topics.
+      const topic = detail.sections.find((s) => s.title === "Implicit functions");
+      const slide = detail.sections.find((s) => s.title === "Snell's law");
+      expect(topic?.outlineNodeId).toBeTruthy();
+      expect(slide?.outlineNodeId).toBe(topic?.outlineNodeId);
+      const hits = await json<SearchHit[]>(await app.request(`/api/search?q=refraction`));
+      expect(hits.map((h) => h.title)).toEqual(["Snell's law"]);
+    } finally {
+      ctx.model = original;
+    }
   });
 });
 

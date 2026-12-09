@@ -18,6 +18,7 @@ import {
   type ProviderStatus,
   type ProviderUpdate,
   type SearchHit,
+  type SectionUpdate,
   type TermInput,
   type TermUpdate,
   type UsageRange,
@@ -101,8 +102,8 @@ export const api = {
   },
   reindexDocument: (id: string) => request<DocumentDetail>(`/documents/${id}/reindex`, { method: "POST" }),
   deleteDocument: (id: string) => request<void>(`/documents/${id}`, { method: "DELETE" }),
-  linkSection: (sectionId: string, outlineNodeId: string | null) =>
-    request<{ ok: true }>(`/sections/${sectionId}`, { method: "PATCH", body: { outlineNodeId } }),
+  updateSection: (sectionId: string, body: SectionUpdate) =>
+    request<{ ok: true }>(`/sections/${sectionId}`, { method: "PATCH", body }),
   search: (q: string, moduleId?: string) =>
     request<SearchHit[]>(`/search?${new URLSearchParams({ q, ...(moduleId ? { moduleId } : {}) })}`),
   pageImageUrl: (documentId: string, page: number) => `${API_PREFIX}/documents/${documentId}/pages/${page}`,

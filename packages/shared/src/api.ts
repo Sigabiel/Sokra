@@ -106,13 +106,19 @@ export interface DocumentSummary {
   createdAt: string;
 }
 
+/** content: material to learn; frame: title slide, learning outcomes, recap, reading list and the like. */
+export type SectionRole = "content" | "frame";
+
 export interface SectionDto {
   id: string;
+  /** Topic the section belongs to (slides grouped into topics); null at the top level. */
+  parentId: string | null;
+  role: SectionRole;
   title: string;
   pageStart: number;
   pageEnd: number;
   outlineNodeId: string | null;
-  /** First words of the section text. */
+  /** First words of the section text; empty for topics, whose text is in their slides. */
   preview: string;
 }
 
@@ -121,7 +127,8 @@ export interface DocumentDetail extends DocumentSummary {
 }
 
 export interface SectionUpdate {
-  outlineNodeId: string | null;
+  outlineNodeId?: string | null;
+  role?: SectionRole;
 }
 
 export interface SearchHit {

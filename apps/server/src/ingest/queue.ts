@@ -6,7 +6,15 @@ import { pageImagePath, readBlob } from "./blobs.ts";
 import { linkSections, type OutlineEntry } from "./link.ts";
 import { bookmarks, openPdf, pageText, renderPage } from "./pdf.ts";
 import { dropFromIndex, indexSections } from "./search.ts";
-import { buildSections } from "./sections.ts";
+import { applyPlan, type BuiltSection, buildSections, markFrame } from "./sections.ts";
+import {
+  heuristicPlan,
+  parseJsonObject,
+  type SlideInfo,
+  type StructurePlan,
+  structurePrompt,
+  validatePlan,
+} from "./structure.ts";
 
 /** Pages with less text than this are read by the vision model in scripts (scans, figures, formulas as images). */
 const MIN_TEXT = 80;
@@ -118,7 +126,7 @@ export class IngestQueue {
                 content: [
                   { type: "text", text: VISION_PROMPT },
                   ...(p.text ? [{ type: "text" as const, text: `Text layer of the page:\n${p.text}` }] : []),
-                  { type: "image", image: new Uint8Array(png), mediaType: "image/png" },
+                  { type: "file", data: new Uint8Array(png), mediaType: "image/png" },
                 ],
               },
             ],
@@ -134,33 +142,69 @@ export class IngestQueue {
       }
 
       // Sections, linked to the module's outline, and the search index.
-      const built = buildSections(pages, { bookmarks: await bookmarks(pdf), kind, title: doc.title });
+      const marks = await bookmarks(pdf);
       const outline = doc.moduleId ? await this.outlineOf(doc.moduleId) : [];
+      let built = buildSections(pages, { bookmarks: marks, kind, title: doc.title });
+      if (kind === "slides" && marks.length === 0) {
+        const slides = built.map((s) => ({ page: s.pageStart, title: s.title, text: s.text }));
+        built = applyPlan(built, await this.slidePlan(slides, outline));
+      } else {
+        built = markFrame(built);
+      }
+
       const links = linkSections(
         built.map((s) => s.title),
         outline,
       );
-      const created = [];
-      for (const [i, s] of built.entries()) {
-        created.push(
-          await db.section.create({
-            data: {
-              documentId,
-              position: i + 1,
-              title: s.title.slice(0, 300),
-              text: s.text,
-              pageStart: s.pageStart,
-              pageEnd: s.pageEnd,
-              outlineNodeId: links[i] ?? null,
-            },
-          }),
-        );
-      }
+      const created: { id: string; title: string; text: string }[] = [];
+      let position = 0;
+      const save = async (s: BuiltSection, parentId: string | null, link: string | null) => {
+        const frame = s.role === "frame";
+        const row = await db.section.create({
+          data: {
+            documentId,
+            parentId,
+            position: ++position,
+            role: frame ? "frame" : "content",
+            title: s.title.slice(0, 300),
+            text: s.text,
+            pageStart: s.pageStart,
+            pageEnd: s.pageEnd,
+            outlineNodeId: frame ? null : link,
+          },
+        });
+        // Topics hold no text of their own; their slides are what search finds.
+        if (s.text) created.push(row);
+        for (const child of s.children ?? []) await save(child, row.id, frame ? null : link);
+      };
+      for (const [i, s] of built.entries()) await save(s, null, links[i] ?? null);
       await indexSections(db, documentId, created);
       await db.document.update({ where: { id: documentId }, data: { status: "ready" } });
     } finally {
       await pdf.cleanup();
       await pdf.loadingTask.destroy();
+    }
+  }
+
+  /**
+   * Topics and frame slides of a slide deck: from the background model (or the chat model) when one
+   * is chosen, logged as ingestion; otherwise, or when its answer is unusable, from the heuristic.
+   */
+  private async slidePlan(slides: SlideInfo[], outline: OutlineEntry[]): Promise<StructurePlan> {
+    const { models } = this.ctx.settings.get();
+    const purpose = models.agent ? "agent" : models.chat ? "chat" : null;
+    if (!purpose || slides.length < 4) return heuristicPlan(slides);
+    try {
+      const result = await generateFor(this.ctx, purpose, "ingestion", {
+        maxOutputTokens: 4000,
+        prompt: structurePrompt(
+          slides,
+          outline.map((o) => `${o.number} ${o.title}`),
+        ),
+      });
+      return validatePlan(parseJsonObject(result.text), slides) ?? heuristicPlan(slides);
+    } catch {
+      return heuristicPlan(slides);
     }
   }
 

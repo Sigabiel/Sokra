@@ -8,6 +8,7 @@
  * 3. One section per page for slides, per few pages for scripts without structure.
  */
 import type { Bookmark } from "./pdf.ts";
+import { cleanTitle, isFrameTitle, type SectionRole, type StructurePlan } from "./structure.ts";
 
 export interface PageInput {
   page: number;
@@ -19,6 +20,10 @@ export interface BuiltSection {
   pageStart: number;
   pageEnd: number;
   text: string;
+  /** Defaults to "content". */
+  role?: SectionRole;
+  /** Slides of a topic; the topic itself carries no text of its own. */
+  children?: BuiltSection[];
 }
 
 interface Heading {
@@ -45,7 +50,7 @@ export function findHeadings(pages: PageInput[]): Heading[] {
   };
   for (const { page, text } of pages) {
     for (const raw of text.split("\n")) {
-      const line = raw.trim();
+      const line = cleanTitle(raw);
       const match = line.match(HEADING);
       if (!match?.[1] || !match[2] || TOC_LINE.test(line)) continue;
       const number = match[1].split(".").map(Number);
@@ -121,7 +126,7 @@ function cutAtHeadings(pages: PageInput[], headings: Heading[], frontTitle: stri
 const firstLine = (text: string) =>
   text
     .split("\n")
-    .map((l) => l.trim())
+    .map(cleanTitle)
     .find((l) => l.length > 2)
     ?.slice(0, 90);
 
@@ -158,4 +163,47 @@ export function buildSections(
     });
   }
   return sections;
+}
+
+/** Marks sections whose title says they only frame the material (reading list, recap, …). */
+export function markFrame(sections: BuiltSection[]): BuiltSection[] {
+  return sections.map((s) => (isFrameTitle(s.title) ? { ...s, role: "frame" } : s));
+}
+
+/**
+ * Applies a structure plan to one-section-per-slide sections: slides of a topic move under a topic
+ * section, frame slides get the frame role. Frame slides never join a topic.
+ */
+export function applyPlan(slides: BuiltSection[], plan: StructurePlan): BuiltSection[] {
+  const frame = new Set(plan.frame);
+  const result: BuiltSection[] = [];
+  const topicOf = (page: number) => plan.topics.find((t) => page >= t.start && page <= t.end);
+  type Open = { topic: StructurePlan["topics"][number]; section: BuiltSection };
+  let current = null as Open | null;
+  for (const slide of slides) {
+    const marked: BuiltSection = frame.has(slide.pageStart) ? { ...slide, role: "frame" } : slide;
+    const topic = marked.role === "frame" ? undefined : topicOf(marked.pageStart);
+    if (!topic) {
+      current = null;
+      result.push(marked);
+      continue;
+    }
+    if (current?.topic !== topic) {
+      current = {
+        topic,
+        section: {
+          title: topic.title,
+          pageStart: marked.pageStart,
+          pageEnd: marked.pageEnd,
+          text: "",
+          children: [],
+        },
+      };
+      result.push(current.section);
+    }
+    current.section.children?.push(marked);
+    current.section.pageEnd = marked.pageEnd;
+  }
+  // A topic left with a single slide is just that slide.
+  return result.map((s) => (s.children?.length === 1 && s.children[0] ? s.children[0] : s));
 }

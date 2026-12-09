@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
+import { SectionList } from "./SectionList.tsx";
 
 const NO_MODULE = "none";
 const busy = (d: DocumentSummary) => d.status === "queued" || d.status === "processing";
@@ -306,11 +307,6 @@ export function DocumentPanel({ id, onDeleted }: { id: string; onDeleted: () => 
       onDeleted();
     },
   });
-  const link = useMutation({
-    mutationFn: (v: { sectionId: string; nodeId: string | null }) => api.linkSection(v.sectionId, v.nodeId),
-    onSuccess: refresh,
-  });
-
   if (!doc.data) return null;
   const d: DocumentDetail = doc.data;
   const ready = d.status === "ready";
@@ -356,56 +352,7 @@ export function DocumentPanel({ id, onDeleted }: { id: string; onDeleted: () => 
         </div>
       </section>
 
-      {d.sections.length > 0 && (
-        <section className="flex flex-col rounded-lg border bg-card" aria-labelledby="sections-title">
-          <h3 id="sections-title" className="px-4 pt-4 pb-2 type-heading">
-            {t("material.sections.title")}
-          </h3>
-          <ul>
-            {d.sections.map((s) => (
-              <li key={s.id} className="flex flex-col gap-1.5 border-t px-4 py-3" data-testid="section">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-medium">{s.title}</span>
-                  <Button
-                    variant="link"
-                    size="sm"
-                    className="h-auto shrink-0 p-0"
-                    onClick={() => setPage(s.pageStart)}
-                  >
-                    {s.pageStart === s.pageEnd
-                      ? t("material.sections.page", { page: s.pageStart })
-                      : t("material.sections.pages", { start: s.pageStart, end: s.pageEnd })}
-                  </Button>
-                </div>
-                {d.moduleId && (
-                  <Select
-                    value={s.outlineNodeId ?? NO_MODULE}
-                    onValueChange={(v) =>
-                      link.mutate({ sectionId: s.id, nodeId: v === NO_MODULE ? null : v })
-                    }
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      className="w-full"
-                      aria-label={t("material.sections.linkFor", { section: s.title })}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NO_MODULE}>{t("material.sections.unlinked")}</SelectItem>
-                      {outline.map((node) => (
-                        <SelectItem key={node.id} value={node.id}>
-                          {node.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {d.sections.length > 0 && <SectionList doc={d} outline={outline} onPage={setPage} />}
       {page !== null && <PageDialog doc={d} page={page} onClose={() => setPage(null)} />}
     </aside>
   );
