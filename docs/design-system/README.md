@@ -55,6 +55,10 @@ At most one filled `accent` area per view. The rating colors also differ in ligh
 - Corners: `radius-md` for controls, `radius-lg` for flashcards and visuals, `radius-pill` only for the voice bar.
 - Shadows appear only twice in the system: the active flashcard and the floating voice bar (`shadow-card`).
 
+## Logo
+
+The mark is a single accent-colored stroke with three loops, each one different and further from the last: going back to something is how it sticks, and the gaps grow like review intervals. No background tile. The wordmark “Sokra” sits to its right in IBM Plex Sans 600. Rules, sizes and files: `components/Logo/README.md` and `logo/`.
+
 ## Iconography
 
 Line icons with a 1.5 px stroke, 20 px grid, round caps (Lucide style). Icons take `currentColor`. The microphone icon is the only one allowed to carry `live`. No custom icon files yet: use Lucide until then.
@@ -67,4 +71,4 @@ Line icons with a 1.5 px stroke, 20 px grid, round caps (Lucide style). Icons ta
 
 ## Components
 
-Button, ConceptChip, Flashcard, VoiceBar, RatingBar, ProposalDiff. The components are implemented as CSS classes with the `lh-` prefix in `components.css`; the previews show the markup.
+Logo, Button, ConceptChip, Flashcard, VoiceBar, RatingBar, ProposalDiff. The components are implemented as CSS classes with the `lh-` prefix in `components.css`; the previews show the markup.

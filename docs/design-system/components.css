@@ -58,3 +58,10 @@ body { margin: 0; font-family: var(--font-sans); font-size: 15px; line-height: 2
 .lh-del { background: var(--diff-remove); text-decoration: line-through; border-radius: 3px; padding: 0 2px; }
 .lh-ins { background: var(--diff-add); border-radius: 3px; padding: 0 2px; }
 .lh-proposal-foot { display: flex; gap: var(--space-2); justify-content: flex-end; padding: var(--space-3) var(--space-4); background: var(--surface-sunken); }
+
+/* Logo */
+.lh-logo { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 600; font-size: 16px; line-height: 22px; text-decoration: none; }
+.lh-logo-mark { display: flex; color: var(--accent); }
+.lh-logo-mark svg { display: block; width: auto; height: 17px; }
+.lh-logo-lg { font-size: 28px; line-height: 36px; gap: var(--space-4); }
+.lh-logo-lg .lh-logo-mark svg { height: 34px; }
