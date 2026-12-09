@@ -1,10 +1,10 @@
-# Learn Harness – Architecture
+# Sokra – Architecture
 
 As of December 9, 2026 · Ben
 
 ## Goal and principles
 
-Learn Harness is a local desktop app in which you talk to an AI about study material, by voice or text. While it talks, the AI shows on screen what it is talking about, and it turns the conversations into flashcards that it quizzes you on later.
+Sokra is a local app in which you talk to an AI about study material, by voice or text. While it talks, the AI shows on screen what it is talking about, and it turns the conversations into flashcards that it quizzes you on later.
 
 - **Local first:** The app runs on the learner’s computer. Documents, indexes, cards and learning history are stored locally. Cloud sync comes later, but the data model is already prepared for it.
 - **Bring your own provider (BYO):** You connect your own AI providers, as in opencode, including local models via Ollama or LM Studio.
@@ -21,7 +21,7 @@ The app consists of four local parts. Only the core talks to AI providers; data 
 
 ```mermaid
 flowchart LR
-  subgraph App["Desktop app (local, Electron)"]
+  subgraph App["Local app (web app served locally; Tauri shell later)"]
     direction TB
     UI["<b>Interface</b><br/>Learning Hub, sessions with text and voice, review queue<br/>Visuals in a sandboxed iframe (MCP Apps bridge)"]
     Core["<b>Core (TypeScript)</b><br/>Provider abstraction (AI SDK) and voice adapters<br/>Tools, background agent, FSRS, i18n<br/>Code mode sandbox (Deno or QuickJS)"]
@@ -46,10 +46,10 @@ The core is the hub: it serves the interface, hands ingestion jobs to the worker
 
 | Part | Technology | Rationale |
 | --- | --- | --- |
-| Shell and interface | Electron (alternative: Tauri) | The TS ecosystem (AI SDK, MCP SDK, Playwright) runs directly in the main process |
-| Core | TypeScript | One language for providers, tools, sandbox and interface |
+| Shell and interface | Local web app first (`pnpm dev`, React + Vite, shadcn/ui), Tauri shell later; no Electron | Fastest path to a usable app; the same UI and Node server can be wrapped by Tauri later |
+| Core | TypeScript, Node server (Hono) | One language for providers, tools, sandbox and interface; keeps API keys out of the browser |
 | Worker | Python sidecar | Parsers like Marker and ML tooling exist mainly in Python |
-| Storage | SQLite with FTS5 and sqlite-vec, blob folder | One file, no server; hybrid search (full text + vectors) built in |
+| Storage | SQLite via Prisma, FTS5 and sqlite-vec through raw SQL, blob folder | One file, no server; hybrid search (full text + vectors) built in |
 
 ## Providers and models
 
@@ -61,7 +61,7 @@ Text and vision models run through a shared provider abstraction, voice through 
 | Voice (realtime) | Own adapters for Gemini Live and OpenAI Realtime/Live | The realtime APIs differ a lot; there is no shared library |
 | Voice (fallback) | Cascade adapter: Whisper + any LLM + TTS | Works with every provider and fully locally; tool calls go through the text model |
 | Embeddings | Small multilingual model, locally via ONNX | Independent of the chat provider; otherwise every provider switch means re-indexing everything |
-| API keys | Operating system keychain | No keys in config files |
+| API keys | Stored by the local server in the user data folder, never sent to the browser; OS keychain once the Tauri shell exists | No keys in the repo or in the browser |
 
 The voice adapter has a narrow interface: `connect`, `sendAudio`, `onAudio`, `onToolCall`, `sendToolResult`, `close`. The rest of the app knows only this interface.
 
@@ -273,7 +273,7 @@ English is the source language for code, docs, mockups and interface strings. Th
 
 | Layer | Approach |
 | --- | --- |
-| Interface strings | Message catalogs per locale (`en` source, `de` first translation), keyed by ID, ICU message format for plurals and variables. A library such as i18next or FormatJS in the renderer. |
+| Interface strings | Message catalogs per locale (`en` source, `de` first translation), keyed by ID, ICU message format for plurals and variables. FormatJS (`react-intl`) in the web app. |
 | Formatting | Dates, times, numbers, relative times and lists via `Intl` with the active locale |
 | Locale choice | Follows the operating system by default; can be overridden in settings. Stored per device, not synced. |
 | AI output | The system prompt carries the interface locale; the agent answers in it unless the learner speaks another language or asks otherwise |
@@ -308,19 +308,7 @@ Sync comes later. These rules cost nothing today and make it easy then.
 
 - How many modules are typical, and how many pages of raw material per module? The effort for ingestion and entity resolution depends on it.
 - Which subjects come first (math/engineering vs. text)? That decides how important formulas and simulations are compared with text.
-- Electron or Tauri as the shell?
 - A component catalog of our own or A2UI for the declarative app UI?
 - Which local embedding model (multilinguality, size)?
-- Which i18n library (i18next or FormatJS)?
 
-**Suggested order**
-
-- [ ] Data model in SQLite (concepts, contexts, sections, cards, events, blobs) following the sync rules
-- [ ] Ingestion for a single PDF: pages, parser, figures, sections
-- [ ] Text chat with provider abstraction and the knowledge base tools, interface strings through i18n from the first screen
-- [ ] Flashcards from transcripts, FSRS, Learning Hub without AI
-- [ ] Voice adapter for Gemini Live with the screen sync tools
-- [ ] Code mode and background agent with `ask_knowledge`
-- [ ] Visual runtime with manifest, first pre-generated visuals, Playwright checks
-- [ ] German locale complete for all screens
-- [ ] Cascade adapter for fully local operation
+**Order:** see [implementation-plan.md](implementation-plan.md) for the stack decisions and the milestone sequence.

@@ -1,6 +1,6 @@
 # Sokra
 
-Learning harness: understand study material with an AI (voice or text), then consolidate it with spaced repetition (FSRS). Working name in the drafts: “Learn Harness”.
+Learning harness: understand study material with an AI (voice or text), then consolidate it with spaced repetition (FSRS). The app is called Sokra everywhere (earlier drafts used the working name “Learn Harness”).
 
 ## Language and i18n
 
@@ -9,7 +9,7 @@ Learning harness: understand study material with an AI (voice or text), then con
 
 ## Architecture
 
-`docs/architecture.md` is the architecture concept (stack, providers, voice, ingestion, knowledge base, i18n, sync). Read it before implementation work and keep it up to date when decisions are made.
+`docs/architecture.md` is the architecture concept (stack, providers, voice, ingestion, knowledge base, i18n, sync). Read it before implementation work and keep it up to date when decisions are made. `docs/implementation-plan.md` holds the stack decisions, repo layout and milestones; each milestone is its own PR, and Ben tests and reviews each one before the next starts.
 
 ## Design: where things live
 
