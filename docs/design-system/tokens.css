@@ -1,7 +1,7 @@
 /* Generated from tokens.json by scripts/build-tokens.py. Do not edit by hand. */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
   --font-serif: "Source Serif 4", Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -49,33 +49,9 @@
   --diff-remove: #FBE0DD;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --surface: #141513;
-    --surface-raised: #1C1E1B;
-    --surface-sunken: #0E0F0D;
-    --line: #2C2F2A;
-    --line-strong: #6C7068;
-    --ink: #ECEAE3;
-    --ink-muted: #A3A79D;
-    --accent: #4FC1B5;
-    --on-accent: #08201E;
-    --accent-soft: #12302D;
-    --live: #FF8A5B;
-    --on-live: #2A1206;
-    --live-soft: #3A1E12;
-    --concept: #E5B456;
-    --concept-soft: #33280F;
-    --rate-again: #F97066;
-    --rate-hard: #FDB022;
-    --rate-good: #47CD89;
-    --rate-easy: #84ADFF;
-    --diff-add: #123323;
-    --diff-remove: #3A1714;
-  }
-}
-
+/* Dark theme: opt-in only, until the dark mode is designed for every view. */
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --surface: #141513;
   --surface-raised: #1C1E1B;
   --surface-sunken: #0E0F0D;
