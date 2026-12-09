@@ -63,7 +63,7 @@ poc/voice-visuals/         stays as reference until the voice milestone, then de
 
 **M4 – Module creation and management.** Modules and Module views on real data: create, rename and archive a module, set the exam date, build the professor's outline, set a learning goal per term. Done when Ben can create a real module with its chapter structure and it survives a restart.
 
-**M5 – Document indexing.** Material view: upload PDFs and slides per module, background queue with status, page images, text via pdf.js, slides and figures via the vision model, sections with stable IDs linked to the module outline, FTS5 search. Done when a real script is indexed, searchable, and its sections hang off the module's chapters.
+**M5 – Document indexing.** (PR 8) Material view: upload PDFs and slides per module, background queue with status, page images, text via pdf.js, slides and figures via the vision model, sections with stable IDs linked to the module outline, FTS5 search. Done when a real script is indexed, searchable, and its sections hang off the module's chapters.
 
 **M6 – Text session.** Session view with streaming chat on a module section, transcript stored, system prompt from the module outline and the current section, tools `show_content`, `show_source`, `highlight` and search over the indexed material. Done when Ben can learn a chapter in text while the tutor opens and highlights the right page.
 

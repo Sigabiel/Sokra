@@ -1,17 +1,11 @@
 import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
 import { AppSidebar } from "@/components/AppSidebar.tsx";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar.tsx";
+import { MaterialView } from "@/views/material/MaterialView.tsx";
 import { ModulesView } from "@/views/modules/ModulesView.tsx";
 import { ModuleView } from "@/views/modules/ModuleView.tsx";
 import { SettingsView } from "@/views/settings/SettingsView.tsx";
-import {
-  ConceptsView,
-  EditCardsView,
-  FlashcardsView,
-  HubView,
-  MaterialView,
-  SessionView,
-} from "@/views/shells.tsx";
+import { ConceptsView, EditCardsView, FlashcardsView, HubView, SessionView } from "@/views/shells.tsx";
 
 const rootRoute = createRootRoute({
   component: () => (

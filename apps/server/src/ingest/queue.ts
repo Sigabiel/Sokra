@@ -1,0 +1,196 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { AiContext } from "../ai/run.ts";
+import { generateFor } from "../ai/run.ts";
+import { pageImagePath, readBlob } from "./blobs.ts";
+import { linkSections, type OutlineEntry } from "./link.ts";
+import { bookmarks, openPdf, pageText, renderPage } from "./pdf.ts";
+import { dropFromIndex, indexSections } from "./search.ts";
+import { buildSections } from "./sections.ts";
+
+/** Pages with less text than this are read by the vision model in scripts (scans, figures, formulas as images). */
+const MIN_TEXT = 80;
+/** Average characters per page below which a document counts as slides. */
+const SLIDES_MAX_AVG_TEXT = 500;
+
+const VISION_PROMPT = `Transcribe this page of study material.
+- Keep the original language and wording.
+- Write formulas as LaTeX ($…$ inline, $$…$$ for display).
+- Describe each figure or diagram in one or two sentences in square brackets: what it shows and its message.
+- Output only the transcription, no preamble.`;
+
+/**
+ * Indexes documents one at a time in the background: page text and images, slides and image-only
+ * pages through the vision model, sections linked to the module outline, full-text index.
+ * Survives restarts: documents left in "processing" are queued again on start.
+ */
+export class IngestQueue {
+  private running: Promise<void> | null = null;
+
+  constructor(private readonly ctx: AiContext) {}
+
+  async resume() {
+    await this.ctx.db.document.updateMany({ where: { status: "processing" }, data: { status: "queued" } });
+    this.kick();
+  }
+
+  /** Starts working through the queue unless it already runs. */
+  kick() {
+    this.running ??= this.drain().finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  /** Resolves once the queue is empty (tests). */
+  idle() {
+    return this.running ?? Promise.resolve();
+  }
+
+  private async drain() {
+    for (;;) {
+      const next = await this.ctx.db.document.findFirst({
+        where: { status: "queued", deletedAt: null },
+        orderBy: { createdAt: "asc" },
+      });
+      if (!next) return;
+      try {
+        await this.index(next.id);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        await this.ctx.db.document.update({
+          where: { id: next.id },
+          data: { status: "failed", error: message.slice(0, 500) },
+        });
+      }
+    }
+  }
+
+  private visionAvailable() {
+    return this.ctx.settings.get().models.vision !== null;
+  }
+
+  private async index(documentId: string) {
+    const { db, dataDir } = this.ctx;
+    const doc = await db.document.findUniqueOrThrow({ where: { id: documentId } });
+    await db.document.update({
+      where: { id: documentId },
+      data: { status: "processing", progress: 0, error: null },
+    });
+    await this.clearDerived(documentId);
+
+    const pdf = await openPdf(readBlob(dataDir, doc.blobHash));
+    try {
+      await db.document.update({ where: { id: documentId }, data: { pageCount: pdf.numPages } });
+
+      // First pass: text layer and size of every page, to decide how to read the document.
+      const pages: { page: number; text: string; width: number; height: number }[] = [];
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const page = await pdf.getPage(n);
+        const { width, height } = page.getViewport({ scale: 1 });
+        pages.push({ page: n, text: await pageText(page), width, height });
+        page.cleanup();
+      }
+      const avg = pages.reduce((sum, p) => sum + p.text.length, 0) / Math.max(1, pages.length);
+      const landscape = pages.filter((p) => p.width > p.height).length > pages.length / 2;
+      const kind = landscape || avg < SLIDES_MAX_AVG_TEXT ? "slides" : "script";
+      await db.document.update({ where: { id: documentId }, data: { kind } });
+
+      // Second pass: page images, and the vision model where text alone is not enough.
+      const vision = this.visionAvailable();
+      for (const p of pages) {
+        if ((await db.document.findUnique({ where: { id: documentId } }))?.deletedAt) return;
+        const page = await pdf.getPage(p.page);
+        const png = await renderPage(page);
+        page.cleanup();
+        const file = pageImagePath(dataDir, documentId, p.page);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, png);
+
+        let text = p.text;
+        let method: "text" | "vision" = "text";
+        if (vision && (kind === "slides" || p.text.length < MIN_TEXT)) {
+          const result = await generateFor(this.ctx, "vision", "ingestion", {
+            maxOutputTokens: 4000,
+            messages: [
+              {
+                role: "user",
+                content: [
+                  { type: "text", text: VISION_PROMPT },
+                  ...(p.text ? [{ type: "text" as const, text: `Text layer of the page:\n${p.text}` }] : []),
+                  { type: "image", image: new Uint8Array(png), mediaType: "image/png" },
+                ],
+              },
+            ],
+          });
+          text = result.text.trim() || p.text;
+          method = "vision";
+        }
+        p.text = text;
+        await db.documentPage.create({
+          data: { documentId, page: p.page, text, method, width: p.width, height: p.height },
+        });
+        await db.document.update({ where: { id: documentId }, data: { progress: p.page } });
+      }
+
+      // Sections, linked to the module's outline, and the search index.
+      const built = buildSections(pages, { bookmarks: await bookmarks(pdf), kind, title: doc.title });
+      const outline = doc.moduleId ? await this.outlineOf(doc.moduleId) : [];
+      const links = linkSections(
+        built.map((s) => s.title),
+        outline,
+      );
+      const created = [];
+      for (const [i, s] of built.entries()) {
+        created.push(
+          await db.section.create({
+            data: {
+              documentId,
+              position: i + 1,
+              title: s.title.slice(0, 300),
+              text: s.text,
+              pageStart: s.pageStart,
+              pageEnd: s.pageEnd,
+              outlineNodeId: links[i] ?? null,
+            },
+          }),
+        );
+      }
+      await indexSections(db, documentId, created);
+      await db.document.update({ where: { id: documentId }, data: { status: "ready" } });
+    } finally {
+      await pdf.cleanup();
+      await pdf.loadingTask.destroy();
+    }
+  }
+
+  /** The module outline flattened with the numbers the module view shows ("2.1"). */
+  private async outlineOf(moduleId: string): Promise<OutlineEntry[]> {
+    const nodes = await this.ctx.db.moduleOutlineNode.findMany({
+      where: { moduleId, deletedAt: null },
+      orderBy: { position: "asc" },
+    });
+    const result: OutlineEntry[] = [];
+    const walk = (parentId: string | null, prefix: string) => {
+      nodes
+        .filter((n) => n.parentId === parentId)
+        .forEach((n, i) => {
+          const number = prefix ? `${prefix}.${i + 1}` : String(i + 1);
+          result.push({ id: n.id, number, title: n.title });
+          walk(n.id, number);
+        });
+    };
+    walk(null, "");
+    return result;
+  }
+
+  /** Removes sections, pages, page images and search entries of a document (all derived). */
+  async clearDerived(documentId: string) {
+    const { db, dataDir } = this.ctx;
+    await dropFromIndex(db, documentId);
+    await db.sectionMention.deleteMany({ where: { section: { documentId } } });
+    await db.section.deleteMany({ where: { documentId } });
+    await db.documentPage.deleteMany({ where: { documentId } });
+    rmSync(join(dataDir, "pages", documentId), { recursive: true, force: true });
+  }
+}

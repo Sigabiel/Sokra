@@ -12,6 +12,8 @@ export interface DataContext {
   db: Db;
   /** Written to every source row (sync rule: updatedAt, deletedAt, deviceId). */
   deviceId: string;
+  /** The data folder: database, blobs, page images, settings. */
+  dataDir: string;
 }
 
 /**
@@ -33,5 +35,5 @@ export function loadDeviceId(dataDir: string): string {
 /** Opens the database in `dataDir`. Migrations are applied before start by `scripts/db.ts deploy`. */
 export function openData(dataDir: string): DataContext {
   const adapter = new PrismaBetterSqlite3({ url: databaseUrl(dataDir) });
-  return { db: new PrismaClient({ adapter }), deviceId: loadDeviceId(dataDir) };
+  return { db: new PrismaClient({ adapter }), deviceId: loadDeviceId(dataDir), dataDir };
 }

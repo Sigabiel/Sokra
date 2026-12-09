@@ -184,7 +184,12 @@ enum DocumentStatus {
   failed
 }
 
-/// An uploaded script or slide deck. The file is source data; its sections are derived.
+/// How a document is read: scripts by their text layer, slides page by page through the vision model.
+enum DocumentKind {
+  script
+  slides
+}
+
 model Document {
   id        String         @id @default(uuid(7))
   moduleId  String?
@@ -194,6 +199,10 @@ model Document {
   lang      String?
   /// Indexing state on this device (derived; each device indexes on its own).
   status    DocumentStatus @default(queued)
+  /// Derived: decided during indexing.
+  kind      DocumentKind?
+  /// Derived: pages done so far while indexing.
+  progress  Int            @default(0)
   error     String?
 
   createdAt DateTime  @default(now())
@@ -201,14 +210,34 @@ model Document {
   deletedAt DateTime?
   deviceId  String
 
-  module   Module?   @relation(fields: [moduleId], references: [id])
-  blob     Blob      @relation(fields: [blobHash], references: [hash])
+  module   Module?        @relation(fields: [moduleId], references: [id])
+  blob     Blob           @relation(fields: [blobHash], references: [hash])
   sections Section[]
+  pages    DocumentPage[]
 
   @@index([moduleId])
 }
 
-/// Derived: a section built from a document during indexing, with a stable ID. Recomputable.
+enum PageMethod {
+  text
+  vision
+}
+
+/// One page as read during indexing (derived). The page image lives in <data>/pages/<documentId>/<page>.png.
+model DocumentPage {
+  documentId String
+  page       Int
+  /// Plain text with formulas as LaTeX where the vision model read the page.
+  text       String
+  method     PageMethod
+  width      Float
+  height     Float
+
+  document Document @relation(fields: [documentId], references: [id])
+
+  @@id([documentId, page])
+}
+
 model Section {
   id            String  @id @default(uuid(7))
   documentId    String

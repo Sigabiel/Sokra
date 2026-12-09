@@ -2,6 +2,7 @@ import type { HealthResponse, ModuleDetail, ModuleSummary } from "@sokra/shared"
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp, VERSION } from "./app.ts";
 import { loadDeviceId } from "./db.ts";
+import { IngestQueue } from "./ingest/queue.ts";
 import { EXAMPLE_MODULE_ID, seedExample } from "./seed.ts";
 import { testContext } from "./test/context.ts";
 
@@ -10,7 +11,7 @@ let app: ReturnType<typeof createApp>;
 
 beforeAll(async () => {
   data = testContext();
-  app = createApp(data);
+  app = createApp(data, new IngestQueue(data));
   await seedExample(data);
 });
 

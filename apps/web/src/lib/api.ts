@@ -1,6 +1,8 @@
 import {
   API_PREFIX,
   type Budget,
+  type DocumentDetail,
+  type DocumentSummary,
   type HealthResponse,
   type ModelChoices,
   type ModelOption,
@@ -15,6 +17,7 @@ import {
   type ProviderId,
   type ProviderStatus,
   type ProviderUpdate,
+  type SearchHit,
   type TermInput,
   type TermUpdate,
   type UsageRange,
@@ -80,5 +83,29 @@ export const api = {
     request<ModelTestResult>(`/settings/models/${purpose}/test`, { method: "POST" }),
   budget: () => request<Budget>("/settings/budget"),
   setBudget: (budget: Budget) => request<Budget>("/settings/budget", { method: "PUT", body: budget }),
+  documents: (moduleId?: string) =>
+    request<DocumentSummary[]>(`/documents${moduleId ? `?moduleId=${encodeURIComponent(moduleId)}` : ""}`),
+  document: (id: string) => request<DocumentDetail>(`/documents/${id}`),
+  uploadDocument: async (file: File, moduleId: string | null) => {
+    const query = new URLSearchParams({ name: file.name, ...(moduleId ? { moduleId } : {}) });
+    const res = await fetch(`${API_PREFIX}/documents?${query}`, {
+      method: "POST",
+      headers: { "content-type": "application/pdf" },
+      body: file,
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new ApiError("/documents", res.status, body.error);
+    }
+    return (await res.json()) as DocumentSummary;
+  },
+  reindexDocument: (id: string) => request<DocumentDetail>(`/documents/${id}/reindex`, { method: "POST" }),
+  deleteDocument: (id: string) => request<void>(`/documents/${id}`, { method: "DELETE" }),
+  linkSection: (sectionId: string, outlineNodeId: string | null) =>
+    request<{ ok: true }>(`/sections/${sectionId}`, { method: "PATCH", body: { outlineNodeId } }),
+  search: (q: string, moduleId?: string) =>
+    request<SearchHit[]>(`/search?${new URLSearchParams({ q, ...(moduleId ? { moduleId } : {}) })}`),
+  pageImageUrl: (documentId: string, page: number) => `${API_PREFIX}/documents/${documentId}/pages/${page}`,
+  documentFileUrl: (documentId: string) => `${API_PREFIX}/documents/${documentId}/file`,
   usage: (range: UsageRange) => request<UsageSummary>(`/usage?range=${range}`),
 };

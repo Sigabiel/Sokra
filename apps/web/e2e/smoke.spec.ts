@@ -153,3 +153,18 @@ test("a module is created with a pasted outline, edited, archived and deleted", 
   await expect(page).toHaveURL(/\/modules$/);
   await expect(page.getByText(name)).toHaveCount(0);
 });
+
+test("an uploaded PDF is indexed into sections and found by search", async ({ page }) => {
+  await page.goto("/material");
+  await page
+    .getByTestId("upload-input")
+    .setInputFiles(new URL("../../server/src/test/fixtures/notes.pdf", import.meta.url).pathname);
+
+  const row = page.getByTestId("document-row").filter({ hasText: "notes" });
+  await expect(row.getByText(en["material.status.ready"])).toBeVisible({ timeout: 30_000 });
+  await row.click();
+  await expect(page.getByTestId("section").first()).toBeVisible();
+
+  await page.getByLabel(en["material.search.placeholder"]).fill("steepest");
+  await expect(page.getByTestId("search-hit").first()).toContainText("steepest");
+});

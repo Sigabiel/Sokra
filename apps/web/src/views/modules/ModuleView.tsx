@@ -12,6 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { ApiError, api } from "@/lib/api.ts";
+import { MaterialBrowser, SearchField, SearchResults } from "@/views/material/MaterialView.tsx";
 import { ModuleSettingsDialog, PasteOutlineDialog } from "./ModuleSettingsDialog.tsx";
 import { type GoalFilter, OutlineEditor } from "./OutlineEditor.tsx";
 import { GOALS, GoalDot, termCount, useExamFormat } from "./shared.tsx";
@@ -102,6 +103,7 @@ function ModuleContent({ module }: { module: ModuleDetail }) {
   const [filter, setFilter] = useState<GoalFilter>("all");
   const [settings, setSettings] = useState(false);
   const [pasting, setPasting] = useState(false);
+  const [query, setQuery] = useState("");
   const empty = module.outline.length === 0;
 
   return (
@@ -139,7 +141,10 @@ function ModuleContent({ module }: { module: ModuleDetail }) {
           <TabsTrigger value="structure" className="flex-none px-3">
             {t("module.tab.structure")}
           </TabsTrigger>
-          {(["material", "sessions", "cards"] as const).map((tab) => (
+          <TabsTrigger value="material" className="flex-none px-3">
+            {t("module.tab.material")}
+          </TabsTrigger>
+          {(["sessions", "cards"] as const).map((tab) => (
             <TabsTrigger key={tab} value={tab} disabled className="flex-none px-3">
               {t(`module.tab.${tab}` as MessageKey)}
             </TabsTrigger>
@@ -160,6 +165,17 @@ function ModuleContent({ module }: { module: ModuleDetail }) {
               </div>
               <KeepPanel module={module} />
             </div>
+          )}
+        </TabsContent>
+        <TabsContent value="material" className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-4">
+            <p className="max-w-prose text-muted-foreground">{t("module.material.intro")}</p>
+            <SearchField value={query} onChange={setQuery} />
+          </div>
+          {query.trim().length > 1 ? (
+            <SearchResults query={query} moduleId={module.id} />
+          ) : (
+            <MaterialBrowser moduleId={module.id} />
           )}
         </TabsContent>
       </Tabs>
