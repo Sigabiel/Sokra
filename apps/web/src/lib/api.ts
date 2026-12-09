@@ -3,6 +3,7 @@ import {
   type Budget,
   type DocumentDetail,
   type DocumentSummary,
+  type ExtractionStatus,
   type HealthResponse,
   type ModelChoices,
   type ModelOption,
@@ -108,5 +109,8 @@ export const api = {
     request<SearchHit[]>(`/search?${new URLSearchParams({ q, ...(moduleId ? { moduleId } : {}) })}`),
   pageImageUrl: (documentId: string, page: number) => `${API_PREFIX}/documents/${documentId}/pages/${page}`,
   documentFileUrl: (documentId: string) => `${API_PREFIX}/documents/${documentId}/file`,
+  extraction: (moduleId: string) => request<ExtractionStatus>(`/modules/${moduleId}/extraction`),
+  startExtraction: (moduleId: string, nodeId?: string) =>
+    request<ExtractionStatus>(`/modules/${moduleId}/extraction`, { method: "POST", body: { nodeId } }),
   usage: (range: UsageRange) => request<UsageSummary>(`/usage?range=${range}`),
 };

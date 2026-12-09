@@ -1,0 +1,97 @@
+import type { ModuleDetail } from "@sokra/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { LoaderCircle, Sparkles } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Button } from "@/components/ui/button.tsx";
+import { useT } from "@/i18n/LocaleProvider.tsx";
+import { api } from "@/lib/api.ts";
+
+/**
+ * Starts concept extraction for the module and shows its progress. Proposals land in the outline
+ * as new terms without a learning goal, so reviewing them happens right there.
+ */
+export function ExtractionPanel({ module }: { module: ModuleDetail }) {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const status = useQuery({
+    queryKey: ["extraction", module.id],
+    queryFn: () => api.extraction(module.id),
+    refetchInterval: (query) => (query.state.data?.state === "running" ? 1500 : false),
+  });
+  const start = useMutation({
+    mutationFn: () => api.startExtraction(module.id),
+    onSuccess: (data) => queryClient.setQueryData(["extraction", module.id], data),
+  });
+
+  // Reload the outline while proposals arrive and once the run is over.
+  const s = status.data;
+  const seen = useRef("");
+  useEffect(() => {
+    const mark = s ? `${s.state}:${s.chaptersDone}` : "";
+    if (s && mark !== seen.current && (s.state === "running" || seen.current.startsWith("running"))) {
+      queryClient.invalidateQueries({ queryKey: ["module", module.id] });
+      queryClient.invalidateQueries({ queryKey: ["modules"] });
+    }
+    seen.current = mark;
+  }, [s, module.id, queryClient]);
+
+  if (!s) return null;
+  const running = s.state === "running";
+  const suggested = module.outline
+    .flatMap(function all(n): ModuleDetail["outline"] {
+      return [n, ...n.children.flatMap(all)];
+    })
+    .flatMap((n) => n.terms)
+    .filter((term) => term.suggested).length;
+
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border bg-card p-4" aria-labelledby="extraction-title">
+      <h2 id="extraction-title" className="type-heading">
+        {t("extraction.title")}
+      </h2>
+      <p className="type-small text-muted-foreground">
+        {s.chaptersWithMaterial > 0
+          ? t("extraction.intro", { chapters: s.chaptersWithMaterial })
+          : t("extraction.noMaterial")}
+      </p>
+      {running && (
+        <p className="flex items-center gap-2 type-small" role="status">
+          <LoaderCircle className="size-4 animate-spin text-primary" aria-hidden />
+          {t("extraction.running", { done: s.chaptersDone, total: s.chaptersTotal })}
+        </p>
+      )}
+      {s.state === "done" && (
+        <p className="type-small" role="status">
+          {t("extraction.done", { count: s.proposed })}
+        </p>
+      )}
+      {s.state === "failed" && (
+        <p className="type-small text-rate-again" role="alert">
+          {t("extraction.failed", { message: s.error ?? "" })}
+        </p>
+      )}
+      {suggested > 0 && !running && (
+        <p className="type-small text-muted-foreground">{t("extraction.review", { count: suggested })}</p>
+      )}
+      {s.available ? (
+        <Button
+          variant="outline"
+          className="self-start"
+          disabled={running || start.isPending || s.chaptersWithMaterial === 0}
+          onClick={() => start.mutate()}
+        >
+          <Sparkles aria-hidden />
+          {t(s.state === "idle" ? "extraction.start" : "extraction.again")}
+        </Button>
+      ) : (
+        <p className="type-small text-muted-foreground">
+          {t("extraction.noModel")}{" "}
+          <Link to="/settings" className="text-primary underline-offset-4 hover:underline">
+            {t("extraction.toSettings")}
+          </Link>
+        </p>
+      )}
+    </section>
+  );
+}

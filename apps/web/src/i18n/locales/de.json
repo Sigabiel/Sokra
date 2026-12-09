@@ -291,5 +291,22 @@
   "material.search.results": "Suchergebnisse",
   "material.search.none": "Nichts gefunden für „{query}“.",
   "material.search.where": "{document} · S. {page}",
-  "module.material.intro": "Skripte und Folien dieses Moduls. Ihre Abschnitte hängen an der Gliederung, damit Sessions die richtige Seite öffnen können."
+  "module.material.intro": "Skripte und Folien dieses Moduls. Ihre Abschnitte hängen an der Gliederung, damit Sessions die richtige Seite öffnen können.",
+  "outline.suggested": "Neu",
+  "outline.examHint": "Prüfungsrelevant",
+  "outline.examHintNote": "Steht in den Lernzielen der Vorlesung, die Prüfung fragt es also wahrscheinlich ab.",
+  "outline.source": "{document} · S. {page}",
+  "outline.dismiss": "Vorschlag „{term}“ verwerfen",
+  "extraction.title": "Konzepte aus dem Material",
+  "extraction.intro": "{chapters, plural, one {# Kapitel hat} other {# Kapitel haben}} verknüpftes Material. Sokra liest es und schlägt die Konzepte vor, die sich zu lernen lohnen; sie erscheinen in der Gliederung als neue Begriffe.",
+  "extraction.noMaterial": "Noch kein Kapitel hat verknüpftes Material. Lade PDFs im Tab Material hoch und verknüpfe ihre Abschnitte mit der Gliederung.",
+  "extraction.running": "Lese Kapitel {done} von {total} …",
+  "extraction.done": "{count, plural, =0 {Nichts Neues gefunden.} one {# neuer Begriff vorgeschlagen.} other {# neue Begriffe vorgeschlagen.}}",
+  "extraction.failed": "Extraktion abgebrochen: {message}",
+  "extraction.review": "{count, plural, one {# Vorschlag wartet} other {# Vorschläge warten}} auf ein Lernziel. Wähle eins oder verwirf, was du nicht brauchst.",
+  "extraction.start": "Konzepte vorschlagen",
+  "extraction.again": "Erneut vorschlagen",
+  "extraction.noModel": "Braucht ein Textmodell für Hintergrundarbeit oder Chat.",
+  "extraction.toSettings": "Einstellungen öffnen",
+  "outline.pages": "S."
 }
