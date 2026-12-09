@@ -85,3 +85,19 @@ test("an unknown module shows a not-found message", async ({ page }) => {
   await page.goto("/modules/019b0000-0000-7000-8000-00000000dead");
   await expect(page.getByText(en["view.module.notFound"])).toBeVisible();
 });
+
+test("providers are connected through the dialog behind the dashed card", async ({ page }) => {
+  await page.goto("/settings");
+  await page.getByTestId("provider-add").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading")).toHaveText(en["provider.add.title"]);
+
+  await dialog.getByLabel(en["provider.add.search"]).fill("cloud");
+  await expect(dialog.getByRole("button", { name: /Google Gemini/ })).toHaveCount(0);
+  await dialog.getByRole("button", { name: /Ollama Cloud/ }).click();
+  await expect(dialog.getByRole("heading")).toHaveText("Connect Ollama Cloud");
+  await expect(dialog.getByLabel(en["provider.dialog.apiKey"])).toBeVisible();
+
+  await dialog.getByRole("button", { name: en["provider.dialog.back"] }).click();
+  await expect(dialog.getByRole("heading")).toHaveText(en["provider.add.title"]);
+});

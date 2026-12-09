@@ -1,0 +1,68 @@
+import type { ModelPurpose, ModelSpec, ModelTestResult } from "@sokra/shared";
+import { generateText, type LanguageModel } from "ai";
+import type { DataContext } from "../db.ts";
+import type { UsagePurpose } from "../generated/prisma/enums.ts";
+import type { SettingsStore } from "../settings/store.ts";
+import type { PriceCatalog } from "./catalog.ts";
+import { languageModel, ProviderError } from "./providers.ts";
+import { recordUsage } from "./usage.ts";
+
+/** Everything that calls models: data, settings, and how a spec becomes a model (swapped in tests). */
+export interface AiContext extends DataContext {
+  settings: SettingsStore;
+  prices: PriceCatalog;
+  model: (spec: ModelSpec) => LanguageModel;
+}
+
+export function aiContext(data: DataContext, settings: SettingsStore, prices: PriceCatalog): AiContext {
+  return { ...data, settings, prices, model: (spec) => languageModel(settings, spec) };
+}
+
+export function chosenModel(ctx: AiContext, purpose: ModelPurpose): ModelSpec {
+  const spec = ctx.settings.get().models[purpose];
+  if (!spec) throw new ProviderError("not_configured", `No model chosen for ${purpose}`);
+  return spec;
+}
+
+/**
+ * One text generation with the model chosen for `purpose`, logged to the usage log.
+ * Sessions, cards and ingestion build on this in later milestones.
+ */
+export async function generateFor(
+  ctx: AiContext,
+  purpose: Exclude<ModelPurpose, "voice">,
+  logAs: UsagePurpose,
+  request: { system?: string; prompt: string; maxOutputTokens?: number },
+) {
+  const spec = chosenModel(ctx, purpose);
+  const started = performance.now();
+  const result = await generateText({ model: ctx.model(spec), ...request });
+  const inputTokens = result.usage.inputTokens ?? 0;
+  const outputTokens = result.usage.outputTokens ?? 0;
+  const costUsd = await recordUsage(ctx, ctx.settings, ctx.prices, {
+    spec,
+    purpose: logAs,
+    inputTokens,
+    outputTokens,
+    audioSeconds: 0,
+  });
+  return {
+    spec,
+    text: result.text,
+    ms: Math.round(performance.now() - started),
+    inputTokens,
+    outputTokens,
+    costUsd,
+  };
+}
+
+/** The test button in Settings: a tiny real call, logged like any other, so it shows up in costs. */
+export async function testModel(
+  ctx: AiContext,
+  purpose: "chat" | "agent" | "vision",
+): Promise<ModelTestResult> {
+  return generateFor(ctx, purpose, purpose === "vision" ? "ingestion" : purpose, {
+    prompt: "Reply with the single word OK.",
+    maxOutputTokens: 16,
+  });
+}

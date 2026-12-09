@@ -1,0 +1,75 @@
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Budget, ModelChoices, ProviderId } from "@sokra/shared";
+
+/**
+ * Device settings and API keys, kept as two files in the data folder.
+ *
+ * - settings.json: model choices, provider base URLs, budget. Per device, not synced.
+ * - secrets.json:  API keys, readable only by the user (mode 600). Only this server reads it;
+ *                  keys are never sent to the browser. With a Tauri shell this moves to the OS keychain.
+ */
+export interface DeviceSettings {
+  models: ModelChoices;
+  providers: Partial<Record<ProviderId, { baseURL?: string }>>;
+  budget: Budget;
+}
+
+type Secrets = Partial<Record<ProviderId, string>>;
+
+const DEFAULT_SETTINGS: DeviceSettings = {
+  models: { chat: null, agent: null, voice: null, vision: null },
+  providers: {},
+  budget: { monthlyLimitUsd: null, warnAtPercent: 80 },
+};
+
+function readJson<T>(file: string, fallback: T): T {
+  if (!existsSync(file)) return fallback;
+  return JSON.parse(readFileSync(file, "utf8")) as T;
+}
+
+/** Write to a temp file and rename, so a crash never leaves half a file behind. */
+function writeJson(file: string, value: unknown, mode?: number) {
+  const tmp = `${file}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { mode });
+  renameSync(tmp, file);
+  if (mode !== undefined) chmodSync(file, mode);
+}
+
+export class SettingsStore {
+  private readonly settingsFile: string;
+  private readonly secretsFile: string;
+
+  constructor(dataDir: string) {
+    mkdirSync(dataDir, { recursive: true });
+    this.settingsFile = join(dataDir, "settings.json");
+    this.secretsFile = join(dataDir, "secrets.json");
+  }
+
+  get(): DeviceSettings {
+    const stored = readJson<Partial<DeviceSettings>>(this.settingsFile, {});
+    return {
+      models: { ...DEFAULT_SETTINGS.models, ...stored.models },
+      providers: { ...stored.providers },
+      budget: { ...DEFAULT_SETTINGS.budget, ...stored.budget },
+    };
+  }
+
+  update(change: (settings: DeviceSettings) => void): DeviceSettings {
+    const settings = this.get();
+    change(settings);
+    writeJson(this.settingsFile, settings);
+    return settings;
+  }
+
+  getKey(provider: ProviderId): string | undefined {
+    return readJson<Secrets>(this.secretsFile, {})[provider] || undefined;
+  }
+
+  setKey(provider: ProviderId, apiKey: string | null) {
+    const secrets = readJson<Secrets>(this.secretsFile, {});
+    if (apiKey) secrets[provider] = apiKey;
+    else delete secrets[provider];
+    writeJson(this.secretsFile, secrets, 0o600);
+  }
+}

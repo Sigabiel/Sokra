@@ -256,7 +256,7 @@ Every session produces flashcards bound to concepts. Review follows FSRS, in two
 - **Quizzing:** The model asks the question by voice, grades the free answer and turns it into an FSRS rating. The user can override the rating by click or sentence, because models tend to grade too generously.
 - **Editing by voice:** Every change appears as before/after and is only saved after confirmation, so speech recognition errors cannot destroy cards.
 
-**Usage and costs:** The core meters every model call locally (provider, model, purpose, input and output tokens, audio minutes) and estimates cost from a price table per model. Settings show spending per day and per provider, split into voice, text and ingestion. An optional monthly limit pauses voice and switches text to local models when reached.
+**Usage and costs:** The core meters every model call locally (provider, model, purpose, input and output tokens, audio minutes) and estimates cost from current list prices. Prices come from the [models.dev](https://models.dev) catalog (the one opencode uses), fetched at most once a day and cached in the data folder; a built-in table covers models the catalog lacks and realtime voice, which is priced per minute. Ollama Cloud is its own provider (OpenAI-compatible API at ollama.com with an API key), so its per-token prices are known as well. Settings show spending per day and per provider, split into voice, text and ingestion. An optional monthly limit pauses voice and switches text to local models when reached.
 
 **Learning Hub (usable without an AI session)**
 

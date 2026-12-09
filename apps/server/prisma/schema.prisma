@@ -351,6 +351,8 @@ model ReviewEvent {
 
 enum UsagePurpose {
   chat
+  /// Background agent: code mode, card creation, visuals, and test calls from Settings for that row.
+  agent
   voice
   visual
   ingestion

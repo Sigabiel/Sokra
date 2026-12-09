@@ -47,6 +47,9 @@
   --rate-easy: #175CD3;
   --diff-add: #DDF3E4;
   --diff-remove: #FBE0DD;
+  --chart-1: #257DE0;
+  --chart-2: #00B894;
+  --chart-3: #F2A600;
 }
 
 /* Dark theme: opt-in only, until the dark mode is designed for every view. */
@@ -73,4 +76,7 @@
   --rate-easy: #84ADFF;
   --diff-add: #123323;
   --diff-remove: #3A1714;
+  --chart-1: #338CED;
+  --chart-2: #00A888;
+  --chart-3: #D28E05;
 }

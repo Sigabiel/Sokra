@@ -1,14 +1,15 @@
 import type { HealthResponse, ModuleDetail, ModuleSummary } from "@sokra/shared";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp, VERSION } from "./app.ts";
-import { type DataContext, loadDeviceId, openData } from "./db.ts";
+import { loadDeviceId } from "./db.ts";
 import { EXAMPLE_MODULE_ID, seedExample } from "./seed.ts";
+import { testContext } from "./test/context.ts";
 
-let data: DataContext;
+let data: ReturnType<typeof testContext>;
 let app: ReturnType<typeof createApp>;
 
 beforeAll(async () => {
-  data = openData(inject("dataDir"));
+  data = testContext();
   app = createApp(data);
   await seedExample(data);
 });
@@ -24,6 +25,27 @@ describe("GET /api/health", () => {
 
   it("returns 404 for unknown routes", async () => {
     expect((await app.request("/api/nope")).status).toBe(404);
+  });
+});
+
+describe("local-only guard", () => {
+  it("rejects requests for foreign hosts (DNS rebinding)", async () => {
+    const res = await app.request("/api/health", { headers: { host: "evil.example" } });
+    expect(res.status).toBe(403);
+  });
+
+  it("rejects writes from foreign origins", async () => {
+    const res = await app.request("/api/settings/budget", {
+      method: "PUT",
+      headers: { origin: "https://evil.example", "content-type": "application/json" },
+      body: JSON.stringify({ monthlyLimitUsd: 1, warnAtPercent: 50 }),
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("rejects writes that are not JSON (no CORS-free form posts)", async () => {
+    const res = await app.request("/api/settings/budget", { method: "PUT", body: "x" });
+    expect(res.status).toBe(415);
   });
 });
 
@@ -74,6 +96,6 @@ describe("data rules", () => {
   });
 
   it("keeps the same device ID across restarts", () => {
-    expect(loadDeviceId(inject("dataDir"))).toBe(data.deviceId);
+    expect(loadDeviceId(data.dataDir)).toBe(data.deviceId);
   });
 });
