@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../design-system/tokens.css">
+<link rel="stylesheet" href="../design-system/components.css">
+<style>
+:root{color-scheme:light}
+body{margin:0;background:var(--surface);color:var(--ink);font:var(--text-body)}
+a{color:var(--accent)}
+.app{display:flex;min-height:1240px}
+.app>nav{flex:0 0 232px}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;line-height:20px}
+.nav:hover{background:#E4E0D7;color:var(--ink)}
+.nav.on{background:var(--accent-soft);font-weight:600}
+.lbl{font:var(--text-label);color:var(--ink-muted);letter-spacing:.02em;text-transform:uppercase}
+.panel{background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-md)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:18px;font-weight:500;padding:3px 8px;border-radius:var(--radius-sm);background:var(--concept-soft);color:var(--concept);white-space:nowrap}
+.muted{color:var(--ink-muted)}
+.small{font:var(--text-small)}
+.mono{font-family:var(--font-mono)}
+main{flex:1;min-width:0;box-sizing:border-box;padding:var(--space-6) var(--space-8);display:flex;flex-direction:column;gap:var(--space-6)}
+h1{font:var(--text-display);margin:0}
+h2{font:var(--text-heading);margin:0}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--space-4);flex-wrap:wrap}
+.tabs{display:flex;gap:var(--space-1);border-bottom:1px solid var(--line)}
+.tabs a{padding:8px 12px;text-decoration:none;color:var(--ink-muted);font-size:14px;line-height:20px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:var(--ink);font-weight:600;border-bottom-color:var(--accent)}
+.seg{display:inline-flex;background:var(--surface-sunken);border-radius:8px;padding:2px;gap:2px}
+.seg span{font-size:12px;line-height:16px;padding:3px 8px;border-radius:6px;color:var(--ink-muted);white-space:nowrap}
+.seg span.on{background:var(--surface-raised);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--line)}
+.field{display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:18px}
+.input{font:inherit;font-size:14px;line-height:20px;border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:7px 10px;background:var(--surface-raised);color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;box-sizing:border-box}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+table{border-collapse:collapse;width:100%}
+th{font:var(--text-label);letter-spacing:.02em;text-transform:uppercase;color:var(--ink-muted);text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px;line-height:20px;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.num{text-align:right;font-family:var(--font-mono);font-size:13px}
+.wrap{display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--space-8);align-items:start}
+.sub{display:flex;flex-direction:column;gap:2px;position:sticky;top:24px}
+.sub a{padding:7px 10px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:14px;line-height:20px;display:flex;justify-content:space-between;align-items:center}
+.sub a.on{background:var(--surface-sunken);font-weight:600}
+.sub a .soon{font-size:11px;color:var(--ink-muted);font-weight:400}
+.sec{display:flex;flex-direction:column;gap:var(--space-4)}
+.sec>header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.sec>header p{margin:4px 0 0}
+.prov{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.pcard{padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.pcard .t{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;font-size:14px;line-height:20px}
+.ok{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--rate-good);font-weight:500}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.kpi .v{font:var(--text-title);font-family:var(--font-sans)}
+.legend{display:flex;gap:16px;font-size:12px;line-height:16px;color:var(--ink-muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+.later{padding:var(--space-4);display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--surface-sunken);border:1px dashed var(--line-strong);border-radius:var(--radius-md)}
+</style>
+</head>
+<body>
+<div class="app">
+<nav aria-label="Main navigation" style="flex:0 1 232px;box-sizing:border-box;padding:20px 12px;border-right:1px solid var(--line);background:var(--surface-sunken);display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:10px;padding:0 10px 16px"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="var(--accent)"/><g transform="translate(0,2)"><rect x="4" y="10.0" width="2" height="4" rx="1" fill="var(--surface)"/><rect x="8" y="7.0" width="2" height="10" rx="1" fill="var(--surface)"/><rect x="12" y="5.0" width="2" height="14" rx="1" fill="var(--surface)"/><rect x="16" y="8.0" width="2" height="8" rx="1" fill="var(--surface)"/><rect x="20" y="6.0" width="2" height="12" rx="1" fill="var(--surface)"/></g></svg><span style="font-weight:600;font-size:16px">Learn Harness</span></div>
+<a class="nav" href="Main.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Learning Hub</span></a><a class="nav" href="Modules.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg><span>Modules</span></a><a class="nav" href="Session.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Sessions</span></a><a class="nav" href="Quiz.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg><span>Flashcards</span></a><a class="nav" href="Konzepte.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.3 7l7.4.6M7.2 8.2l2 7.4M16.6 10l-5 6.3"/></svg><span>Concepts</span></a><a class="nav" href="Material.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Raw material</span></a>
+<div class="lbl" style="padding:20px 10px 6px">Modules · due</div>
+<a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:var(--concept)"></span><span style="flex:1">Analysis II</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-muted)">18</span></a><a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:var(--concept)"></span><span style="flex:1">Machine Learning</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-muted)">21</span></a><a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:var(--concept)"></span><span style="flex:1">Linear Algebra</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-muted)">3</span></a>
+<div style="flex:1"></div>
+<a class="nav on" href="Settings.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
+<div style="padding:10px;border-top:1px solid var(--line);margin-top:8px;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:18px">
+<span style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:var(--rate-good)"></span>Gemini Live connected</span>
+<span style="color:var(--ink-muted)">Local · nothing synced</span>
+</div>
+</nav>
+<main>
+<div class="head"><h1>Settings</h1></div>
+<div class="wrap">
+<nav class="sub" aria-label="Settings sections">
+  <a class="on" href="#providers">Providers</a>
+  <a href="#usage">Usage and costs</a>
+  <a href="#learning">Spaced repetition <span class="soon">later</span></a>
+  <a href="#language">Language</a>
+  <a href="#data">Data and sync <span class="soon">later</span></a>
+  <a href="#keys">Shortcuts</a>
+</nav>
+<div style="display:flex;flex-direction:column;gap:var(--space-12)">
+
+<section class="sec" id="providers">
+  <header><div><h2 style="font:var(--text-title)">Providers</h2><p class="small muted">Connect your own AI providers. Keys are stored in the system keychain, never in files.</p></div>
+  <button class="lh-btn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add provider</button></header>
+  <div class="prov">
+    <div class="panel pcard"><span class="t">Google Gemini <span class="ok"><span class="dot" style="background:var(--rate-good)"></span>Connected</span></span><span class="small muted">API key · keychain</span><span class="small muted">Voice, vision</span></div>
+    <div class="panel pcard"><span class="t">Anthropic <span class="ok"><span class="dot" style="background:var(--rate-good)"></span>Connected</span></span><span class="small muted">API key · keychain</span><span class="small muted">Text, background agent</span></div>
+    <div class="panel pcard"><span class="t">OpenAI <span class="small muted" style="font-weight:400">Not set up</span></span><span class="small muted">Realtime voice, text, vision</span><a class="small" href="#providers">Connect</a></div>
+    <div class="panel pcard"><span class="t">Ollama <span class="ok"><span class="dot" style="background:var(--rate-good)"></span>Local</span></span><span class="small muted mono" style="font-size:12px">localhost:11434</span><span class="small muted">2 models installed</span></div>
+  </div>
+  <div class="panel">
+    <table>
+      <thead><tr><th style="width:26%">Used for</th><th>Model</th><th style="width:34%">Note</th></tr></thead>
+      <tbody>
+        <tr><td>Text chat</td><td><span class="input">Anthropic · Claude Sonnet<span class="muted">⌄</span></span></td><td class="small muted">Sessions in text, quiz grading</td></tr>
+        <tr><td>Background agent</td><td><span class="input">Anthropic · Claude Sonnet<span class="muted">⌄</span></span></td><td class="small muted">Code mode, card creation, visuals</td></tr>
+        <tr><td>Voice</td><td><span class="input">Google · Gemini Live<span class="muted">⌄</span></span></td><td class="small muted">Realtime with tool calling · about $0.013 per minute</td></tr>
+        <tr><td>Vision (ingestion)</td><td><span class="input">Ollama · qwen2.5-vl (local)<span class="muted">⌄</span></span></td><td class="small muted">Slides, figures, formula checks. Falls back to Gemini when slow.</td></tr>
+        <tr><td>Embeddings</td><td><span class="input">multilingual-e5-small (local, ONNX)<span class="muted">⌄</span></span></td><td class="small muted">Changing it re-indexes 1,284 sections</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="sec" id="usage">
+  <header><div><h2 style="font:var(--text-title)">Usage and costs</h2><p class="small muted">Estimated from token and minute counts at the providers’ list prices. Local models cost nothing.</p></div>
+  <div class="seg" role="group" aria-label="Period"><span>Week</span><span class="on">December</span><span>Semester</span></div></header>
+  <div class="kpis">
+    <div class="panel kpi"><span class="lbl">Total</span><span class="v">$4.80</span><span class="small muted">of $10.00 monthly limit</span></div>
+    <div class="panel kpi"><span class="lbl">Voice</span><span class="v">$3.19</span><span class="small muted">246 min · Gemini Live</span></div>
+    <div class="panel kpi"><span class="lbl">Text</span><span class="v">$1.23</span><span class="small muted">1.9 M tokens in · 0.2 M out</span></div>
+    <div class="panel kpi"><span class="lbl">Ingestion</span><span class="v">$0.38</span><span class="small muted">412 pages · mostly local</span></div>
+  </div>
+  <div class="panel" style="padding:var(--space-4);display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2>Per day</h2><div class="legend"><span><i class="sw" style="background:var(--ink-muted)"></i>Voice</span><span><i class="sw" style="background:var(--accent)"></i>Text</span></div></div>
+    <svg viewBox="0 0 640 160" style="width:100%;height:auto;display:block" role="img" aria-label="Daily spending in December, voice and text stacked"><line x1="28" x2="640" y1="140" y2="140" stroke="var(--line)" stroke-width="1"/><text x="22" y="144" text-anchor="end" font-size="10" fill="var(--ink-muted)" font-family="IBM Plex Mono, monospace">$0.0</text><line x1="28" x2="640" y1="108" y2="108" stroke="var(--line)" stroke-width="1"/><text x="22" y="112" text-anchor="end" font-size="10" fill="var(--ink-muted)" font-family="IBM Plex Mono, monospace">$0.3</text><line x1="28" x2="640" y1="75" y2="75" stroke="var(--line)" stroke-width="1"/><text x="22" y="79" text-anchor="end" font-size="10" fill="var(--ink-muted)" font-family="IBM Plex Mono, monospace">$0.6</text><line x1="28" x2="640" y1="42" y2="42" stroke="var(--line)" stroke-width="1"/><text x="22" y="46" text-anchor="end" font-size="10" fill="var(--ink-muted)" font-family="IBM Plex Mono, monospace">$0.9</text><line x1="28" x2="640" y1="10" y2="10" stroke="var(--line)" stroke-width="1"/><text x="22" y="14" text-anchor="end" font-size="10" fill="var(--ink-muted)" font-family="IBM Plex Mono, monospace">$1.2</text><rect x="31.8" y="131.3" width="12.2" height="8.7" fill="var(--accent)"/><rect x="31.8" y="109.8" width="12.2" height="20.6" rx="2" fill="var(--ink-muted)"/><rect x="51.5" y="130.2" width="12.2" height="9.8" fill="var(--accent)"/><rect x="51.5" y="97.8" width="12.2" height="31.4" rx="2" fill="var(--ink-muted)"/><rect x="71.2" y="125.9" width="12.2" height="14.1" fill="var(--accent)"/><rect x="71.2" y="109.7" width="12.2" height="15.2" rx="2" fill="var(--ink-muted)"/><rect x="91.0" y="118.3" width="12.2" height="21.7" fill="var(--accent)"/><rect x="91.0" y="52.3" width="12.2" height="65.0" rx="2" fill="var(--ink-muted)"/><rect x="110.7" y="129.2" width="12.2" height="10.8" fill="var(--accent)"/><rect x="110.7" y="72.9" width="12.2" height="55.2" rx="2" fill="var(--ink-muted)"/><rect x="130.5" y="128.1" width="12.2" height="11.9" fill="var(--accent)"/><rect x="130.5" y="87.0" width="12.2" height="40.1" rx="2" fill="var(--ink-muted)"/><rect x="150.2" y="131.3" width="12.2" height="8.7" fill="var(--accent)"/><rect x="150.2" y="103.2" width="12.2" height="27.1" rx="2" fill="var(--ink-muted)"/><rect x="169.9" y="115.1" width="12.2" height="24.9" fill="var(--accent)"/><rect x="169.9" y="82.7" width="12.2" height="31.4" rx="2" fill="var(--ink-muted)"/><rect x="189.7" y="117.2" width="12.2" height="22.8" fill="var(--accent)"/><rect x="189.7" y="56.7" width="12.2" height="59.6" rx="2" fill="var(--ink-muted)"/><text x="38" y="156" text-anchor="middle" font-size="10" fill="var(--ink-muted)" font-family="IBM Plex Sans, sans-serif">Dec 1</text><text x="176" y="156" text-anchor="middle" font-size="10" fill="var(--ink-muted)" font-family="IBM Plex Sans, sans-serif">Dec 8</text><text x="314" y="156" text-anchor="middle" font-size="10" fill="var(--ink-muted)" font-family="IBM Plex Sans, sans-serif">Dec 15</text><text x="452" y="156" text-anchor="middle" font-size="10" fill="var(--ink-muted)" font-family="IBM Plex Sans, sans-serif">Dec 22</text><text x="591" y="156" text-anchor="middle" font-size="10" fill="var(--ink-muted)" font-family="IBM Plex Sans, sans-serif">Dec 29</text></svg>
+  </div>
+  <div class="panel">
+    <table>
+      <thead><tr><th>Provider · model</th><th>Used for</th><th class="num">Input</th><th class="num">Output</th><th class="num">Minutes</th><th class="num">Cost</th></tr></thead>
+      <tbody>
+        <tr><td>Google · Gemini Live</td><td class="muted">Voice</td><td class="num">–</td><td class="num">–</td><td class="num">246</td><td class="num">$3.19</td></tr>
+        <tr><td>Anthropic · Claude Sonnet</td><td class="muted">Text, agent</td><td class="num">1.62 M</td><td class="num">0.18 M</td><td class="num">–</td><td class="num">$1.05</td></tr>
+        <tr><td>Google · Gemini Flash</td><td class="muted">Vision fallback</td><td class="num">0.41 M</td><td class="num">0.03 M</td><td class="num">–</td><td class="num">$0.38</td></tr>
+        <tr><td>Anthropic · Claude Haiku</td><td class="muted">Quiz grading</td><td class="num">0.29 M</td><td class="num">0.02 M</td><td class="num">–</td><td class="num">$0.18</td></tr>
+        <tr><td>Ollama · qwen2.5-vl</td><td class="muted">Vision</td><td class="num">3.10 M</td><td class="num">0.21 M</td><td class="num">–</td><td class="num">$0.00</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap" class="small">
+    <span>Monthly limit <span class="input" style="display:inline-flex;min-height:28px;padding:3px 8px;margin-left:6px">$10.00</span></span>
+    <span>Warn at <span class="input" style="display:inline-flex;min-height:28px;padding:3px 8px;margin-left:6px">80 %</span></span>
+    <span class="muted">When the limit is reached, voice pauses and text switches to local models.</span>
+  </div>
+</section>
+
+<section class="sec" id="learning">
+  <div class="later"><span><b style="font-weight:600">Spaced repetition</b><br><span class="small muted">Algorithm and parameters (FSRS, desired retention, daily limits). Comes later.</span></span><span class="small muted">FSRS · 90 % retention</span></div>
+</section>
+</div>
+</div>
+</main>
+
+</div>
+</body>
+</html>

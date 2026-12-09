@@ -16,7 +16,7 @@
   .hint { padding: 0 var(--space-8); font: var(--text-small); }
 
   .scroll { overflow: auto; padding: var(--space-6) var(--space-8) var(--space-8); }
-  .canvas { position: relative; width: 1400px; height: 1340px; }
+  .canvas { position: relative; width: 1500px; height: 1960px; }
   svg.edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
   .edge { fill: none; stroke: var(--line-strong); stroke-width: 1.5; transition: stroke .15s, opacity .15s; }
   .edge.back { stroke-dasharray: 5 4; }
@@ -47,7 +47,7 @@
   <h1>UI flow</h1>
   <p>Which view leads to which. Hover a view to see only its transitions, click to open it. · <a href="index.html">All views</a> · <a href="../design-system/index.html">Design system</a></p>
 </header>
-<p class="hint">Solid: forward in the learning flow. Dashed: jump back to the source or the conversation. The sidebar leads from every view to Learning Hub, Sessions, Flashcards, Concepts and Raw material; those paths are not drawn.</p>
+<p class="hint">Solid: forward in the learning flow. Dashed: jump back to the source or the conversation. The sidebar leads from every view to Learning Hub, Modules, Sessions, Flashcards, Concepts, Raw material and Settings; those paths are not drawn.</p>
 
 <div class="scroll">
   <div class="canvas" id="canvas">
@@ -73,10 +73,13 @@
 const SCREENS = {
   Main:       { title: "Learning Hub",       h: 1120, x: 0,    y: 500, start: true },
   Material:   { title: "Raw material",        h: 960,  x: 520,  y: 170 },
-  Session:    { title: "Session with voice",  h: 960,  x: 520,  y: 550 },
+  Session:    { title: "Session",  h: 960,  x: 520,  y: 550 },
   Konzepte:   { title: "Concept browser",    h: 960,  x: 520,  y: 930 },
   Quiz:       { title: "Quiz",               h: 960,  x: 1040, y: 350 },
   Bearbeiten: { title: "Edit cards",  h: 960,  x: 1040, y: 810 },
+  Modules:    { title: "Modules",            h: 960,  x: 0,    y: 1120 },
+  Module:     { title: "Module",             h: 1180, x: 0,    y: 1520 },
+  Settings:   { title: "Settings",           h: 1240, x: 1040, y: 1500, note: "via sidebar" },
 };
 
 // back: true = jump back (dashed). route: [start side, end side] forces the path
@@ -84,7 +87,14 @@ const SCREENS = {
 const FLOWS = [
   { from: "Main",       to: "Material",   label: "Upload material",        where: "Header; “Compare” under To review" },
   { from: "Main",       to: "Session",    label: "Continue learning",      where: "Continue learning card (text or voice), Recent sessions" },
-  { from: "Main",       to: "Konzepte",   label: "Open module",            where: "Module tiles; “View” on a new concept" },
+  { from: "Main",       to: "Module",     label: "Open module",            where: "Module tiles; modules in the sidebar", route: ["l", "l"] },
+  { from: "Main",       to: "Modules",    label: "All modules",            where: "Link next to “Modules · this semester”", route: ["b", "t"] },
+  { from: "Main",       to: "Konzepte",   label: "View concept",           where: "“View” on a new concept under To review" },
+  { from: "Modules",    to: "Module",     label: "Open module",            where: "Module cards; “Open” on archived modules", route: ["b", "t"] },
+  { from: "Module",     to: "Konzepte",   label: "Concept browser",        where: "Concept panel: “Open in concept browser”" },
+  { from: "Module",     to: "Quiz",       label: "Review due cards",       where: "Primary button in the header", route: ["r", "b"] },
+  { from: "Module",     to: "Session",    label: "Learn this",             where: "Concept panel; Sessions tab" },
+  { from: "Module",     to: "Bearbeiten", label: "Cards tab",              where: "Tab “Cards”", route: ["r", "b"] },
   { from: "Main",       to: "Quiz",       label: "Start review",           where: "Primary button in the header", route: ["t", "t"] },
   { from: "Main",       to: "Bearbeiten", label: "Review cards",           where: "“Edit” on 12 new cards from a session", route: ["b", "b"] },
   { from: "Session",    to: "Bearbeiten", label: "Queued cards",           where: "Note in the conversation: “2 cards … View”" },
@@ -96,7 +106,7 @@ const FLOWS = [
   { from: "Bearbeiten", to: "Session",    label: "Edit by voice",          where: "Header", back: true },
 ];
 
-const W = 360, S = 0.25, HEAD = 30;
+const W = 360, S = 0.25, HEAD = 30, OX = 100; // OX: room on the left for edges routed around
 const canvas = document.getElementById("canvas");
 const svg = document.getElementById("edges");
 const NS = "http://www.w3.org/2000/svg";
@@ -105,10 +115,11 @@ const NS = "http://www.w3.org/2000/svg";
 for (const [id, n] of Object.entries(SCREENS)) {
   const a = document.createElement("a");
   a.className = "node"; a.href = id + ".html"; a.dataset.id = id;
-  a.style.left = n.x + "px"; a.style.top = n.y + "px";
-  a.innerHTML = `<div class="head">${n.start ? '<b class="start">Start</b>' : ""}<span>${n.title}</span><small>${id}.html</small></div>
+  a.style.left = (n.x + OX) + "px"; a.style.top = n.y + "px";
+  a.innerHTML = `<div class="head">${n.start ? '<b class="start">Start</b>' : ""}${n.note ? '<b class="start" style="background:var(--surface-sunken);color:var(--ink-muted)">' + n.note + '</b>' : ""}<span>${n.title}</span><small>${id}.html</small></div>
     <div class="frame" style="--h:${n.h}px"><iframe src="${id}.html" title="${n.title}" loading="lazy" tabindex="-1"></iframe></div>`;
   canvas.appendChild(a);
+  n.x += OX;
   n.box = { x: n.x, y: n.y + HEAD, w: W, h: n.h * S };
 }
 
@@ -143,7 +154,8 @@ const dir = { r: [1, 0], l: [-1, 0], b: [0, 1], t: [0, -1] };
 
 FLOWS.forEach(f => {
   const [x1, y1] = f.a, [x2, y2] = f.b;
-  const c = Math.max(60, Math.hypot(x2 - x1, y2 - y1) * 0.4);
+  let c = Math.max(60, Math.hypot(x2 - x1, y2 - y1) * 0.4);
+  if (f.ps === f.pt && (f.ps === "l" || f.ps === "r")) c = 70; // loop around the side, stay close
   const c1 = [x1 + dir[f.ps][0] * c, y1 + dir[f.ps][1] * c];
   const c2 = [x2 + dir[f.pt][0] * c, y2 + dir[f.pt][1] * c];
   const p = document.createElementNS(NS, "path");

@@ -125,9 +125,26 @@ Concept            id, name, aliases[], short_definition (context-free)
 ConceptContext     concept_id, module_id, definition_in_context, notation, examples, source_sections[]
 ConceptRelation    from, to, type (prerequisite | is_a | related | distinct_from)
 SectionMention     section_id → concept_id
+Module             id, name, semester, exam_date, archived_at
+ModuleOutlineNode  id, module_id, parent_id, position, title, source_section_ids[]   (the professor's structure)
+ModuleTerm         outline_node_id, label, concept_id?, goal (long_term | until_exam | reference)
 ```
 
 Example: “Gradient” is a concept. In Analysis it is a vector of partial derivatives, in ML the direction for gradient descent; the notation differs (∇f vs. ∂L/∂θ). Those are two `ConceptContext` entries.
+
+**Module structure vs. your knowledge base**
+
+Every module keeps its own outline, the way the professor structures it (chapters and sections from the lecture notes, or built by hand from the syllabus). The knowledge base stays organized the way the learner wants it. `ModuleTerm` connects the two: a term in the professor's outline (e.g. “Step size η”) points to a concept in the knowledge base (e.g. “Learning rate”), or to nothing if it is not worth a concept (e.g. a proof).
+
+Each term also carries a learning goal, chosen per module:
+
+| Goal | Meaning |
+| --- | --- |
+| Long-term | The concept lives in the knowledge base and stays scheduled after the exam |
+| Until exam | Cards are scheduled until the module's exam date, then retired (not deleted) |
+| Reference | No cards; the agent can still look it up and point to it |
+
+New terms found during ingestion arrive unassigned and are shown on the module page for the learner to decide. When a module is archived, only long-term concepts keep coming back in reviews.
 
 **Entity resolution (the hard part)**
 
@@ -237,12 +254,16 @@ Every session produces flashcards bound to concepts. Review follows FSRS, in two
 - **Quizzing:** The model asks the question by voice, grades the free answer and turns it into an FSRS rating. The user can override the rating by click or sentence, because models tend to grade too generously.
 - **Editing by voice:** Every change appears as before/after and is only saved after confirmation, so speech recognition errors cannot destroy cards.
 
+**Usage and costs:** The core meters every model call locally (provider, model, purpose, input and output tokens, audio minutes) and estimates cost from a price table per model. Settings show spending per day and per provider, split into voice, text and ingestion. An optional monthly limit pauses voice and switches text to local models when reached.
+
 **Learning Hub (usable without an AI session)**
 
 - Flashcard overview and due reviews, also quizzable the classic way without AI
 - Concept browser with all contexts and links to the sources
 - Raw material area with upload and ingestion status per document
 - Review queue: uncertain formulas, concept assignments and new visuals for approval
+- Modules: all modules including archived ones, creating a module, and per module the professor's outline with a learning goal per term
+- Settings: providers and model per purpose, usage and costs; later the spaced repetition algorithm and its parameters
 
 ## Internationalization (i18n)
 
@@ -267,6 +288,7 @@ Sync comes later. These rules cost nothing today and make it easy then.
 | --- | --- |
 | UUIDv7 as the ID everywhere, no auto-increment | IDs do not collide across devices and sort by time |
 | Store source data and derived data separately | Only source data has to be synced; the rest can be recomputed on every device |
+| Usage log (model call, tokens, minutes, cost) stored per device | Costs are local information; summing logs across devices later is trivial |
 | Learning history as an append-only event log (card, time, rating) | FSRS state is computed from it; logs from several devices merge without conflicts |
 | `updated_at`, `deleted_at`, `device_id` on editable rows | Basis for conflict resolution; soft delete instead of deleting |
 | Blobs named by hash | Existing files never have to be transferred again |

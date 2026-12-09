@@ -17,7 +17,7 @@ Learning harness: understand study material with an AI (voice or text), then con
 - `docs/design-system/tokens.json` – single source for color, type, spacing, radii, shadows (light and dark).
 - `docs/design-system/tokens.css` – generated. After every change to `tokens.json`: `python3 scripts/build-tokens.py`.
 - `docs/design-system/components.css` – components as CSS classes with the `lh-` prefix. One preview per component in `components/<Name>/preview.html`, description in `components/<Name>/README.md`.
-- `docs/mockups/*.html` – one file per view, 1440 px wide, static HTML without a build step. `docs/mockups/index.html` shows all of them; `docs/mockups/flow.html` shows the UI flow.
+- `docs/mockups/*.html` – one file per view, 1440 px wide, static HTML without a build step. `docs/mockups/index.html` shows all of them; `docs/mockups/flow.html` shows the UI flow. Views: Main (Learning Hub), Modules, Module, Session, Quiz, Bearbeiten (edit cards), Konzepte (concept browser), Material (raw material), Settings. The sidebar is the same in every view; when adding an entry, add it everywhere.
 
 ## Building and changing mockups
 
