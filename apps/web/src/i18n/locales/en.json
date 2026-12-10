@@ -493,5 +493,10 @@
   "mathEditor.done": "Done",
   "mathEditor.howTo": "Type $$ for a formula. Click a formula to edit it.",
   "editCards.frontPlaceholder": "Question",
-  "editCards.backPlaceholder": "Answer"
+  "editCards.backPlaceholder": "Answer",
+  "combobox.search": "Search …",
+  "combobox.empty": "Nothing found.",
+  "combobox.searchChapter": "Search chapters …",
+  "combobox.searchModel": "Search models …",
+  "cards.searchConcept": "Search concepts …"
 }

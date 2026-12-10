@@ -493,5 +493,10 @@
   "mathEditor.done": "Fertig",
   "mathEditor.howTo": "$$ tippen für eine Formel. Klick auf eine Formel, um sie zu bearbeiten.",
   "editCards.frontPlaceholder": "Frage",
-  "editCards.backPlaceholder": "Antwort"
+  "editCards.backPlaceholder": "Antwort",
+  "combobox.search": "Suchen …",
+  "combobox.empty": "Nichts gefunden.",
+  "combobox.searchChapter": "Kapitel suchen …",
+  "combobox.searchModel": "Modelle suchen …",
+  "cards.searchConcept": "Konzepte suchen …"
 }
