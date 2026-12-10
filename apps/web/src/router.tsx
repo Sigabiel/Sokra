@@ -4,14 +4,16 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar.tsx";
 import { MaterialView } from "@/views/material/MaterialView.tsx";
 import { ModulesView } from "@/views/modules/ModulesView.tsx";
 import { ModuleView } from "@/views/modules/ModuleView.tsx";
+import { SessionsView } from "@/views/sessions/SessionsView.tsx";
+import { SessionView } from "@/views/sessions/SessionView.tsx";
 import { SettingsView } from "@/views/settings/SettingsView.tsx";
-import { ConceptsView, EditCardsView, FlashcardsView, HubView, SessionView } from "@/views/shells.tsx";
+import { ConceptsView, EditCardsView, FlashcardsView, HubView } from "@/views/shells.tsx";
 
 const rootRoute = createRootRoute({
   component: () => (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <Outlet />
       </SidebarInset>
     </SidebarProvider>
@@ -25,7 +27,8 @@ const routeTree = rootRoute.addChildren([
   createRoute({ ...parent, path: "/", component: HubView }),
   createRoute({ ...parent, path: "/modules", component: ModulesView }),
   createRoute({ ...parent, path: "/modules/$moduleId", component: ModuleView }),
-  createRoute({ ...parent, path: "/sessions", component: SessionView }),
+  createRoute({ ...parent, path: "/sessions", component: SessionsView }),
+  createRoute({ ...parent, path: "/sessions/$sessionId", component: SessionView }),
   createRoute({ ...parent, path: "/flashcards", component: FlashcardsView }),
   createRoute({ ...parent, path: "/flashcards/edit", component: EditCardsView }),
   createRoute({ ...parent, path: "/concepts", component: ConceptsView }),

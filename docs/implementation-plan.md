@@ -67,7 +67,7 @@ poc/voice-visuals/         stays as reference until the voice milestone, then de
 
 **M5b – Concept extraction.** (PR 9) Decided 2026-12-09: before sessions. Per outline chapter, a text model reads the linked content sections (never frame sections; learning outcomes serve as a hint for exam relevance) and proposes concepts with a short definition and their source sections. Ben confirms, merges or drops each proposal and sets its learning goal; confirmed concepts appear as terms in the module outline and get `SectionMention` links. Done when the CG deck yields a concept list Ben accepts with few edits.
 
-**M6 – Text session.** Session view with streaming chat on a module section, transcript stored, system prompt from the module outline and the current section, tools `show_content`, `show_source`, `highlight` and search over the indexed material. Done when Ben can learn a chapter in text while the tutor opens and highlights the right page.
+**M6 – Text session.** (PR 10) Session view with streaming chat on a module section, transcript stored, system prompt from the module outline and the current section, tools `show_content`, `show_source`, `highlight` and search over the indexed material. Done when Ben can learn a chapter in text while the tutor opens and highlights the right page.
 
 **M7 – Visuals in the session.** Port `visualize` and the sandboxed iframe (CSP, opaque origin) from the PoC into the session's visual panel. Done when the text tutor draws interactive visuals next to the chat.
 

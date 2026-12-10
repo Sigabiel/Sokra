@@ -168,3 +168,19 @@ test("an uploaded PDF is indexed into sections and found by search", async ({ pa
   await page.getByLabel(en["material.search.placeholder"]).fill("steepest");
   await expect(page.getByTestId("search-hit").first()).toContainText("steepest");
 });
+
+test("a chapter opens a text session with its breadcrumb", async ({ page }) => {
+  await page.goto(`/modules/${EXAMPLE_MODULE_ID}`);
+  await page
+    .getByTestId("chapter")
+    .first()
+    .getByRole("button", { name: /^Start a session on 1 / })
+    .click();
+  await expect(page).toHaveURL(/\/sessions\/[\w-]+$/);
+  await expect(page.getByRole("navigation", { name: en["module.breadcrumb"] })).toContainText("Analysis II");
+  await expect(page.getByText(en["session.noModel"])).toBeVisible();
+  await expect(page.getByLabel(en["session.message"], { exact: true })).toBeDisabled();
+
+  await page.goto("/sessions");
+  await expect(page.getByTestId("session-row").first()).toContainText("Analysis II");
+});
