@@ -56,22 +56,27 @@ export function ReviewView() {
     [card, revealed, review],
   );
 
+  // One listener for the whole review, reading the latest state from a ref: a listener that is
+  // re-attached after every render can miss a key pressed right after the card appears.
+  const keys = useRef({ revealed, card, rate });
+  keys.current = { revealed, card, rate };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable]")) return;
+      const now = keys.current;
       if (e.key === " " || e.key === "Enter") {
-        if (!revealed && card) {
+        if (!now.revealed && now.card) {
           e.preventDefault();
           setRevealed(true);
         }
         return;
       }
       const rating = RATINGS[Number(e.key) - 1];
-      if (rating) rate(rating);
+      if (rating) now.rate(rating);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [revealed, card, rate]);
+  }, []);
 
   const again = async () => {
     const next = await queue.refetch();
