@@ -4,8 +4,8 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Check, LoaderCircle, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIntl } from "react-intl";
-import { Markdown } from "@/components/Markdown.tsx";
 import { MathText } from "@/components/MathText.tsx";
+import { MathEditor } from "@/components/math-editor/MathEditor.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
 import {
   AlertDialog,
@@ -20,7 +20,6 @@ import {
 import { Button } from "@/components/ui/button.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
@@ -300,11 +299,25 @@ function CardEditor({
       <div className="flex flex-col gap-4 p-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="card-front">{t("cards.front")}</Label>
-          <Textarea id="card-front" value={front} onChange={(e) => setFront(e.target.value)} rows={2} />
+          <MathEditor
+            id="card-front"
+            label={t("cards.front")}
+            value={front}
+            onChange={setFront}
+            placeholder={t("editCards.frontPlaceholder")}
+            className="min-h-16 text-lg"
+          />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="card-back">{t("cards.back")}</Label>
-          <Textarea id="card-back" value={back} onChange={(e) => setBack(e.target.value)} rows={4} />
+          <MathEditor
+            id="card-back"
+            label={t("cards.back")}
+            value={back}
+            onChange={setBack}
+            placeholder={t("editCards.backPlaceholder")}
+            className="min-h-28"
+          />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="card-concept">{t("cards.concept")}</Label>
@@ -322,16 +335,7 @@ function CardEditor({
             </SelectContent>
           </Select>
         </div>
-        <div className="flex flex-col gap-2 rounded-md bg-muted px-4 py-3">
-          <span className="type-label text-muted-foreground">{t("editCards.preview")}</span>
-          <div className="type-reading">
-            <Markdown text={front || "…"} />
-          </div>
-          <hr />
-          <div className="type-reading">
-            <Markdown text={back || "…"} />
-          </div>
-        </div>
+        <p className="type-small text-muted-foreground">{t("mathEditor.howTo")}</p>
         {card && (
           <p className="type-small text-muted-foreground">
             {card.sessionId && card.sessionTitle && (

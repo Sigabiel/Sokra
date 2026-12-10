@@ -446,7 +446,6 @@
   "editCards.card": "Card",
   "editCards.nothingSaved": "Nothing is saved without you",
   "editCards.editor": "Edit card",
-  "editCards.preview": "Preview",
   "editCards.dueOn": "due {date}",
   "editCards.discard": "Discard",
   "editCards.accept": "Accept",
@@ -486,5 +485,13 @@
   "hub.recentSessions": "Recent sessions",
   "overview.fromSessions": "Cards from sessions",
   "overview.noSessions": "No sessions with a conversation yet. Cards are written from what you discussed with the tutor.",
-  "overview.showCards": "Show cards"
+  "overview.showCards": "Show cards",
+  "mathEditor.latex": "LaTeX source",
+  "mathEditor.inline": "Inline",
+  "mathEditor.block": "Block",
+  "mathEditor.hint": "Enter closes, Alt+B switches",
+  "mathEditor.done": "Done",
+  "mathEditor.howTo": "Type $$ for a formula. Click a formula to edit it.",
+  "editCards.frontPlaceholder": "Question",
+  "editCards.backPlaceholder": "Answer"
 }
