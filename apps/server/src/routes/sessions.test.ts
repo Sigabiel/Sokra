@@ -7,6 +7,8 @@ import type {
   PageHighlight,
   SessionDetail,
   SessionSummary,
+  VoiceSetup,
+  VoiceToolResult,
 } from "@sokra/shared";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
@@ -334,6 +336,113 @@ describe("visuals", () => {
     });
     expect(await ctx.db.usageLog.count({ where: { purpose: "visual" } })).toBe(1);
     ctx.model = () => tutorModel();
+  });
+});
+
+describe("voice", () => {
+  let session: SessionDetail;
+
+  beforeAll(async () => {
+    ctx.model = () => tutorModel();
+    session = await json<SessionDetail>(
+      await send("POST", "/sessions", { moduleId, outlineNodeId: gradientNode }),
+    );
+    await events(await send("POST", `/sessions/${session.id}/messages`, { text: "Typed question" }));
+  });
+
+  it("needs a voice model", async () => {
+    const res = await send("POST", `/sessions/${session.id}/voice`);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "no_voice_model" });
+    ctx.settings.update((s) => {
+      s.models.voice = "google:gemini-4-live";
+    });
+  });
+
+  it("hands out a token, the prompt with the transcript so far and the tools", async () => {
+    const setup = await json<VoiceSetup>(await send("POST", `/sessions/${session.id}/voice`));
+    expect(setup).toMatchObject({ token: "test-token", model: "gemini-4-live", apiVersion: "v1alpha" });
+    expect(setup.systemPrompt).toContain("2.2 The gradient   <- current chapter");
+    expect(setup.systemPrompt).toContain("Learner: Typed question");
+    expect(setup.systemPrompt).toContain("talking with the learner by voice");
+    const names = setup.tools.map((t) => t.name);
+    expect(names).toEqual(
+      expect.arrayContaining(["search_material", "read_section", "show_source", "highlight"]),
+    );
+    const show = setup.tools.find((t) => t.name === "show_source");
+    expect(show?.parameters).toMatchObject({
+      type: "object",
+      properties: { section_id: { type: "string" } },
+    });
+    expect(show?.parameters).not.toHaveProperty("$schema");
+    expect(setup.tools.find((t) => t.name === "visualize")?.nonBlocking).toBe(true);
+    expect(show?.nonBlocking).toBe(false);
+  });
+
+  it("runs the voice model's tool calls on the server", async () => {
+    const shown = await json<VoiceToolResult>(
+      await send("POST", `/sessions/${session.id}/voice/tool`, {
+        name: "show_source",
+        args: { section_id: gradientSection },
+        current: null,
+      }),
+    );
+    expect(shown.activity).toMatchObject([
+      { tool: "show_source", source: { documentTitle: "notes", page: 4 } },
+    ]);
+    const source = shown.activity[0]?.tool === "show_source" ? shown.activity[0].source : null;
+    const marked = await json<VoiceToolResult>(
+      await send("POST", `/sessions/${session.id}/voice/tool`, {
+        name: "highlight",
+        args: { quote: "steepest ascent" },
+        current: source,
+      }),
+    );
+    expect(marked.activity).toMatchObject([
+      { tool: "highlight", source: { page: 4, quote: "steepest ascent" } },
+    ]);
+    const bad = await send("POST", `/sessions/${session.id}/voice/tool`, {
+      name: "rm",
+      args: {},
+      current: null,
+    });
+    expect(bad.status).toBe(400);
+    const invalid = await send("POST", `/sessions/${session.id}/voice/tool`, {
+      name: "highlight",
+      args: { quote: 5 },
+      current: source,
+    });
+    expect(invalid.status).toBe(400);
+  });
+
+  it("adds spoken turns to the shared transcript and logs audio time", async () => {
+    const after = await json<SessionDetail>(
+      await send("POST", `/sessions/${session.id}/voice/turns`, {
+        turns: [
+          { role: "user", text: "Spoken question", activity: [] },
+          {
+            role: "assistant",
+            text: "Spoken answer",
+            activity: [{ tool: "search_material", query: "x", hits: 1 }],
+          },
+          { role: "user", text: "  ", activity: [] },
+        ],
+        audioSeconds: 90,
+      }),
+    );
+    expect(after.messages.map((m) => [m.channel, m.text])).toEqual([
+      ["text", "Typed question"],
+      ["text", "Let us look at the notes.\n\nThe gradient points in the direction of $\\nabla f$."],
+      ["voice", "Spoken question"],
+      ["voice", "Spoken answer"],
+    ]);
+    expect(after.messages[3]?.activity).toHaveLength(1);
+    const log = await ctx.db.usageLog.findFirstOrThrow({ where: { purpose: "voice" } });
+    expect(log).toMatchObject({ provider: "google", model: "gemini-4-live", audioSeconds: 90 });
+    expect(log.costUsd).toBeCloseTo(0.0195);
+    // The next voice session hears the spoken turns too.
+    const setup = await json<VoiceSetup>(await send("POST", `/sessions/${session.id}/voice`));
+    expect(setup.systemPrompt).toContain("Tutor: Spoken answer");
   });
 });
 

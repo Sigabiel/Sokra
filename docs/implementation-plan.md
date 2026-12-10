@@ -2,7 +2,7 @@
 
 As of December 9, 2026 · Ben
 
-Builds on [architecture.md](architecture.md), the mockups in `docs/mockups/` and the voice PoC in `poc/voice-visuals`.
+Builds on [architecture.md](architecture.md) and the mockups in `docs/mockups/` (the voice PoC in `poc/voice-visuals` was removed in M8).
 
 ## Guiding idea
 
@@ -48,7 +48,6 @@ apps/
 packages/
   shared/                  types and zod schemas shared by web and server, tool definitions
 docs/                      architecture, design system, mockups, this plan
-poc/voice-visuals/         stays as reference until the voice milestone, then deleted
 ```
 
 ## Milestones
@@ -71,7 +70,7 @@ poc/voice-visuals/         stays as reference until the voice milestone, then de
 
 **M7 – Visuals in the session.** (PR 11) Port `visualize` and the sandboxed iframe (CSP, opaque origin) from the PoC into the session's visual panel. Done when the text tutor draws interactive visuals next to the chat.
 
-**M8 – Voice mode.** Port the Gemini Live adapter, mic worklet, player and tool registry; voice toggle inside the session, shared transcript between text and voice, audio minutes in UsageLog. Delete `poc/`. Done when Ben can switch a running session to voice and back without losing context.
+**M8 – Voice mode.** (PR 12) Port the Gemini Live adapter, mic worklet, player and tool registry; voice toggle inside the session, shared transcript between text and voice, audio minutes in UsageLog. Delete `poc/`. Done when Ben can switch a running session to voice and back without losing context.
 
 **M9 – Flashcards and FSRS.** After a session a text model proposes cards bound to concepts; proposals appear as before/after and are saved only after confirmation. Bearbeiten view, classic Quiz without AI (ts-fsrs, append-only ReviewEvent log), due counts in the Learning Hub, learning goals respected (until-exam cards retire after the exam date). Done when Ben reviews yesterday's cards the next morning.
 

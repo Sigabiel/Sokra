@@ -183,23 +183,21 @@ export function historyMessages(messages: { role: string; text: string; parts: u
 }
 
 /**
- * Runs one tutor turn and reports events as they happen. Resolves with what to store for the
- * assistant message. `current` is the page shown before this turn; highlights apply to it.
+ * The tutor's tools, shared by text turns and voice sessions. Activity is reported through `emit`
+ * as it happens; visuals are drawn in the background and collected in `drawing`.
  */
-export async function runTutorTurn(
+export function createTutorTools(
   ctx: AiContext,
   input: {
     context: TutorContext;
-    history: ModelMessage[];
     current: SourceView | null;
+    /** The last lines of the conversation, for the visual model. */
+    recent: string[];
     abortSignal?: AbortSignal;
-    /** A side question (/btw): no tools that change the shown page, plus the main conversation as context. */
-    aside?: { transcript: { role: string; text: string }[] };
   },
   emit: (event: ChatStreamEvent) => void,
-): Promise<{ text: string; activity: ToolActivity[]; messages: ModelMessage[] }> {
+) {
   const { db } = ctx;
-  const spec = chosenModel(ctx, "chat");
   const activity: ToolActivity[] = [];
   let current = input.current;
   // Tools run one after another in the order the model called them: a highlight must see the page
@@ -219,12 +217,8 @@ export async function runTutorTurn(
   };
   // Visuals are drawn while the tutor keeps talking; the turn waits for them before it ends.
   const drawing: Promise<void>[] = [];
-  const canDraw = !input.aside && visualPurpose(ctx) !== null;
-  const recent = () =>
-    input.history
-      .slice(-6)
-      .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-      .map((m) => `${m.role === "user" ? "Learner" : "Tutor"}: ${String(m.content).slice(0, 800)}`);
+  const canDraw = visualPurpose(ctx) !== null;
+  const recent = () => input.recent;
   const chapter = input.context.outline.find((l) => l.id === input.context.chapterId);
 
   const sourceFor = async (
@@ -376,7 +370,51 @@ export async function runTutorTurn(
     },
   });
   const { show_source, highlight, ...readTools } = allTools;
-  const tools = input.aside ? readTools : canDraw ? { ...allTools, visualize } : allTools;
+  const tools = canDraw ? { ...allTools, visualize } : allTools;
+  return { tools, readTools, activity, drawing };
+}
+
+/** The last turns as plain lines, for prompts that need the gist of the conversation. */
+export function recentLines(history: ModelMessage[], count = 6): string[] {
+  return history
+    .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+    .slice(-count)
+    .map((m) => `${m.role === "user" ? "Learner" : "Tutor"}: ${String(m.content).slice(0, 800)}`);
+}
+
+/**
+ * Runs one tutor turn and reports events as they happen. Resolves with what to store for the
+ * assistant message. `current` is the page shown before this turn; highlights apply to it.
+ */
+export async function runTutorTurn(
+  ctx: AiContext,
+  input: {
+    context: TutorContext;
+    history: ModelMessage[];
+    current: SourceView | null;
+    abortSignal?: AbortSignal;
+    /** A side question (/btw): no tools that change the shown page, plus the main conversation as context. */
+    aside?: { transcript: { role: string; text: string }[] };
+  },
+  emit: (event: ChatStreamEvent) => void,
+): Promise<{ text: string; activity: ToolActivity[]; messages: ModelMessage[] }> {
+  const spec = chosenModel(ctx, "chat");
+  const {
+    tools: allTools,
+    readTools,
+    activity,
+    drawing,
+  } = createTutorTools(
+    ctx,
+    {
+      context: input.context,
+      current: input.current,
+      recent: recentLines(input.history),
+      abortSignal: input.abortSignal,
+    },
+    emit,
+  );
+  const tools = input.aside ? readTools : allTools;
   const language = agentLanguage(ctx.settings.get());
   const system = tutorSystemPrompt(input.context, language);
   const result = streamText({
@@ -445,6 +483,7 @@ function dedupe(messages: ModelMessage[]): ModelMessage[] {
 export function messageDto(m: {
   id: string;
   role: string;
+  channel?: string;
   text: string;
   parts: unknown;
   createdAt: Date;
@@ -453,6 +492,7 @@ export function messageDto(m: {
   return {
     id: m.id,
     role: m.role === "user" ? "user" : "assistant",
+    channel: m.channel === "voice" ? "voice" : "text",
     text: m.text,
     activity: Array.isArray(activity) ? activity : [],
     createdAt: m.createdAt.toISOString(),

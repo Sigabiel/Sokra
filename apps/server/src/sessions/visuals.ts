@@ -11,7 +11,7 @@ const TIMEOUT_MS = 180_000;
 const MAX_HTML = 60_000;
 
 /**
- * Prompt for the visual model (ported from poc/voice-visuals). Colors and font mirror the light
+ * Prompt for the visual model (ported from the voice PoC, removed in M8). Colors and font mirror the light
  * theme of docs/design-system/tokens.json, so a visual looks like part of the app.
  */
 export const VISUAL_PROMPT = `You write one small interactive HTML document that teaches a single idea. A tutor is

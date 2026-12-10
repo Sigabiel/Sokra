@@ -35,5 +35,15 @@ export function testContext(): AiContext {
   const settings = new SettingsStore(mkdtempSync(join(tmpdir(), "sokra-settings-")));
   // Never reaches models.dev: the catalog stays empty unless a test refreshes it with its own fetch.
   const prices = new PriceCatalog(dataDir, () => Promise.reject(new Error("offline in tests")));
-  return { ...data, settings, prices, model: () => mockModel() };
+  return {
+    ...data,
+    settings,
+    prices,
+    model: () => mockModel(),
+    liveToken: async (_store, spec) => ({
+      token: "test-token",
+      apiVersion: "v1alpha",
+      model: spec.slice(spec.indexOf(":") + 1),
+    }),
+  };
 }

@@ -2,8 +2,8 @@ import {
   Behavior,
   FunctionResponseScheduling,
   GoogleGenAI,
-  Modality,
   type LiveServerMessage,
+  Modality,
   type Session,
 } from "@google/genai";
 import type { ConnectOptions, ToolCall, ToolResult, TranscriptEvent, VoiceAdapter } from "./adapter.ts";
@@ -28,9 +28,8 @@ function fromBase64(b64: string): Int16Array {
   return new Int16Array(bytes.buffer);
 }
 
-/** Gemini Live API adapter. Uses an ephemeral token from the local server. */
+/** Gemini Live, straight from the browser with a short-lived token from the local server. */
 export class GeminiLiveAdapter implements VoiceAdapter {
-  readonly provider = "Gemini Live";
   private session?: Session;
   private audioCb?: (pcm: Int16Array, rate: number) => void;
   private toolCb?: (call: ToolCall) => void;
@@ -38,16 +37,15 @@ export class GeminiLiveAdapter implements VoiceAdapter {
   private interruptedCb?: () => void;
   private closeCb?: (reason: string) => void;
 
-  constructor(
-    private model: string,
-    private getToken: () => Promise<{ token: string; apiVersion: string }>,
-  ) {}
+  constructor(private live: { token: string; apiVersion: string; model: string }) {}
 
   async connect(opts: ConnectOptions): Promise<void> {
-    const { token, apiVersion } = await this.getToken();
-    const ai = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion } });
+    const ai = new GoogleGenAI({
+      apiKey: this.live.token,
+      httpOptions: { apiVersion: this.live.apiVersion },
+    });
     this.session = await ai.live.connect({
-      model: this.model,
+      model: this.live.model,
       config: {
         responseModalities: [Modality.AUDIO],
         systemInstruction: opts.systemPrompt,
@@ -82,14 +80,18 @@ export class GeminiLiveAdapter implements VoiceAdapter {
         this.audioCb?.(fromBase64(data), rate);
       }
     }
-    if (c?.inputTranscription?.text) this.transcriptCb?.({ role: "user", text: c.inputTranscription.text, final: false });
-    if (c?.outputTranscription?.text) this.transcriptCb?.({ role: "model", text: c.outputTranscription.text, final: false });
+    if (c?.inputTranscription?.text)
+      this.transcriptCb?.({ role: "user", text: c.inputTranscription.text, final: false });
+    if (c?.outputTranscription?.text)
+      this.transcriptCb?.({ role: "model", text: c.outputTranscription.text, final: false });
     if (c?.turnComplete) this.transcriptCb?.({ role: "model", text: "", final: true });
-
     for (const fc of m.toolCall?.functionCalls ?? []) {
-      this.toolCb?.({ id: fc.id ?? crypto.randomUUID(), name: fc.name ?? "", args: (fc.args ?? {}) as Record<string, unknown> });
+      this.toolCb?.({
+        id: fc.id ?? crypto.randomUUID(),
+        name: fc.name ?? "",
+        args: (fc.args ?? {}) as Record<string, unknown>,
+      });
     }
-    if (m.goAway) console.warn("[gemini-live] server will close soon", m.goAway.timeLeft);
   }
 
   sendAudio(pcm16: Int16Array) {
@@ -113,10 +115,23 @@ export class GeminiLiveAdapter implements VoiceAdapter {
     });
   }
 
-  onAudio(cb: (pcm: Int16Array, rate: number) => void) { this.audioCb = cb; }
-  onToolCall(cb: (call: ToolCall) => void) { this.toolCb = cb; }
-  onTranscript(cb: (e: TranscriptEvent) => void) { this.transcriptCb = cb; }
-  onInterrupted(cb: () => void) { this.interruptedCb = cb; }
-  onClose(cb: (reason: string) => void) { this.closeCb = cb; }
-  close() { this.session?.close(); this.session = undefined; }
+  onAudio(cb: (pcm: Int16Array, rate: number) => void) {
+    this.audioCb = cb;
+  }
+  onToolCall(cb: (call: ToolCall) => void) {
+    this.toolCb = cb;
+  }
+  onTranscript(cb: (e: TranscriptEvent) => void) {
+    this.transcriptCb = cb;
+  }
+  onInterrupted(cb: () => void) {
+    this.interruptedCb = cb;
+  }
+  onClose(cb: (reason: string) => void) {
+    this.closeCb = cb;
+  }
+  close() {
+    this.session?.close();
+    this.session = undefined;
+  }
 }

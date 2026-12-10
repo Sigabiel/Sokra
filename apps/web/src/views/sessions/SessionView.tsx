@@ -201,6 +201,7 @@ function SessionContent({ session }: { session: SessionDetail }) {
       <OpenVisual.Provider value={openVisual}>
         <ChatPanel
           session={session}
+          source={source}
           onSource={(next) => {
             setSource(next);
             if (next) setView("source");
