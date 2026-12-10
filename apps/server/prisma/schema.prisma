@@ -38,6 +38,7 @@ model Module {
   outline   ModuleOutlineNode[]
   contexts  ConceptContext[]
   documents Document[]
+  cards     Card[]
   sessions  Session[]
 }
 
@@ -347,8 +348,19 @@ model Message {
 
 // ---------- Flashcards and learning history ----------
 
+enum CardStatus {
+  /// Written by a model after a session; not learned until the learner accepts it.
+  proposed
+  active
+  /// A proposal the learner discarded. Kept so it is not proposed again.
+  dismissed
+}
+
 model Card {
   id               String    @id @default(uuid(7))
+  status           CardStatus @default(active)
+  /// The module the card belongs to; due counts and the exam date come from here.
+  moduleId         String?
   conceptId        String?
   conceptContextId String?
   sessionId        String?
@@ -367,11 +379,14 @@ model Card {
   deletedAt DateTime?
   deviceId  String
 
+  module         Module?         @relation(fields: [moduleId], references: [id])
   concept        Concept?        @relation(fields: [conceptId], references: [id])
   conceptContext ConceptContext? @relation(fields: [conceptContextId], references: [id])
   session        Session?        @relation(fields: [sessionId], references: [id])
   reviews        ReviewEvent[]
 
+  @@index([moduleId, status])
+  @@index([sessionId])
   @@index([conceptId])
   @@index([conceptContextId])
 }

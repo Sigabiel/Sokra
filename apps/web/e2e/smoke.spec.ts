@@ -5,14 +5,18 @@ import en from "../src/i18n/locales/en.json" with { type: "json" };
 /** ID of the example module from apps/server/src/seed.ts, seeded into the e2e database. */
 const EXAMPLE_MODULE_ID = "019b0000-0000-7000-8000-000000000001";
 
+/** The hub's title with nothing due: the "=0" branch of the plural message. */
+const nothingDue = (messages: typeof en) => /=0 \{([^}]*)\}/.exec(messages["hub.greeting"])?.[1] ?? "";
+
 /** Every view from docs/mockups, with the path and the message key (or literal text) of its title. */
-const VIEWS: { path: string; title: keyof typeof en | { text: string } }[] = [
-  { path: "/", title: "view.hub.title" },
+const VIEWS: { path: string; title: keyof typeof en | { text: string } | ((m: typeof en) => string) }[] = [
+  { path: "/", title: nothingDue },
   { path: "/modules", title: "view.modules.title" },
   { path: `/modules/${EXAMPLE_MODULE_ID}`, title: { text: "Analysis II" } },
   { path: "/sessions", title: "view.session.title" },
   { path: "/flashcards", title: "view.flashcards.title" },
   { path: "/flashcards/edit", title: "view.editCards.title" },
+  { path: "/flashcards/review", title: "review.title" },
   { path: "/concepts", title: "view.concepts.title" },
   { path: "/material", title: "view.material.title" },
   { path: "/settings", title: "view.settings.title" },
@@ -32,7 +36,11 @@ for (const [locale, messages] of Object.entries(CATALOGS)) {
 
         await page.goto(view.path);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-          typeof view.title === "string" ? messages[view.title] : view.title.text,
+          typeof view.title === "string"
+            ? messages[view.title]
+            : typeof view.title === "function"
+              ? view.title(messages)
+              : view.title.text,
         );
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await expect(page.getByTestId("server-status")).toHaveText(messages["status.serverOk"]);
@@ -52,10 +60,10 @@ test("the sidebar reaches every main view", async ({ page }) => {
     ["nav.concepts", "view.concepts.title"],
     ["nav.material", "view.material.title"],
     ["nav.settings", "view.settings.title"],
-    ["nav.hub", "view.hub.title"],
+    ["nav.hub", null],
   ] as const) {
     await nav.getByRole("link", { name: en[label], exact: true }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(en[title]);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title ? en[title] : nothingDue(en));
     await expect(nav.getByRole("link", { name: en[label], exact: true })).toHaveAttribute(
       "aria-current",
       "page",
@@ -76,7 +84,10 @@ test("switching the language in Settings applies immediately and persists", asyn
 
 test("the sidebar lists modules from the database", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Analysis II" }).click();
+  await page
+    .locator("[data-sidebar=sidebar]")
+    .getByRole("link", { name: "Analysis II", exact: true })
+    .click();
   await expect(page).toHaveURL(new RegExp(`/modules/${EXAMPLE_MODULE_ID}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Analysis II");
 });
@@ -186,4 +197,29 @@ test("a chapter opens a text session with its breadcrumb", async ({ page }) => {
 
   await page.goto("/sessions");
   await expect(page.getByTestId("session-row").first()).toContainText("Analysis II");
+});
+
+test("a card is written by hand, reviewed with FSRS and deleted", async ({ page }) => {
+  await page.goto(`/flashcards/edit?moduleId=${EXAMPLE_MODULE_ID}`);
+  await page.getByRole("button", { name: en["editCards.new"] }).click();
+  await page.getByLabel(en["cards.front"]).fill("What does $\\nabla f$ point to?");
+  await page.getByLabel(en["cards.back"]).fill("The direction of steepest ascent.");
+  await page.getByRole("button", { name: en["editCards.create"] }).click();
+  await expect(page.getByTestId("card-row")).toHaveCount(1);
+  await expect(page.getByTestId("card-row")).toContainText(en["cards.state.new"]);
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("1 card is waiting today");
+  await page.getByRole("link", { name: en["overview.startReview"] }).click();
+  await expect(page.getByTestId("card-front").locator(".katex")).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("card-back")).toHaveText("The direction of steepest ascent.");
+  await page.keyboard.press("4");
+  await expect(page.getByText("1 card reviewed")).toBeVisible();
+
+  await page.goto(`/flashcards/edit?moduleId=${EXAMPLE_MODULE_ID}`);
+  await expect(page.getByTestId("card-row")).toContainText(en["cards.state.review"]);
+  await page.getByRole("button", { name: en["editCards.delete"] }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: en["editCards.delete"] }).click();
+  await expect(page.getByText(en["editCards.none"])).toBeVisible();
 });

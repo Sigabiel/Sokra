@@ -63,11 +63,12 @@ function NavLink({ item }: { item: NavItem }) {
   );
 }
 
-/** Active modules, as in the mockup's "Modules" group. Due counts follow with flashcards (M9). */
+/** Active modules with their due cards, as in the mockup's "Modules · due" group. */
 function ModuleList() {
   const t = useT();
   const matchRoute = useMatchRoute();
   const modules = useQuery({ queryKey: ["modules"], queryFn: api.modules });
+  const cards = useQuery({ queryKey: ["cards", "overview"], queryFn: api.cardOverview });
   const active = modules.data?.filter((m) => !m.archivedAt) ?? [];
 
   if (modules.isSuccess && active.length === 0) {
@@ -86,13 +87,24 @@ function ModuleList() {
                 aria-current={isActive ? "page" : undefined}
               >
                 <span aria-hidden className="size-2 shrink-0 rounded-xs bg-concept" />
-                <span className="truncate">{module.name}</span>
+                <span className="flex-1 truncate">{module.name}</span>
+                <DueCount count={cards.data?.modules.find((m) => m.moduleId === module.id)?.due ?? 0} />
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
         );
       })}
     </SidebarMenu>
+  );
+}
+
+function DueCount({ count }: { count: number }) {
+  const t = useT();
+  if (count === 0) return null;
+  return (
+    <span className="type-small text-muted-foreground tabular-nums" title={t("overview.dueCount", { count })}>
+      {count}
+    </span>
   );
 }
 

@@ -2,6 +2,12 @@ import {
   API_PREFIX,
   type AsideInput,
   type Budget,
+  type CardDto,
+  type CardInput,
+  type CardOverview,
+  type CardProposalResult,
+  type CardStatus,
+  type CardUpdate,
   type ChatStreamEvent,
   type DocumentDetail,
   type DocumentSummary,
@@ -23,6 +29,8 @@ import {
   type ProviderId,
   type ProviderStatus,
   type ProviderUpdate,
+  type ReviewInput,
+  type ReviewQueue,
   type RewindInput,
   type SearchHit,
   type SectionUpdate,
@@ -196,5 +204,25 @@ export const api = {
     request<SessionDetail>(`/sessions/${id}/rewind`, { method: "POST", body: input }),
   pageHighlight: (documentId: string, page: number, quote: string) =>
     request<PageHighlight>(`/documents/${documentId}/pages/${page}/highlight?q=${encodeURIComponent(quote)}`),
+  cards: (filter: { moduleId?: string; sessionId?: string; status?: CardStatus[] } = {}) => {
+    const query = new URLSearchParams();
+    if (filter.moduleId) query.set("moduleId", filter.moduleId);
+    if (filter.sessionId) query.set("sessionId", filter.sessionId);
+    if (filter.status) query.set("status", filter.status.join(","));
+    return request<CardDto[]>(`/cards?${query}`);
+  },
+  cardOverview: () => request<CardOverview>("/cards/overview"),
+  reviewQueue: (moduleId?: string) =>
+    request<ReviewQueue>(`/cards/queue${moduleId ? `?moduleId=${encodeURIComponent(moduleId)}` : ""}`),
+  proposeCards: (sessionId: string) =>
+    request<CardProposalResult>("/cards/propose", { method: "POST", body: { sessionId } }),
+  createCard: (body: CardInput) => request<CardDto>("/cards", { method: "POST", body }),
+  updateCard: (id: string, body: CardUpdate) => request<CardDto>(`/cards/${id}`, { method: "PATCH", body }),
+  acceptCard: (id: string) => request<CardDto>(`/cards/${id}/accept`, { method: "POST" }),
+  acceptCards: (ids: string[]) => request<void>("/cards/accept", { method: "POST", body: { ids } }),
+  dismissCard: (id: string) => request<void>(`/cards/${id}/dismiss`, { method: "POST" }),
+  deleteCard: (id: string) => request<void>(`/cards/${id}`, { method: "DELETE" }),
+  reviewCard: (id: string, body: ReviewInput) =>
+    request<CardDto>(`/cards/${id}/review`, { method: "POST", body }),
   usage: (range: UsageRange) => request<UsageSummary>(`/usage?range=${range}`),
 };

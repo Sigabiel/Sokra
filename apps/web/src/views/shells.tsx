@@ -1,6 +1,4 @@
-import { Link } from "@tanstack/react-router";
 import { Page, Placeholder } from "@/components/Page.tsx";
-import { Button } from "@/components/ui/button.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 
@@ -22,23 +20,4 @@ function Shell({ view, milestone }: { view: string; milestone?: string }) {
   );
 }
 
-export const HubView = () => <Shell view="hub" milestone="M9" />;
-export const EditCardsView = () => <Shell view="editCards" milestone="M9" />;
 export const ConceptsView = () => <Shell view="concepts" />;
-
-export function FlashcardsView() {
-  const t = useT();
-  return (
-    <Page
-      title={t("view.flashcards.title")}
-      description={t("view.flashcards.description")}
-      actions={
-        <Button asChild variant="outline">
-          <Link to="/flashcards/edit">{t("view.flashcards.edit")}</Link>
-        </Button>
-      }
-    >
-      <Placeholder>{t("placeholder.milestone", { milestone: "M9" })}</Placeholder>
-    </Page>
-  );
-}

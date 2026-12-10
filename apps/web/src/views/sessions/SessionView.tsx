@@ -1,7 +1,7 @@
 import type { SessionDetail, SessionVisual, SourceView } from "@sokra/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, LoaderCircle, SquareStack } from "lucide-react";
 import { useState } from "react";
 import { MathText } from "@/components/MathText.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
@@ -11,6 +11,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
+import { useProposeCards } from "../flashcards/shared.tsx";
 import { ChatPanel, OpenVisual } from "./ChatPanel.tsx";
 import { VisualPanel } from "./VisualPanel.tsx";
 
@@ -112,6 +113,36 @@ export function sessionVisuals(session: SessionDetail): SessionVisual[] {
   );
 }
 
+/** Has a model write cards from this session; they open as proposals in the edit view. */
+function CardsButton({ session }: { session: SessionDetail }) {
+  const t = useT();
+  const propose = useProposeCards();
+  const hasTurns = session.messages.some((m) => m.role === "assistant");
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      {propose.isError && (
+        <span role="alert" className="type-small text-destructive">
+          {propose.error.message}
+        </span>
+      )}
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={!hasTurns || propose.isPending}
+        title={hasTurns ? undefined : t("cards.proposeEmpty")}
+        onClick={() => propose.mutate(session.id)}
+      >
+        {propose.isPending ? (
+          <LoaderCircle aria-hidden className="animate-spin" />
+        ) : (
+          <SquareStack aria-hidden />
+        )}
+        {propose.isPending ? t("cards.proposing") : t("cards.propose")}
+      </Button>
+    </div>
+  );
+}
+
 function SessionContent({ session }: { session: SessionDetail }) {
   const t = useT();
   const [source, setSource] = useState<SourceView | null>(session.source);
@@ -165,6 +196,7 @@ function SessionContent({ session }: { session: SessionDetail }) {
               </li>
             ))}
           </ul>
+          <CardsButton session={session} />
         </header>
         <h1 className="sr-only">{session.chapterLabel ?? session.title}</h1>
         <Tabs

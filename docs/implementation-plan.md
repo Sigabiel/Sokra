@@ -72,7 +72,7 @@ docs/                      architecture, design system, mockups, this plan
 
 **M8 – Voice mode.** (PR 12) Port the Gemini Live adapter, mic worklet, player and tool registry; voice toggle inside the session, shared transcript between text and voice, audio minutes in UsageLog. Delete `poc/`. Done when Ben can switch a running session to voice and back without losing context.
 
-**M9 – Flashcards and FSRS.** After a session a text model proposes cards bound to concepts; proposals appear as before/after and are saved only after confirmation. Bearbeiten view, classic Quiz without AI (ts-fsrs, append-only ReviewEvent log), due counts in the Learning Hub, learning goals respected (until-exam cards retire after the exam date). Done when Ben reviews yesterday's cards the next morning.
+**M9 – Flashcards and FSRS.** (PR 13) After a session a text model proposes cards bound to concepts; proposals appear as before/after and are saved only after confirmation. Bearbeiten view, classic Quiz without AI (ts-fsrs, append-only ReviewEvent log), due counts in the Learning Hub, learning goals respected (until-exam cards retire after the exam date). Done when Ben reviews yesterday's cards the next morning.
 
 **Afterwards (order agreed when we get there):** AI quiz and editing by text and voice; concept extraction, matching across modules, review queue and Konzepte view; local embeddings with `sqlite-vec`; code mode and `ask_knowledge`; Python worker with Marker and formula checks; pre-generated visuals with manifest and Playwright review; more voice adapters (OpenAI Realtime, local cascade); Tauri shell; sync.
 

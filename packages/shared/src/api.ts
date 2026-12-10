@@ -323,3 +323,105 @@ export interface VoiceTurnsInput {
 export interface PageHighlight {
   rects: { x: number; y: number; w: number; h: number }[];
 }
+
+// ---------- Flashcards ----------
+
+export const RATINGS = ["again", "hard", "good", "easy"] as const;
+export type Rating = (typeof RATINGS)[number];
+
+export type CardStatus = "proposed" | "active" | "dismissed";
+
+/** Where a card is in FSRS: never reviewed, still in short learning steps, or spaced out. */
+export type CardPhase = "new" | "learning" | "review" | "relearning";
+
+/** Scheduling state, computed from the review log. */
+export interface CardSchedule {
+  phase: CardPhase;
+  /** When the card is due next. */
+  due: string;
+  reps: number;
+  lapses: number;
+  lastReviewedAt: string | null;
+  lastRating: Rating | null;
+}
+
+export interface CardDto {
+  id: string;
+  status: CardStatus;
+  front: string;
+  back: string;
+  lang: string;
+  moduleId: string | null;
+  moduleName: string | null;
+  conceptId: string | null;
+  conceptName: string | null;
+  sessionId: string | null;
+  sessionTitle: string | null;
+  /** The section the card was written from, to open it next to the card. */
+  source: { sectionId: string; documentId: string; label: string; page: number } | null;
+  /** Learning goal of the card's concept in its module; null when the concept has none. */
+  goal: LearningGoal | null;
+  /** Set when an until-exam card passed the exam date. */
+  retiredAt: string | null;
+  schedule: CardSchedule;
+  createdAt: string;
+}
+
+export interface CardInput {
+  moduleId: string;
+  front: string;
+  back: string;
+  conceptId?: string | null;
+}
+
+export interface CardUpdate {
+  front?: string;
+  back?: string;
+  conceptId?: string | null;
+}
+
+/** Result of asking a model for cards from a session. */
+export interface CardProposalResult {
+  proposed: number;
+}
+
+/** A card to quiz, with what each rating would do. */
+export interface ReviewCard extends CardDto {
+  /** When the card would be due again after each rating. */
+  next: Record<Rating, string>;
+}
+
+export interface ReviewQueue {
+  /** Due cards, oldest due first, new cards after reviews. */
+  cards: ReviewCard[];
+  /** Cards that come due later today (learning steps), for "come back at". */
+  laterToday: number;
+}
+
+export interface ReviewInput {
+  rating: Rating;
+  durationMs?: number;
+}
+
+export interface ModuleCardStats {
+  moduleId: string;
+  moduleName: string;
+  examDate: string | null;
+  cards: number;
+  due: number;
+  dueNew: number;
+  /** Share of reviews of spaced-out cards in the last 30 days that were not "again"; null without reviews. */
+  retention: number | null;
+}
+
+/** Numbers for the Learning Hub and the Flashcards view. */
+export interface CardOverview {
+  due: number;
+  dueNew: number;
+  proposals: number;
+  /** Sessions with open proposals, newest first. */
+  proposalSessions: { sessionId: string; title: string; moduleName: string | null; count: number }[];
+  retention: number | null;
+  reviewsToday: number;
+  modules: ModuleCardStats[];
+}

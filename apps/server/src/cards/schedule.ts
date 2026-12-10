@@ -1,0 +1,85 @@
+/**
+ * FSRS scheduling. The review log is the source of truth (append-only, mergeable across devices);
+ * a card's state is replayed from its reviews whenever it is needed, so changing the algorithm's
+ * parameters later reschedules every card without touching stored data.
+ */
+import type { CardPhase, CardSchedule, Rating } from "@sokra/shared";
+import { type Card, createEmptyCard, Rating as FsrsRating, fsrs, type Grade, State } from "ts-fsrs";
+
+/** Fuzz is off so that the intervals shown on the rating buttons are the ones that apply. */
+const scheduler = fsrs({ enable_fuzz: false });
+
+const GRADE: Record<Rating, Grade> = {
+  again: FsrsRating.Again,
+  hard: FsrsRating.Hard,
+  good: FsrsRating.Good,
+  easy: FsrsRating.Easy,
+};
+
+const PHASE: Record<State, CardPhase> = {
+  [State.New]: "new",
+  [State.Learning]: "learning",
+  [State.Review]: "review",
+  [State.Relearning]: "relearning",
+};
+
+export interface ReviewRow {
+  rating: Rating;
+  reviewedAt: Date;
+}
+
+export interface Replayed {
+  card: Card;
+  lastRating: Rating | null;
+  /** Reviews of cards that were already spaced out: the ones retention is measured on. */
+  recalls: { at: Date; passed: boolean }[];
+}
+
+/** Replays a card's reviews in order. A new card is due from the moment it was accepted. */
+export function replay(since: Date, reviews: ReviewRow[]): Replayed {
+  let card = createEmptyCard(since);
+  let lastRating: Rating | null = null;
+  const recalls: Replayed["recalls"] = [];
+  const sorted = [...reviews].sort((a, b) => a.reviewedAt.getTime() - b.reviewedAt.getTime());
+  for (const r of sorted) {
+    if (card.state === State.Review) recalls.push({ at: r.reviewedAt, passed: r.rating !== "again" });
+    card = scheduler.next(card, r.reviewedAt, GRADE[r.rating]).card;
+    lastRating = r.rating;
+  }
+  return { card, lastRating, recalls };
+}
+
+export function scheduleDto(r: Replayed): CardSchedule {
+  return {
+    phase: PHASE[r.card.state],
+    due: r.card.due.toISOString(),
+    reps: r.card.reps,
+    lapses: r.card.lapses,
+    lastReviewedAt: r.card.last_review?.toISOString() ?? null,
+    lastRating: r.lastRating,
+  };
+}
+
+/** When the card would be due after each rating, if rated at `now`. */
+export function preview(card: Card, now: Date): Record<Rating, string> {
+  const options = scheduler.repeat(card, now);
+  return {
+    again: options[FsrsRating.Again].card.due.toISOString(),
+    hard: options[FsrsRating.Hard].card.due.toISOString(),
+    good: options[FsrsRating.Good].card.due.toISOString(),
+    easy: options[FsrsRating.Easy].card.due.toISOString(),
+  };
+}
+
+/** Share of recalls that passed; null when there were none. */
+export function retention(recalls: { passed: boolean }[]): number | null {
+  if (recalls.length === 0) return null;
+  return recalls.filter((r) => r.passed).length / recalls.length;
+}
+
+/** End of the learner's day: cards due before it count as due today. */
+export function endOfDay(now: Date): Date {
+  const end = new Date(now);
+  end.setHours(23, 59, 59, 999);
+  return end;
+}

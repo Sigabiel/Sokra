@@ -1,13 +1,17 @@
 import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
 import { AppSidebar } from "@/components/AppSidebar.tsx";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar.tsx";
+import { EditCardsView } from "@/views/flashcards/EditCardsView.tsx";
+import { FlashcardsView } from "@/views/flashcards/FlashcardsView.tsx";
+import { ReviewView } from "@/views/flashcards/ReviewView.tsx";
+import { HubView } from "@/views/hub/HubView.tsx";
 import { MaterialView } from "@/views/material/MaterialView.tsx";
 import { ModulesView } from "@/views/modules/ModulesView.tsx";
 import { ModuleView } from "@/views/modules/ModuleView.tsx";
 import { SessionsView } from "@/views/sessions/SessionsView.tsx";
 import { SessionView } from "@/views/sessions/SessionView.tsx";
 import { SettingsView } from "@/views/settings/SettingsView.tsx";
-import { ConceptsView, EditCardsView, FlashcardsView, HubView } from "@/views/shells.tsx";
+import { ConceptsView } from "@/views/shells.tsx";
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -22,6 +26,8 @@ const rootRoute = createRootRoute({
 
 const parent = { getParentRoute: () => rootRoute };
 
+const optional = (value: unknown) => (typeof value === "string" && value ? value : undefined);
+
 /** One route per view in docs/mockups (see flow.html for how they connect). */
 const routeTree = rootRoute.addChildren([
   createRoute({ ...parent, path: "/", component: HubView }),
@@ -30,7 +36,23 @@ const routeTree = rootRoute.addChildren([
   createRoute({ ...parent, path: "/sessions", component: SessionsView }),
   createRoute({ ...parent, path: "/sessions/$sessionId", component: SessionView }),
   createRoute({ ...parent, path: "/flashcards", component: FlashcardsView }),
-  createRoute({ ...parent, path: "/flashcards/edit", component: EditCardsView }),
+  createRoute({
+    ...parent,
+    path: "/flashcards/edit",
+    component: EditCardsView,
+    validateSearch: (s: Record<string, unknown>): { sessionId?: string; moduleId?: string } => ({
+      sessionId: optional(s.sessionId),
+      moduleId: optional(s.moduleId),
+    }),
+  }),
+  createRoute({
+    ...parent,
+    path: "/flashcards/review",
+    component: ReviewView,
+    validateSearch: (s: Record<string, unknown>): { moduleId?: string } => ({
+      moduleId: optional(s.moduleId),
+    }),
+  }),
   createRoute({ ...parent, path: "/concepts", component: ConceptsView }),
   createRoute({ ...parent, path: "/material", component: MaterialView }),
   createRoute({ ...parent, path: "/settings", component: SettingsView }),

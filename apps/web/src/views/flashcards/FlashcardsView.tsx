@@ -1,0 +1,110 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Pencil, Play } from "lucide-react";
+import { useIntl } from "react-intl";
+import { Page } from "@/components/Page.tsx";
+import { Button } from "@/components/ui/button.tsx";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx";
+import { useT } from "@/i18n/LocaleProvider.tsx";
+import { api } from "@/lib/api.ts";
+import { ProposalList, StatTiles } from "./Overview.tsx";
+
+/** Due cards per module, open proposals, and the way into review and editing. */
+export function FlashcardsView() {
+  const t = useT();
+  const intl = useIntl();
+  const overview = useQuery({ queryKey: ["cards", "overview"], queryFn: api.cardOverview });
+  const data = overview.data;
+  return (
+    <Page
+      title={t("view.flashcards.title")}
+      description={t("view.flashcards.description")}
+      actions={
+        <div className="flex gap-2">
+          <Button asChild variant="outline">
+            <Link to="/flashcards/edit">
+              <Pencil aria-hidden />
+              {t("view.flashcards.edit")}
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link to="/flashcards/review">
+              <Play aria-hidden />
+              {t("overview.startReview")}
+            </Link>
+          </Button>
+        </div>
+      }
+    >
+      {data && <StatTiles overview={data} />}
+      {data && (
+        <section className="flex flex-col gap-2" aria-labelledby="card-modules">
+          <h2 id="card-modules" className="type-heading">
+            {t("nav.modules")}
+          </h2>
+          <div className="rounded-lg border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("sessions.module")}</TableHead>
+                  <TableHead className="text-right">{t("overview.colCards")}</TableHead>
+                  <TableHead className="text-right">{t("overview.colDue")}</TableHead>
+                  <TableHead className="text-right">{t("overview.retentionShort")}</TableHead>
+                  <TableHead>{t("overview.colExam")}</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.modules.map((m) => (
+                  <TableRow key={m.moduleId}>
+                    <TableCell className="font-medium">{m.moduleName}</TableCell>
+                    <TableCell className="text-right tabular-nums">{m.cards}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {m.due}
+                      {m.dueNew > 0 && (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          ({t("overview.newShort", { count: m.dueNew })})
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {m.retention === null ? "–" : intl.formatNumber(m.retention, { style: "percent" })}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {m.examDate
+                        ? intl.formatDate(m.examDate, { dateStyle: "medium", timeZone: "UTC" })
+                        : "–"}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1">
+                        <Button asChild variant="ghost" size="sm">
+                          <Link to="/flashcards/edit" search={{ moduleId: m.moduleId }}>
+                            {t("overview.edit")}
+                          </Link>
+                        </Button>
+                        <Button asChild variant="outline" size="sm">
+                          <Link to="/flashcards/review" search={{ moduleId: m.moduleId }}>
+                            {t("overview.review")}
+                          </Link>
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </section>
+      )}
+      {data && (
+        <section className="flex flex-col gap-2" aria-labelledby="card-proposals">
+          <h2 id="card-proposals" className="type-heading">
+            {t("overview.toReview")}
+          </h2>
+          <ProposalList overview={data} />
+        </section>
+      )}
+    </Page>
+  );
+}
