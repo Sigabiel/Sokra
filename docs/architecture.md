@@ -80,6 +80,8 @@ Voice is not a separate area but a channel of every session: a button or hotkey 
 3. The voice adapter connects to the selected provider and registers the tools of the current mode.
 4. Text and voice write to the same transcript. You can switch between them at any time.
 
+**Current state (M8):** A microphone button in the chat starts voice mode in the running session. The server checks the voice model chosen in Settings (Gemini Live only for now) and returns a short-lived single-use token (the API key stays on the server), the tutor's system prompt plus voice rules and the transcript so far, and the tutor's tools as JSON Schema (`visualize` non-blocking). The browser connects to Gemini Live directly (`apps/web/src/voice/`: adapter interface, Gemini Live adapter, 16 kHz mic worklet, gapless player). Tool calls go to the server, which runs the same tools as a text turn; page tools run in order, visuals in parallel. Finished turns (input and output transcription plus activity) are saved into the same transcript with channel *voice*, together with the connected time since the last save as voice cost. Typed text during a call goes into the voice conversation. Ending the call and typing again continues the same session in text.
+
 **Screen sync via frontend tools**
 
 These tools only drive the interface and return immediately, so no pause in speech occurs:
@@ -243,7 +245,7 @@ Text inside a visual (labels, step names) comes from the visual’s own message 
 2. Playwright renders it headless, collects console errors and takes screenshots per step. A vision model reviews them; on errors a correction loop runs. Then the user approves it.
 3. Live, the voice model only calls finished visuals. If one is missing, it is generated in the background while the conversation continues.
 
-**Live sketches (proof of concept in `poc/voice-visuals`):** For quick static pictures during a conversation the voice model calls a non-blocking `visualize(topic, description, kind?)` tool. A separate text model (via the AI SDK) returns SVG, Mermaid or LaTeX, which the interface renders after sanitizing; the result goes back to the voice model with silent scheduling so it is not interrupted. The voice model decides when and what to show, the text model how to draw it.
+**Live sketches:** During a conversation (text or voice) the tutor calls the non-blocking `visualize(topic, description)` tool. A separate text model draws it (see Current state M7); in voice mode the result goes back to the voice model with “when idle” scheduling so it is not interrupted. The tutor decides when and what to show, the visual model how to draw it. (The proof of concept that established this lived in `poc/voice-visuals` until M8.)
 
 ## Flashcards and learning
 

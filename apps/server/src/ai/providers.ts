@@ -78,7 +78,7 @@ export function isLocalProvider(store: SettingsStore, id: ProviderId): boolean {
   return providerStatus(store, id).local;
 }
 
-function requireReady(store: SettingsStore, id: ProviderId) {
+export function requireReady(store: SettingsStore, id: ProviderId) {
   const status = providerStatus(store, id);
   if (!status.ready) throw new ProviderError("not_configured", `Provider ${id} is not set up`);
   return { key: store.getKey(id), baseURL: status.baseURL };

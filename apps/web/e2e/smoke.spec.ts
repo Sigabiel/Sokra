@@ -180,6 +180,9 @@ test("a chapter opens a text session with its breadcrumb", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: en["module.breadcrumb"] })).toContainText("Analysis II");
   await expect(page.getByText(en["session.noModel"])).toBeVisible();
   await expect(page.getByLabel(en["session.message"], { exact: true })).toBeDisabled();
+  // Without a voice model the microphone button says where to choose one.
+  await page.getByRole("button", { name: en["session.voice.start"] }).click();
+  await expect(page.getByText(en["session.voice.noModel"])).toBeVisible();
 
   await page.goto("/sessions");
   await expect(page.getByTestId("session-row").first()).toContainText("Analysis II");

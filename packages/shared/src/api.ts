@@ -232,6 +232,8 @@ export type ToolActivity =
 export interface ChatMessageDto {
   id: string;
   role: "user" | "assistant";
+  /** Typed or spoken. */
+  channel: "text" | "voice";
   text: string;
   activity: ToolActivity[];
   createdAt: string;
@@ -247,6 +249,8 @@ export interface SessionDetail extends SessionSummary {
   source: SourceView | null;
   /** Whether a chat model is chosen. */
   available: boolean;
+  /** Whether a voice model is chosen. */
+  voiceAvailable: boolean;
 }
 
 /** Events of a streamed tutor answer, one JSON object per line. */
@@ -273,6 +277,46 @@ export interface ForkInput {
 /** A side question (/btw): the side conversation so far, ending with the new question. Not stored. */
 export interface AsideInput {
   messages: { role: "user" | "assistant"; text: string }[];
+}
+
+/** A tool the voice model may call, with its parameters as JSON Schema. */
+export interface VoiceToolSpec {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  /** Slow tools (visuals) let the model keep talking while they run. */
+  nonBlocking: boolean;
+}
+
+/** What the browser needs to open a realtime voice session for a learning session. */
+export interface VoiceSetup {
+  /** Short-lived, single-use token; the API key stays on the server. */
+  token: string;
+  apiVersion: string;
+  /** Model id without provider, e.g. "gemini-4-live". */
+  model: string;
+  systemPrompt: string;
+  tools: VoiceToolSpec[];
+}
+
+/** A tool call from the voice model, run by the server. */
+export interface VoiceToolInput {
+  name: string;
+  args: Record<string, unknown>;
+  /** The page shown right now; highlights apply to it. */
+  current: SourceView | null;
+}
+
+export interface VoiceToolResult {
+  /** What goes back to the voice model. */
+  output: unknown;
+  activity: ToolActivity[];
+}
+
+/** Finished voice turns to add to the shared transcript, with the audio time since the last save. */
+export interface VoiceTurnsInput {
+  turns: { role: "user" | "assistant"; text: string; activity: ToolActivity[] }[];
+  audioSeconds: number;
 }
 
 /** Where a quote sits on a page, as rectangles in fractions of the page size (0–1, origin top left). */

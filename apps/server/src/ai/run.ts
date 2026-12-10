@@ -4,6 +4,7 @@ import type { DataContext } from "../db.ts";
 import type { UsagePurpose } from "../generated/prisma/enums.ts";
 import type { SettingsStore } from "../settings/store.ts";
 import type { PriceCatalog } from "./catalog.ts";
+import { createLiveToken, type LiveTokenFactory } from "./live.ts";
 import { languageModel, ProviderError } from "./providers.ts";
 import { recordUsage } from "./usage.ts";
 
@@ -12,10 +13,18 @@ export interface AiContext extends DataContext {
   settings: SettingsStore;
   prices: PriceCatalog;
   model: (spec: ModelSpec) => LanguageModel;
+  /** Short-lived tokens for realtime voice in the browser (swapped in tests). */
+  liveToken: LiveTokenFactory;
 }
 
 export function aiContext(data: DataContext, settings: SettingsStore, prices: PriceCatalog): AiContext {
-  return { ...data, settings, prices, model: (spec) => languageModel(settings, spec) };
+  return {
+    ...data,
+    settings,
+    prices,
+    model: (spec) => languageModel(settings, spec),
+    liveToken: createLiveToken,
+  };
 }
 
 export function chosenModel(ctx: AiContext, purpose: ModelPurpose): ModelSpec {

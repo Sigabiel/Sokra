@@ -1,20 +1,9 @@
 /**
- * Voice adapter: the narrow interface from docs/architecture.md (Providers and models).
- * The rest of the app only knows this interface; Gemini Live, OpenAI Realtime or a
- * cascade (STT + LLM + TTS) each implement it.
+ * Voice adapter: the narrow interface from docs/architecture.md (Providers and models). The session
+ * only knows this interface; Gemini Live, OpenAI Realtime or a cascade (STT + LLM + TTS) each
+ * implement it.
  */
-
-/** Provider-neutral tool definition. Parameters are plain JSON Schema. */
-export interface ToolSpec {
-  name: string;
-  description: string;
-  parameters: Record<string, unknown>;
-  /**
-   * Non-blocking tools let the model keep talking while the tool runs.
-   * Use it for anything slower than a few hundred milliseconds.
-   */
-  nonBlocking?: boolean;
-}
+import type { VoiceToolSpec } from "@sokra/shared";
 
 export interface ToolCall {
   id: string;
@@ -27,28 +16,26 @@ export interface ToolResult {
   name: string;
   output: Record<string, unknown>;
   /**
-   * How the model should take the result, for non-blocking tools:
-   * "silent" adds it to the context only, "when_idle" lets the model mention it after
-   * it finishes speaking, "interrupt" makes it react right away.
+   * How the model takes the result of a non-blocking tool: "silent" only adds it to the context,
+   * "when_idle" lets the model mention it after it finishes speaking, "interrupt" right away.
    */
   scheduling?: "silent" | "when_idle" | "interrupt";
 }
 
 export interface TranscriptEvent {
   role: "user" | "model";
+  /** A piece of the current turn; empty when only `final` is reported. */
   text: string;
-  /** True once the turn is complete; until then text arrives in pieces. */
+  /** True once the model's turn is complete. */
   final: boolean;
 }
 
 export interface ConnectOptions {
   systemPrompt: string;
-  tools: ToolSpec[];
-  locale: string;
+  tools: VoiceToolSpec[];
 }
 
 export interface VoiceAdapter {
-  readonly provider: string;
   connect(opts: ConnectOptions): Promise<void>;
   /** 16-bit PCM, mono, 16 kHz. */
   sendAudio(pcm16: Int16Array): void;
@@ -59,7 +46,7 @@ export interface VoiceAdapter {
   onToolCall(cb: (call: ToolCall) => void): void;
   sendToolResult(result: ToolResult): void;
   onTranscript(cb: (e: TranscriptEvent) => void): void;
-  /** The user talked over the model: drop queued audio. */
+  /** The learner talked over the model: drop queued audio. */
   onInterrupted(cb: () => void): void;
   onClose(cb: (reason: string) => void): void;
   close(): void;

@@ -1,8 +1,18 @@
-import type { ApiError, ChatStreamEvent, SessionDetail, SessionSummary } from "@sokra/shared";
+import type {
+  ApiError,
+  ChatStreamEvent,
+  SessionDetail,
+  SessionSummary,
+  SourceView,
+  VoiceSetup,
+  VoiceToolResult,
+} from "@sokra/shared";
 import { type Context, Hono } from "hono";
 import { stream } from "hono/streaming";
 import { z } from "zod";
+import { ProviderError } from "../ai/providers.ts";
 import type { AiContext } from "../ai/run.ts";
+import { recordUsage } from "../ai/usage.ts";
 import {
   historyMessages,
   lastSource,
@@ -12,12 +22,33 @@ import {
   subtree,
   tutorContext,
 } from "../sessions/tutor.ts";
+import { runVoiceTool, UnknownTool, voiceSystemPrompt, voiceToolSpecs } from "../sessions/voice.ts";
 
 const LIVE = { deletedAt: null } as const;
 const sessionInput = z.object({ moduleId: z.string(), outlineNodeId: z.string().nullish() });
 const messageInput = z.object({ text: z.string().trim().min(1).max(20_000) });
 const rewindInput = z.object({ messageId: z.string(), keep: z.boolean() });
 const forkInput = z.object({ upToMessageId: z.string().optional() });
+const voiceToolInput = z.object({
+  name: z.string().min(1).max(64),
+  args: z.record(z.string(), z.unknown()),
+  current: z.unknown().nullable(),
+});
+const voiceTurnsInput = z.object({
+  turns: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        text: z.string().max(50_000),
+        activity: z.array(z.unknown()).max(50),
+      }),
+    )
+    .max(50),
+  audioSeconds: z
+    .number()
+    .min(0)
+    .max(4 * 3600),
+});
 const asideInput = z.object({
   messages: z
     .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(20_000) }))
@@ -30,6 +61,9 @@ class NotFound extends Error {}
 function fail(c: Context, error: unknown) {
   if (error instanceof NotFound) return c.json<ApiError>({ error: error.message }, 404);
   if (error instanceof z.ZodError) return c.json<ApiError>({ error: "invalid_request" }, 400);
+  if (error instanceof UnknownTool) return c.json<ApiError>({ error: "unknown_tool" }, 400);
+  if (error instanceof ProviderError)
+    return c.json<ApiError & { message: string }>({ error: error.code, message: error.message }, 400);
   throw error;
 }
 
@@ -93,6 +127,7 @@ export function sessionRoutes(ctx: AiContext) {
       messages,
       source: lastSource(messages),
       available: ctx.settings.get().models.chat !== null,
+      voiceAvailable: ctx.settings.get().models.voice !== null,
     };
   }
 
@@ -252,12 +287,87 @@ export function sessionRoutes(ctx: AiContext) {
           message: {
             id: "aside",
             role: "assistant",
+            channel: "text",
             text: turn.text,
             activity: turn.activity,
             createdAt: new Date().toISOString(),
           },
         });
       });
+    })
+    .post("/:id/voice", async (c) => {
+      try {
+        const s = await load(c.req.param("id"));
+        const spec = ctx.settings.get().models.voice;
+        if (!spec) return c.json<ApiError>({ error: "no_voice_model" }, 400);
+        if (!s.moduleId) return c.json<ApiError>({ error: "session_without_module" }, 400);
+        const context = await tutorContext(ctx, { moduleId: s.moduleId, outlineNodeId: s.outlineNodeId });
+        const live = await ctx.liveToken(ctx.settings, spec);
+        return c.json<VoiceSetup>({
+          ...live,
+          systemPrompt: voiceSystemPrompt(ctx, context, await transcript(s.id)),
+          tools: voiceToolSpecs(ctx, context),
+        });
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
+    .post("/:id/voice/tool", async (c) => {
+      try {
+        const s = await load(c.req.param("id"));
+        if (!s.moduleId) return c.json<ApiError>({ error: "session_without_module" }, 400);
+        const body = voiceToolInput.parse(await c.req.json());
+        const context = await tutorContext(ctx, { moduleId: s.moduleId, outlineNodeId: s.outlineNodeId });
+        const messages = await transcript(s.id);
+        const result = await runVoiceTool(ctx, context, {
+          name: body.name,
+          args: body.args,
+          current: (body.current as SourceView | null) ?? null,
+          recent: messages
+            .slice(-6)
+            .map((m) => `${m.role === "user" ? "Learner" : "Tutor"}: ${m.text.slice(0, 800)}`),
+        });
+        return c.json<VoiceToolResult>(result);
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
+    .post("/:id/voice/turns", async (c) => {
+      try {
+        const s = await load(c.req.param("id"));
+        const body = voiceTurnsInput.parse(await c.req.json());
+        const spec = ctx.settings.get().models.voice;
+        for (const turn of body.turns) {
+          const text = turn.text.trim();
+          if (!text && turn.activity.length === 0) continue;
+          await db.message.create({
+            data: {
+              sessionId: s.id,
+              role: turn.role,
+              channel: "voice",
+              text,
+              parts:
+                turn.role === "assistant"
+                  ? JSON.parse(JSON.stringify({ activity: turn.activity }))
+                  : undefined,
+              deviceId,
+            },
+          });
+        }
+        if (spec && body.audioSeconds > 0) {
+          await recordUsage(ctx, ctx.settings, ctx.prices, {
+            spec,
+            purpose: "voice",
+            inputTokens: 0,
+            outputTokens: 0,
+            audioSeconds: Math.round(body.audioSeconds),
+          });
+        }
+        await db.session.update({ where: { id: s.id }, data: { updatedAt: new Date() } });
+        return c.json<SessionDetail>(await detail(s.id));
+      } catch (error) {
+        return fail(c, error);
+      }
     })
     .post("/:id/messages", async (c) => {
       let session: Awaited<ReturnType<typeof load>>;

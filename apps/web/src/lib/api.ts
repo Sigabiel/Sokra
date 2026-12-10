@@ -33,6 +33,10 @@ import {
   type TermUpdate,
   type UsageRange,
   type UsageSummary,
+  type VoiceSetup,
+  type VoiceToolInput,
+  type VoiceToolResult,
+  type VoiceTurnsInput,
 } from "@sokra/shared";
 
 export class ApiError extends Error {
@@ -181,6 +185,11 @@ export const api = {
     onEvent: (event: ChatStreamEvent) => void,
     signal?: AbortSignal,
   ) => streamEvents(`/sessions/${sessionId}/aside`, input, onEvent, signal),
+  startVoice: (id: string) => request<VoiceSetup>(`/sessions/${id}/voice`, { method: "POST", body: {} }),
+  voiceTool: (id: string, input: VoiceToolInput) =>
+    request<VoiceToolResult>(`/sessions/${id}/voice/tool`, { method: "POST", body: input }),
+  saveVoiceTurns: (id: string, input: VoiceTurnsInput) =>
+    request<SessionDetail>(`/sessions/${id}/voice/turns`, { method: "POST", body: input }),
   forkSession: (id: string, input: ForkInput) =>
     request<SessionDetail>(`/sessions/${id}/fork`, { method: "POST", body: input }),
   rewindSession: (id: string, input: RewindInput) =>

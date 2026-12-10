@@ -8,7 +8,9 @@ import {
   Highlighter,
   LoaderCircle,
   MessageCircleQuestion,
+  Mic as MicIcon,
   Pencil,
+  PhoneOff,
   Search,
   SendHorizontal,
   Shapes,
@@ -43,6 +45,7 @@ import { Textarea } from "@/components/ui/textarea.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
+import { useVoice, type VoiceStatus } from "@/voice/useVoice.ts";
 
 /** Lets an activity line open its visual in the main panel. */
 export const OpenVisual = createContext<(visual: SessionVisual) => void>(() => {});
@@ -253,6 +256,12 @@ function Message({ message, actions }: { message: ChatMessageDto; actions: Messa
                 </ActionButton>
               </div>
             )}
+            {message.channel === "voice" && (
+              <MicIcon
+                aria-label={t("session.voice.spoken")}
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
+            )}
             <UserBubble text={message.text} className="min-w-0" />
           </div>
         ) : (
@@ -295,7 +304,12 @@ function Message({ message, actions }: { message: ChatMessageDto; actions: Messa
   }
   return (
     <li className="group flex flex-col gap-1" data-testid="message-tutor">
-      <span className="type-label text-primary">{t("session.tutor")}</span>
+      <span className="flex items-center gap-1.5 type-label text-primary">
+        {t("session.tutor")}
+        {message.channel === "voice" && (
+          <MicIcon aria-label={t("session.voice.spoken")} className="size-3.5 text-muted-foreground" />
+        )}
+      </span>
       <Activity activity={message.activity} />
       {message.text && <Markdown text={message.text} />}
       {actions && (
@@ -466,12 +480,112 @@ function AsidePanel({
   );
 }
 
+/** Starts voice mode; without a voice model it explains where to choose one. */
+function VoiceButton({
+  available,
+  connecting,
+  disabled,
+  onStart,
+}: {
+  available: boolean;
+  connecting: boolean;
+  disabled: boolean;
+  onStart: () => void;
+}) {
+  const t = useT();
+  const [hint, setHint] = useState(false);
+  return (
+    <div className="relative shrink-0">
+      {hint && (
+        <p
+          role="status"
+          className="absolute right-0 bottom-full mb-2 w-64 rounded-lg border bg-popover p-3 type-small shadow-md"
+        >
+          {t("session.voice.noModel")}{" "}
+          <Link to="/settings" className="text-primary underline-offset-4 hover:underline">
+            {t("extraction.toSettings")}
+          </Link>
+        </p>
+      )}
+      <Button
+        size="icon"
+        variant="outline"
+        aria-label={t("session.voice.start")}
+        title={t("session.voice.start")}
+        disabled={disabled || connecting}
+        onClick={() => (available ? onStart() : setHint((h) => !h))}
+      >
+        {connecting ? <LoaderCircle className="animate-spin" /> : <MicIcon />}
+      </Button>
+    </div>
+  );
+}
+
+/** Shows that the tutor is listening or speaking, with a level meter and the button to hang up. */
+function VoiceBar({
+  status,
+  level,
+  speaking,
+  error,
+  onStop,
+}: {
+  status: VoiceStatus;
+  level: number;
+  speaking: boolean;
+  error: string | null;
+  onStop: () => void;
+}) {
+  const t = useT();
+  if (status === "idle") {
+    return (
+      <p className="type-small text-rate-again" role="alert">
+        {error === "mic_denied"
+          ? t("session.voice.micDenied")
+          : t("session.voice.error", { message: error ?? "" })}
+      </p>
+    );
+  }
+  const bars = [0.55, 0.85, 1, 0.75, 0.5];
+  return (
+    <div
+      className="flex items-center gap-3 rounded-lg border border-primary/30 bg-accent px-3 py-2"
+      data-testid="voice-bar"
+      role="status"
+    >
+      <span className="flex h-5 items-center gap-0.5" aria-hidden>
+        {bars.map((b, i) => (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed set of meter bars
+            key={i}
+            className="w-1 rounded-full bg-primary transition-[height] duration-100"
+            style={{ height: `${Math.max(15, Math.min(100, level * 260 * b))}%` }}
+          />
+        ))}
+      </span>
+      <span className="flex-1 type-small">
+        {status === "connecting"
+          ? t("session.voice.connecting")
+          : speaking
+            ? t("session.voice.speaking")
+            : t("session.voice.listening")}
+      </span>
+      <Button size="sm" variant="outline" onClick={onStop} className="gap-1.5">
+        <PhoneOff />
+        {t("session.voice.stop")}
+      </Button>
+    </div>
+  );
+}
+
 export function ChatPanel({
   session,
+  source,
   onSource,
   onVisual,
 }: {
   session: SessionDetail;
+  /** The page shown right now; voice highlights apply to it. */
+  source: SourceView | null;
   onSource: (source: SourceView | null) => void;
   /** A visual started drawing (null) or finished (the visual), with the topic. */
   onVisual: (topic: string, visual: SessionVisual | null, failed: boolean) => void;
@@ -480,6 +594,17 @@ export function ChatPanel({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [width, setWidth] = useChatWidth();
+  const voice = useVoice({
+    session,
+    source,
+    onSource,
+    onVisual,
+    onSaved: (detail) => {
+      queryClient.setQueryData(["session", detail.id], detail);
+      queryClient.invalidateQueries({ queryKey: ["sessions"] });
+    },
+  });
+  const talking = voice.status !== "idle";
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -544,7 +669,14 @@ export function ChatPanel({
   const sendAside = async (turns: AsideTurn[], text: string) => {
     setError(null);
     const question: AsideTurn = { role: "user", text };
-    const user: ChatMessageDto = { id: "aside", role: "user", text, activity: [], createdAt: "" };
+    const user: ChatMessageDto = {
+      id: "aside",
+      role: "user",
+      channel: "text",
+      text,
+      activity: [],
+      createdAt: "",
+    };
     setAside({ turns, pending: { user, text: "", activity: [] } });
     const controller = new AbortController();
     abort.current = controller;
@@ -604,7 +736,7 @@ export function ChatPanel({
   };
 
   const actions: MessageActions | null =
-    busy || !session.available
+    busy || !session.available || talking
       ? null
       : {
           onEdit: (message, text) => {
@@ -634,6 +766,10 @@ export function ChatPanel({
     }
     const command = parseCommand(text);
     setDraft("");
+    if (!command && talking) {
+      voice.sendText(text);
+      return;
+    }
     if (command?.command === "btw") {
       if (command.rest) void sendAside([], command.rest);
       else setAside({ turns: [], pending: null });
@@ -705,6 +841,21 @@ export function ChatPanel({
             ))}
             {pending?.user && <Message message={pending.user} actions={null} />}
             {pending && <PendingAnswer pending={pending} />}
+            {voice.turns.map((turn, i) => (
+              <Message
+                // biome-ignore lint/suspicious/noArrayIndexKey: live turns only grow until they are saved
+                key={`live-${i}`}
+                message={{
+                  id: `live-${i}`,
+                  role: turn.role,
+                  channel: "voice",
+                  text: turn.text,
+                  activity: turn.activity,
+                  createdAt: "",
+                }}
+                actions={null}
+              />
+            ))}
           </ol>
           {error && (
             <p className="mt-4 type-small text-rate-again" role="alert">
@@ -724,7 +875,16 @@ export function ChatPanel({
         )}
       </div>
       <footer className="flex flex-col gap-2 border-t p-4">
-        {!session.available && (
+        {(talking || voice.error) && (
+          <VoiceBar
+            status={voice.status}
+            level={voice.level}
+            speaking={voice.speaking}
+            error={voice.error}
+            onStop={() => void voice.stop()}
+          />
+        )}
+        {!session.available && !talking && (
           <p className="type-small text-muted-foreground">
             {t("session.noModel")}{" "}
             <Link to="/settings" className="text-primary underline-offset-4 hover:underline">
@@ -765,12 +925,26 @@ export function ChatPanel({
               setSelected(0);
             }}
             onKeyDown={onKey}
-            placeholder={aside ? t("session.btw.placeholder") : t("session.placeholder")}
+            placeholder={
+              aside
+                ? t("session.btw.placeholder")
+                : talking
+                  ? t("session.voice.placeholder")
+                  : t("session.placeholder")
+            }
             aria-label={t("session.message")}
-            disabled={!session.available}
+            disabled={!session.available && !talking}
             rows={2}
             className={cn("max-h-48 min-h-11 min-w-0 flex-1 resize-none", aside && "border-primary/50")}
           />
+          {!talking && (
+            <VoiceButton
+              available={session.voiceAvailable}
+              connecting={voice.status === "connecting"}
+              disabled={busy}
+              onStart={() => void voice.start()}
+            />
+          )}
           {busy ? (
             <Button
               size="icon"
