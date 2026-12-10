@@ -1,4 +1,4 @@
-import type { ChatMessageDto, SessionDetail, SourceView, ToolActivity } from "@sokra/shared";
+import type { ChatMessageDto, SessionDetail, SessionVisual, SourceView, ToolActivity } from "@sokra/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -11,11 +11,20 @@ import {
   Pencil,
   Search,
   SendHorizontal,
+  Shapes,
   Square,
   Undo2,
   X,
 } from "lucide-react";
-import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type KeyboardEvent,
+  type PointerEvent,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Markdown } from "@/components/Markdown.tsx";
 import { MathText } from "@/components/MathText.tsx";
 import {
@@ -34,6 +43,9 @@ import { Textarea } from "@/components/ui/textarea.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
+
+/** Lets an activity line open its visual in the main panel. */
+export const OpenVisual = createContext<(visual: SessionVisual) => void>(() => {});
 
 /** Chat commands, typed as the first word of a message. */
 export const COMMANDS = ["btw", "fork"] as const;
@@ -107,8 +119,44 @@ function ResizeHandle({ width, onWidth }: { width: number; onWidth: (w: number) 
   );
 }
 
+function VisualLine({ activity }: { activity: Extract<ToolActivity, { tool: "visualize" }> }) {
+  const t = useT();
+  const open = useContext(OpenVisual);
+  const { visual } = activity;
+  return (
+    <li className="flex items-start gap-2 type-small text-muted-foreground" data-testid="activity">
+      {visual ? (
+        <Shapes aria-hidden className="mt-0.5 size-3.5 shrink-0 text-primary" />
+      ) : activity.failed ? (
+        <Shapes aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      ) : (
+        <LoaderCircle aria-hidden className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" />
+      )}
+      {visual ? (
+        <button
+          type="button"
+          className="text-left text-primary underline-offset-4 hover:underline"
+          onClick={() => open(visual)}
+        >
+          {t("session.activity.visualized", { title: visual.title })}
+        </button>
+      ) : (
+        <MathText
+          text={
+            activity.failed
+              ? t("session.activity.visualFailed", { topic: activity.topic })
+              : t("session.activity.visualize", { topic: activity.topic })
+          }
+          className="line-clamp-2"
+        />
+      )}
+    </li>
+  );
+}
+
 function ActivityLine({ activity }: { activity: ToolActivity }) {
   const t = useT();
+  if (activity.tool === "visualize") return <VisualLine activity={activity} />;
   const [icon, text] =
     activity.tool === "search_material"
       ? [Search, t("session.activity.search", { query: activity.query, hits: activity.hits })]
@@ -421,9 +469,12 @@ function AsidePanel({
 export function ChatPanel({
   session,
   onSource,
+  onVisual,
 }: {
   session: SessionDetail;
   onSource: (source: SourceView | null) => void;
+  /** A visual started drawing (null) or finished (the visual), with the topic. */
+  onVisual: (topic: string, visual: SessionVisual | null, failed: boolean) => void;
 }) {
   const t = useT();
   const queryClient = useQueryClient();
@@ -468,6 +519,14 @@ export function ChatPanel({
             setPending((p) => p && { ...p, activity: [...p.activity, event.activity] });
             if (event.activity.tool === "show_source" || event.activity.tool === "highlight")
               onSource(event.activity.source);
+            if (event.activity.tool === "visualize") onVisual(event.activity.topic, null, false);
+          } else if (event.type === "activity_update") {
+            const updated = event.activity;
+            setPending(
+              (p) => p && { ...p, activity: p.activity.map((a, i) => (i === event.index ? updated : a)) },
+            );
+            if (updated.tool === "visualize")
+              onVisual(updated.topic, updated.visual, Boolean(updated.failed));
           } else if (event.type === "error") setError(event.error);
         },
         controller.signal,

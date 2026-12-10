@@ -69,7 +69,7 @@ poc/voice-visuals/         stays as reference until the voice milestone, then de
 
 **M6 – Text session.** (PR 10) Session view with streaming chat on a module section, transcript stored, system prompt from the module outline and the current section, tools `show_content`, `show_source`, `highlight` and search over the indexed material. Done when Ben can learn a chapter in text while the tutor opens and highlights the right page.
 
-**M7 – Visuals in the session.** Port `visualize` and the sandboxed iframe (CSP, opaque origin) from the PoC into the session's visual panel. Done when the text tutor draws interactive visuals next to the chat.
+**M7 – Visuals in the session.** (PR 11) Port `visualize` and the sandboxed iframe (CSP, opaque origin) from the PoC into the session's visual panel. Done when the text tutor draws interactive visuals next to the chat.
 
 **M8 – Voice mode.** Port the Gemini Live adapter, mic worklet, player and tool registry; voice toggle inside the session, shared transcript between text and voice, audio minutes in UsageLog. Delete `poc/`. Done when Ben can switch a running session to voice and back without losing context.
 

@@ -265,6 +265,78 @@ describe("session commands", () => {
   });
 });
 
+describe("visuals", () => {
+  it("draws a visual while the tutor keeps talking and stores it with the answer", async () => {
+    const session = await json<SessionDetail>(
+      await send("POST", "/sessions", { moduleId, outlineNodeId: gradientNode }),
+    );
+    let step = 0;
+    let visualPrompt = "";
+    ctx.model = () =>
+      new MockLanguageModelV4({
+        doStream: async () => ({
+          stream: simulateReadableStream({
+            chunks:
+              step++ % 2 === 0
+                ? [
+                    { type: "stream-start", warnings: [] },
+                    toolCall("v1", "visualize", {
+                      topic: "Gradient field",
+                      description:
+                        "Contour lines of f(x,y)=x^2+y^2 with gradient arrows and a slider for the point",
+                    }),
+                    { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_use" }, usage },
+                  ]
+                : [
+                    { type: "stream-start", warnings: [] },
+                    ...text("Look at the arrows next to the chat."),
+                    { type: "finish", finishReason: { unified: "stop", raw: "stop" }, usage },
+                  ],
+          }),
+        }),
+        doGenerate: async (options) => {
+          visualPrompt = JSON.stringify(options.prompt);
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Here it is:\n\`\`\`json\n${JSON.stringify({
+                  title: "Gradient field",
+                  caption: "Drag the point to see the gradient.",
+                  html: "<!doctype html><html><head></head><body><svg></svg></body></html>",
+                })}\n\`\`\``,
+              },
+            ],
+            finishReason: { unified: "stop", raw: "stop" },
+            usage,
+            warnings: [],
+          };
+        },
+      });
+    const all = await events(await send("POST", `/sessions/${session.id}/messages`, { text: "Show me" }));
+    const kinds = all.map((e) => e.type);
+    expect(kinds.indexOf("activity")).toBeLessThan(kinds.indexOf("activity_update"));
+    expect(kinds.at(-1)).toBe("done");
+    const started = all.find((e) => e.type === "activity");
+    expect(started).toMatchObject({ activity: { tool: "visualize", topic: "Gradient field", visual: null } });
+    const update = all.find((e) => e.type === "activity_update");
+    expect(update).toMatchObject({ index: 0, activity: { visual: { title: "Gradient field" } } });
+    expect(visualPrompt).toContain("Contour lines of f(x,y)");
+    expect(visualPrompt).toContain("Chapter: 2.2 The gradient");
+    // The visual model is told to draw with the kit that the web app injects.
+    expect(visualPrompt).toContain("Sokra.stage(target");
+
+    const reloaded = await json<SessionDetail>(await send("GET", `/sessions/${session.id}`));
+    const stored = reloaded.messages[1]?.activity[0];
+    expect(stored).toMatchObject({
+      tool: "visualize",
+      visual: { caption: "Drag the point to see the gradient." },
+    });
+    expect(await ctx.db.usageLog.count({ where: { purpose: "visual" } })).toBe(1);
+    ctx.model = () => tutorModel();
+  });
+});
+
 describe("page highlights", () => {
   it("finds a quote on a page as rectangles", async () => {
     const doc = await ctx.db.document.findFirstOrThrow({ where: { title: "notes" } });

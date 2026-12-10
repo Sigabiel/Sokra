@@ -37,6 +37,7 @@ export async function generateFor(
     system?: string;
     maxOutputTokens?: number;
     reasoning?: CallSettings["reasoning"];
+    abortSignal?: AbortSignal;
   } & ({ prompt: string } | { messages: ModelMessage[] }),
 ) {
   const spec = chosenModel(ctx, purpose);
