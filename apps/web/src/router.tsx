@@ -13,7 +13,7 @@ const rootRoute = createRootRoute({
   component: () => (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <Outlet />
       </SidebarInset>
     </SidebarProvider>

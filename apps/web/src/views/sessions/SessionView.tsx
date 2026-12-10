@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
+import { MathText } from "@/components/MathText.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -133,7 +134,7 @@ function ActivityLine({ activity }: { activity: ToolActivity }) {
   return (
     <li className="flex items-start gap-2 type-small text-muted-foreground" data-testid="activity">
       <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-      <span className="line-clamp-2">{text}</span>
+      <MathText text={text} className="line-clamp-2" />
     </li>
   );
 }
@@ -295,12 +296,13 @@ function ChatPanel({
             aria-label={t("session.message")}
             disabled={!session.available}
             rows={2}
-            className="max-h-48 min-h-11 resize-none"
+            className="max-h-48 min-h-11 min-w-0 flex-1 resize-none"
           />
           {busy ? (
             <Button
               size="icon"
               variant="outline"
+              className="shrink-0"
               aria-label={t("session.stop")}
               onClick={() => abort.current?.abort()}
             >
@@ -309,6 +311,7 @@ function ChatPanel({
           ) : (
             <Button
               size="icon"
+              className="shrink-0"
               aria-label={t("session.send")}
               disabled={!draft.trim() || !session.available}
               onClick={() => void send()}

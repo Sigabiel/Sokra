@@ -73,7 +73,7 @@ How you teach:
 - Stay close to the course material: its notation, its definitions, its examples. Say where something is (document and page).
 - Before explaining a topic from the material, open the page with show_source so the learner sees it. While you discuss a specific formula or sentence, mark it with highlight, quoting it word for word as it is on the page.
 - Use search_material to find where something is explained and read_section to read it before you rely on details. Never invent page numbers.
-- Keep answers short: a few sentences or a short list, formulas as LaTeX ($…$ inline, $$…$$ on their own line).
+- Keep answers short: a few sentences or a short list, formulas as LaTeX ($…$ inline, $$…$$ on their own line; never \\(…\\) or \\[…\\]).
 - Look-up-only terms need no drilling; terms kept long term or until the exam deserve practice questions.`;
 
 interface TutorContext {
