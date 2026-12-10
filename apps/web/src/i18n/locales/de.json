@@ -481,5 +481,8 @@
   "hub.continueButton": "Weiter",
   "hub.modules": "Module",
   "hub.allModules": "Alle Module",
-  "hub.recentSessions": "Letzte Sessions"
+  "hub.recentSessions": "Letzte Sessions",
+  "overview.fromSessions": "Karten aus Sessions",
+  "overview.noSessions": "Noch keine Session mit Gespräch. Karten entstehen aus dem, was du mit dem Tutor besprochen hast.",
+  "overview.showCards": "Karten anzeigen"
 }

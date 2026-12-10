@@ -481,5 +481,8 @@
   "hub.continueButton": "Continue",
   "hub.modules": "Modules",
   "hub.allModules": "All modules",
-  "hub.recentSessions": "Recent sessions"
+  "hub.recentSessions": "Recent sessions",
+  "overview.fromSessions": "Cards from sessions",
+  "overview.noSessions": "No sessions with a conversation yet. Cards are written from what you discussed with the tutor.",
+  "overview.showCards": "Show cards"
 }

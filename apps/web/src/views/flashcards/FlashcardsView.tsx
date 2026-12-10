@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Pencil, Play } from "lucide-react";
+import { LoaderCircle, Pencil, Play, SquareStack } from "lucide-react";
 import { useIntl } from "react-intl";
 import { Page } from "@/components/Page.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { ProposalList, StatTiles } from "./Overview.tsx";
+import { useProposeCards } from "./shared.tsx";
 
 /** Due cards per module, open proposals, and the way into review and editing. */
 export function FlashcardsView() {
@@ -97,6 +98,7 @@ export function FlashcardsView() {
           </div>
         </section>
       )}
+      <FromSessions />
       {data && (
         <section className="flex flex-col gap-2" aria-labelledby="card-proposals">
           <h2 id="card-proposals" className="type-heading">
@@ -106,5 +108,70 @@ export function FlashcardsView() {
         </section>
       )}
     </Page>
+  );
+}
+
+/** Recent sessions with a button that has the model write cards from each. */
+function FromSessions() {
+  const t = useT();
+  const intl = useIntl();
+  const sessions = useQuery({ queryKey: ["sessions"], queryFn: () => api.sessions() });
+  const propose = useProposeCards();
+  const recent = (sessions.data ?? []).filter((s) => s.messageCount >= 2).slice(0, 8);
+  return (
+    <section className="flex flex-col gap-2" aria-labelledby="cards-from-sessions">
+      <h2 id="cards-from-sessions" className="type-heading">
+        {t("overview.fromSessions")}
+      </h2>
+      {sessions.isSuccess && recent.length === 0 && (
+        <p className="text-muted-foreground">{t("overview.noSessions")}</p>
+      )}
+      {propose.isError && (
+        <p role="alert" className="text-destructive">
+          {propose.error.message}
+        </p>
+      )}
+      {recent.length > 0 && (
+        <ul className="flex flex-col divide-y rounded-lg border bg-card">
+          {recent.map((s) => {
+            const pending = propose.isPending && propose.variables === s.id;
+            return (
+              <li key={s.id} className="flex items-center gap-4 px-4 py-3" data-testid="cards-session-row">
+                <Link
+                  to="/sessions/$sessionId"
+                  params={{ sessionId: s.id }}
+                  className="flex min-w-0 flex-1 flex-col hover:underline"
+                >
+                  <span className="truncate font-medium">{s.chapterLabel ?? s.title}</span>
+                  <span className="truncate type-small text-muted-foreground">
+                    {[s.moduleName, intl.formatDate(s.updatedAt, { dateStyle: "medium" })]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </Link>
+                <Button asChild variant="ghost" size="sm">
+                  <Link to="/flashcards/edit" search={{ sessionId: s.id }}>
+                    {t("overview.showCards")}
+                  </Link>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={propose.isPending}
+                  onClick={() => propose.mutate(s.id)}
+                >
+                  {pending ? (
+                    <LoaderCircle aria-hidden className="animate-spin" />
+                  ) : (
+                    <SquareStack aria-hidden />
+                  )}
+                  {pending ? t("cards.proposing") : t("cards.propose")}
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
