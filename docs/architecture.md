@@ -235,6 +235,8 @@ Text inside a visual (labels, step names) comes from the visual’s own message 
 | Physics | Matter.js |
 | Structure diagrams | Mermaid |
 
+**Current state (M7, live visuals in text sessions):** The text tutor has a non-blocking `visualize(topic, description)` tool. The model chosen for the background agent (else the chat model) writes one self-contained interactive HTML document (inline CSS and vanilla JS, app colors, labels in the agent language) with title and caption, as JSON. The tutor keeps streaming while it is drawn; the answer's stream stays open until the visual is ready (or failed, after at most two minutes) and then updates the activity line. Visuals are stored in the assistant message's activity, logged as visual cost, and shown in a Visual tab next to the Source tab, one at a time with previous/next. The web app runs them in an iframe with `sandbox="allow-scripts"` (opaque origin, no access to the app) and a CSP that blocks every network request. Manifests, the MCP Apps bridge, curated libraries and pre-generation come later.
+
 **Pre-generate instead of live:** Generating a simulation takes seconds to minutes.
 
 1. During ingestion the background agent creates a visual per section or concept and attaches it to the concept. That makes it reusable in every module.

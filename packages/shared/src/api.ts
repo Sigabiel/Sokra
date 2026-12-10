@@ -207,12 +207,27 @@ export interface SourceView {
   quote: string | null;
 }
 
+/**
+ * An interactive visual the tutor had drawn: a self-contained HTML document (markup, CSS, vanilla
+ * JS, no external resources). Untrusted: the web app only runs it in a sandboxed iframe.
+ */
+export interface SessionVisual {
+  id: string;
+  title: string;
+  caption: string;
+  html: string;
+  model: string;
+  ms: number;
+}
+
 /** What the tutor did besides talking, shown as a small line in the chat. */
 export type ToolActivity =
   | { tool: "search_material"; query: string; hits: number }
   | { tool: "read_section"; title: string; documentTitle: string; page: number }
   | { tool: "show_source"; source: SourceView }
-  | { tool: "highlight"; source: SourceView };
+  | { tool: "highlight"; source: SourceView }
+  /** `visual` is null while it is drawn; `failed` when drawing it did not work. */
+  | { tool: "visualize"; topic: string; visual: SessionVisual | null; failed?: boolean };
 
 export interface ChatMessageDto {
   id: string;
@@ -239,6 +254,8 @@ export type ChatStreamEvent =
   | { type: "user"; message: ChatMessageDto }
   | { type: "text"; text: string }
   | { type: "activity"; activity: ToolActivity }
+  /** An earlier activity of this answer changed, e.g. a visual finished drawing. */
+  | { type: "activity_update"; index: number; activity: ToolActivity }
   | { type: "done"; message: ChatMessageDto }
   | { type: "error"; error: string };
 

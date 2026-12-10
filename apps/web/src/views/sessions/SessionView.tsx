@@ -1,16 +1,18 @@
-import type { SessionDetail, SourceView } from "@sokra/shared";
+import type { SessionDetail, SessionVisual, SourceView } from "@sokra/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { MathText } from "@/components/MathText.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
-import { ChatPanel } from "./ChatPanel.tsx";
+import { ChatPanel, OpenVisual } from "./ChatPanel.tsx";
+import { VisualPanel } from "./VisualPanel.tsx";
 
 /** The page the tutor shows, with the quoted passage highlighted where the text layer allows. */
 function SourcePanel({ source, onPage }: { source: SourceView | null; onPage: (page: number) => void }) {
@@ -103,9 +105,27 @@ function SourcePanel({ source, onPage }: { source: SourceView | null; onPage: (p
   );
 }
 
+/** The visuals drawn in a session so far, oldest first. */
+export function sessionVisuals(session: SessionDetail): SessionVisual[] {
+  return session.messages.flatMap((m) =>
+    m.activity.flatMap((a) => (a.tool === "visualize" && a.visual ? [a.visual] : [])),
+  );
+}
+
 function SessionContent({ session }: { session: SessionDetail }) {
   const t = useT();
   const [source, setSource] = useState<SourceView | null>(session.source);
+  const [view, setView] = useState<"source" | "visual">("source");
+  const [live, setLive] = useState<SessionVisual[]>([]);
+  const [shownId, setShownId] = useState<string | null>(null);
+  const [drawing, setDrawing] = useState<string | null>(null);
+  const stored = sessionVisuals(session);
+  const visuals = [...stored, ...live.filter((v) => !stored.some((s) => s.id === v.id))];
+  const shown = Math.max(0, shownId ? visuals.findIndex((v) => v.id === shownId) : visuals.length - 1);
+  const openVisual = (visual: SessionVisual) => {
+    setShownId(visual.id);
+    setView("visual");
+  };
 
   return (
     <div className="flex h-svh min-h-0 overflow-hidden">
@@ -147,12 +167,55 @@ function SessionContent({ session }: { session: SessionDetail }) {
           </ul>
         </header>
         <h1 className="sr-only">{session.chapterLabel ?? session.title}</h1>
-        <SourcePanel
-          source={source}
-          onPage={(page) => source && setSource({ ...source, page, quote: null })}
-        />
+        <Tabs
+          value={view}
+          onValueChange={(v) => setView(v === "visual" ? "visual" : "source")}
+          className="min-h-0 flex-1"
+        >
+          <TabsList>
+            <TabsTrigger value="source">{t("session.view.source")}</TabsTrigger>
+            <TabsTrigger value="visual" className="gap-1.5">
+              {t("session.view.visual")}
+              {drawing && <LoaderCircle aria-hidden className="size-3.5 animate-spin text-primary" />}
+              {!drawing && visuals.length > 0 && (
+                <span className="type-small text-muted-foreground tabular-nums">{visuals.length}</span>
+              )}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="source" className="flex min-h-0 flex-col">
+            <SourcePanel
+              source={source}
+              onPage={(page) => source && setSource({ ...source, page, quote: null })}
+            />
+          </TabsContent>
+          <TabsContent value="visual" className="flex min-h-0 flex-col">
+            <VisualPanel
+              visuals={visuals}
+              index={shown}
+              drawing={drawing}
+              onIndex={(i) => setShownId(visuals[i]?.id ?? null)}
+            />
+          </TabsContent>
+        </Tabs>
       </div>
-      <ChatPanel session={session} onSource={setSource} />
+      <OpenVisual.Provider value={openVisual}>
+        <ChatPanel
+          session={session}
+          onSource={(next) => {
+            setSource(next);
+            if (next) setView("source");
+          }}
+          onVisual={(topic, visual) => {
+            setDrawing(visual ? null : topic);
+            if (!visual) {
+              setView("visual");
+              return;
+            }
+            setLive((l) => [...l, visual]);
+            openVisual(visual);
+          }}
+        />
+      </OpenVisual.Provider>
     </div>
   );
 }

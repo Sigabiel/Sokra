@@ -12,6 +12,7 @@ import { type AiContext, chosenModel } from "../ai/run.ts";
 import { recordUsage } from "../ai/usage.ts";
 import { HIT_END, HIT_START, searchSections } from "../ingest/search.ts";
 import { agentLanguage } from "../settings/store.ts";
+import { generateVisual, visualPurpose } from "./visuals.ts";
 
 const LIVE = { deletedAt: null } as const;
 /** Messages of the transcript sent with every turn; older ones are left out (summaries come later). */
@@ -75,6 +76,7 @@ How you teach:
 - Before explaining a topic from the material, open the page with show_source so the learner sees it. While you discuss a specific formula or sentence, mark it with highlight, quoting it word for word as it is on the page.
 - Use search_material to find where something is explained and read_section to read it before you rely on details. Never invent page numbers.
 - Keep answers short: a few sentences or a short list, formulas as LaTeX ($…$ inline, $$…$$ on their own line; never \\(…\\) or \\[…\\]).
+- When a picture would make an idea click (a plot to play with, a geometric setup, a process step by step), call visualize once with a precise description of what to draw. It is drawn next to the chat while you keep explaining; refer to it, but do not describe it in full. At most one visual per answer, and none for things the material already shows well.
 - Look-up-only terms need no drilling; terms kept long term or until the exam deserve practice questions.`;
 
 interface TutorContext {
@@ -213,7 +215,17 @@ export async function runTutorTurn(
   const note = (a: ToolActivity) => {
     activity.push(a);
     emit({ type: "activity", activity: a });
+    return activity.length - 1;
   };
+  // Visuals are drawn while the tutor keeps talking; the turn waits for them before it ends.
+  const drawing: Promise<void>[] = [];
+  const canDraw = !input.aside && visualPurpose(ctx) !== null;
+  const recent = () =>
+    input.history
+      .slice(-6)
+      .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+      .map((m) => `${m.role === "user" ? "Learner" : "Tutor"}: ${String(m.content).slice(0, 800)}`);
+  const chapter = input.context.outline.find((l) => l.id === input.context.chapterId);
 
   const sourceFor = async (
     documentId: string,
@@ -324,8 +336,47 @@ export async function runTutorTurn(
     }),
   };
 
+  const visualize = tool({
+    description:
+      "Has an interactive visual drawn next to the chat (a plot with a slider, a diagram, a geometric construction, a process to step through). Returns at once; the visual appears when it is ready.",
+    inputSchema: z.object({
+      topic: z.string().min(2).describe("Short topic, e.g. 'Snell's law at a glass-air interface'"),
+      description: z
+        .string()
+        .min(10)
+        .describe(
+          "What exactly to draw and what the learner should be able to change, with the course's notation",
+        ),
+    }),
+    execute: async ({ topic, description }) => {
+      const index = note({ tool: "visualize", topic, visual: null });
+      drawing.push(
+        generateVisual(
+          ctx,
+          {
+            topic,
+            description,
+            course: input.context.moduleName,
+            chapter: chapter ? `${chapter.number} ${chapter.title}` : null,
+            recent: recent(),
+          },
+          input.abortSignal,
+        )
+          .then((visual) => ({ tool: "visualize" as const, topic, visual }))
+          .catch((error: unknown) => {
+            console.warn(`[visualize] ${topic}: ${String(error).slice(0, 300)}`);
+            return { tool: "visualize" as const, topic, visual: null, failed: true };
+          })
+          .then((done) => {
+            activity[index] = done;
+            emit({ type: "activity_update", index, activity: done });
+          }),
+      );
+      return "The visual is being drawn and appears next to the chat in a moment. Keep explaining; do not wait for it.";
+    },
+  });
   const { show_source, highlight, ...readTools } = allTools;
-  const tools = input.aside ? readTools : allTools;
+  const tools = input.aside ? readTools : canDraw ? { ...allTools, visualize } : allTools;
   const language = agentLanguage(ctx.settings.get());
   const system = tutorSystemPrompt(input.context, language);
   const result = streamText({
@@ -351,6 +402,7 @@ export async function runTutorTurn(
     }
   }
 
+  await Promise.all(drawing);
   const usage = await result.totalUsage;
   await recordUsage(ctx, ctx.settings, ctx.prices, {
     spec,
