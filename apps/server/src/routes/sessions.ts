@@ -16,6 +16,14 @@ import {
 const LIVE = { deletedAt: null } as const;
 const sessionInput = z.object({ moduleId: z.string(), outlineNodeId: z.string().nullish() });
 const messageInput = z.object({ text: z.string().trim().min(1).max(20_000) });
+const rewindInput = z.object({ messageId: z.string(), keep: z.boolean() });
+const forkInput = z.object({ upToMessageId: z.string().optional() });
+const asideInput = z.object({
+  messages: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(20_000) }))
+    .min(1)
+    .max(40),
+});
 
 class NotFound extends Error {}
 
@@ -47,6 +55,7 @@ export function sessionRoutes(ctx: AiContext) {
       moduleName: s.module?.name ?? null,
       outlineNodeId: s.outlineNodeId,
       chapterLabel: chapter ? `${chapter.number} ${chapter.title}` : null,
+      forkedFromId: s.forkedFromId,
       messageCount: s._count.messages,
       createdAt: s.createdAt.toISOString(),
       updatedAt: s.updatedAt.toISOString(),
@@ -76,9 +85,7 @@ export function sessionRoutes(ctx: AiContext) {
       orderBy: { position: "asc" },
       select: { id: true, label: true, goal: true },
     });
-    const messages = (
-      await db.message.findMany({ where: { sessionId: s.id, ...LIVE }, orderBy: { createdAt: "asc" } })
-    ).map(messageDto);
+    const messages = (await transcript(s.id)).map(messageDto);
     return {
       ...base,
       breadcrumb: [s.module?.name ?? "", ...path].filter(Boolean),
@@ -87,6 +94,29 @@ export function sessionRoutes(ctx: AiContext) {
       source: lastSource(messages),
       available: ctx.settings.get().models.chat !== null,
     };
+  }
+
+  async function transcript(sessionId: string) {
+    return db.message.findMany({
+      where: { sessionId, ...LIVE },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
+  }
+
+  /** Streams NDJSON events written by `run`; errors become an error event. */
+  function ndjson(c: Context, run: (emit: (event: ChatStreamEvent) => void) => Promise<void>) {
+    c.header("content-type", "application/x-ndjson; charset=utf-8");
+    c.header("cache-control", "no-store");
+    return stream(c, async (out) => {
+      const emit = (event: ChatStreamEvent) => {
+        void out.write(`${JSON.stringify(event)}\n`);
+      };
+      try {
+        await run(emit);
+      } catch (error) {
+        emit({ type: "error", error: error instanceof Error ? error.message.slice(0, 500) : String(error) });
+      }
+    });
   }
 
   return new Hono()
@@ -137,6 +167,98 @@ export function sessionRoutes(ctx: AiContext) {
         return fail(c, error);
       }
     })
+    .post("/:id/fork", async (c) => {
+      try {
+        const s = await load(c.req.param("id"));
+        const body = forkInput.parse(await c.req.json().catch(() => ({})));
+        let messages = await transcript(s.id);
+        if (body.upToMessageId) {
+          const index = messages.findIndex((m) => m.id === body.upToMessageId);
+          if (index < 0) throw new NotFound("message_not_found");
+          messages = messages.slice(0, index + 1);
+        }
+        const copy = await db.session.create({
+          data: {
+            moduleId: s.moduleId,
+            outlineNodeId: s.outlineNodeId,
+            title: s.title,
+            summary: s.summary,
+            forkedFromId: s.id,
+            deviceId,
+          },
+        });
+        for (const m of messages) {
+          await db.message.create({
+            data: {
+              sessionId: copy.id,
+              role: m.role,
+              channel: m.channel,
+              text: m.text,
+              parts: m.parts ?? undefined,
+              createdAt: m.createdAt,
+              deviceId,
+            },
+          });
+        }
+        return c.json<SessionDetail>(await detail(copy.id), 201);
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
+    .post("/:id/rewind", async (c) => {
+      try {
+        const s = await load(c.req.param("id"));
+        const body = rewindInput.parse(await c.req.json());
+        const messages = await transcript(s.id);
+        const index = messages.findIndex((m) => m.id === body.messageId);
+        if (index < 0) throw new NotFound("message_not_found");
+        const drop = messages.slice(body.keep ? index + 1 : index).map((m) => m.id);
+        await db.message.updateMany({
+          where: { id: { in: drop } },
+          data: { deletedAt: new Date(), deviceId },
+        });
+        return c.json<SessionDetail>(await detail(s.id));
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
+    .post("/:id/aside", async (c) => {
+      let session: Awaited<ReturnType<typeof load>>;
+      let body: z.infer<typeof asideInput>;
+      try {
+        session = await load(c.req.param("id"));
+        body = asideInput.parse(await c.req.json());
+      } catch (error) {
+        return fail(c, error);
+      }
+      if (!ctx.settings.get().models.chat) return c.json<ApiError>({ error: "no_chat_model" }, 400);
+      if (!session.moduleId) return c.json<ApiError>({ error: "session_without_module" }, 400);
+      const moduleId = session.moduleId;
+      const main = await transcript(session.id);
+      return ndjson(c, async (emit) => {
+        const turn = await runTutorTurn(
+          ctx,
+          {
+            context: await tutorContext(ctx, { moduleId, outlineNodeId: session.outlineNodeId }),
+            history: body.messages.map((m) => ({ role: m.role, content: m.text })),
+            current: null,
+            abortSignal: c.req.raw.signal,
+            aside: { transcript: main },
+          },
+          emit,
+        );
+        emit({
+          type: "done",
+          message: {
+            id: "aside",
+            role: "assistant",
+            text: turn.text,
+            activity: turn.activity,
+            createdAt: new Date().toISOString(),
+          },
+        });
+      });
+    })
     .post("/:id/messages", async (c) => {
       let session: Awaited<ReturnType<typeof load>>;
       let text: string;
@@ -150,50 +272,35 @@ export function sessionRoutes(ctx: AiContext) {
       if (!session.moduleId) return c.json<ApiError>({ error: "session_without_module" }, 400);
       const moduleId = session.moduleId;
 
-      const earlier = await db.message.findMany({
-        where: { sessionId: session.id, ...LIVE },
-        orderBy: { createdAt: "asc" },
-      });
+      const earlier = await transcript(session.id);
       const current = lastSource(earlier.map(messageDto));
       const user = await db.message.create({
         data: { sessionId: session.id, role: "user", text, deviceId },
       });
 
-      c.header("content-type", "application/x-ndjson; charset=utf-8");
-      c.header("cache-control", "no-store");
-      return stream(c, async (out) => {
-        const emit = (event: ChatStreamEvent) => {
-          void out.write(`${JSON.stringify(event)}\n`);
-        };
+      return ndjson(c, async (emit) => {
         emit({ type: "user", message: messageDto(user) });
-        try {
-          const turn = await runTutorTurn(
-            ctx,
-            {
-              context: await tutorContext(ctx, { moduleId, outlineNodeId: session.outlineNodeId }),
-              history: historyMessages([...earlier, user]),
-              current,
-              abortSignal: c.req.raw.signal,
-            },
-            emit,
-          );
-          const saved = await db.message.create({
-            data: {
-              sessionId: session.id,
-              role: "assistant",
-              text: turn.text,
-              parts: JSON.parse(JSON.stringify({ messages: turn.messages, activity: turn.activity })),
-              deviceId,
-            },
-          });
-          await db.session.update({ where: { id: session.id }, data: { updatedAt: new Date() } });
-          emit({ type: "done", message: messageDto(saved) });
-        } catch (error) {
-          emit({
-            type: "error",
-            error: error instanceof Error ? error.message.slice(0, 500) : String(error),
-          });
-        }
+        const turn = await runTutorTurn(
+          ctx,
+          {
+            context: await tutorContext(ctx, { moduleId, outlineNodeId: session.outlineNodeId }),
+            history: historyMessages([...earlier, user]),
+            current,
+            abortSignal: c.req.raw.signal,
+          },
+          emit,
+        );
+        const saved = await db.message.create({
+          data: {
+            sessionId: session.id,
+            role: "assistant",
+            text: turn.text,
+            parts: JSON.parse(JSON.stringify({ messages: turn.messages, activity: turn.activity })),
+            deviceId,
+          },
+        });
+        await db.session.update({ where: { id: session.id }, data: { updatedAt: new Date() } });
+        emit({ type: "done", message: messageDto(saved) });
       });
     });
 }

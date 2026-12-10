@@ -1,7 +1,7 @@
 import type { ModuleDetail, OutlineNodeDto } from "@sokra/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { MessageSquare, Play } from "lucide-react";
+import { GitBranch, MessageSquare, Play } from "lucide-react";
 import { useState } from "react";
 import { useIntl } from "react-intl";
 import { Page, Placeholder } from "@/components/Page.tsx";
@@ -123,7 +123,11 @@ export function SessionsView() {
                 params={{ sessionId: s.id }}
                 className="flex items-center gap-4 px-4 py-3 hover:bg-muted/50"
               >
-                <MessageSquare aria-hidden className="size-4 text-muted-foreground" />
+                {s.forkedFromId ? (
+                  <GitBranch aria-label={t("session.fork.badge")} className="size-4 text-muted-foreground" />
+                ) : (
+                  <MessageSquare aria-hidden className="size-4 text-muted-foreground" />
+                )}
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium">{s.chapterLabel ?? s.title}</span>
                   <span className="truncate type-small text-muted-foreground">{s.moduleName}</span>

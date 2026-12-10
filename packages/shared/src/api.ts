@@ -185,6 +185,8 @@ export interface SessionSummary {
   outlineNodeId: string | null;
   /** "2.1 The gradient", as numbered in the module outline. */
   chapterLabel: string | null;
+  /** Set when the session is a copy made with /fork. */
+  forkedFromId: string | null;
   messageCount: number;
   createdAt: string;
   updatedAt: string;
@@ -239,6 +241,22 @@ export type ChatStreamEvent =
   | { type: "activity"; activity: ToolActivity }
   | { type: "done"; message: ChatMessageDto }
   | { type: "error"; error: string };
+
+/** Rewinds a session to a message: later messages are deleted, and the message itself unless `keep`. */
+export interface RewindInput {
+  messageId: string;
+  keep: boolean;
+}
+
+/** Copies a session, optionally only up to and including one message. */
+export interface ForkInput {
+  upToMessageId?: string;
+}
+
+/** A side question (/btw): the side conversation so far, ending with the new question. Not stored. */
+export interface AsideInput {
+  messages: { role: "user" | "assistant"; text: string }[];
+}
 
 /** Where a quote sits on a page, as rectangles in fractions of the page size (0–1, origin top left). */
 export interface PageHighlight {

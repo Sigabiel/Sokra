@@ -1,10 +1,12 @@
 import {
   API_PREFIX,
+  type AsideInput,
   type Budget,
   type ChatStreamEvent,
   type DocumentDetail,
   type DocumentSummary,
   type ExtractionStatus,
+  type ForkInput,
   type HealthResponse,
   type LanguageSettings,
   type ModelChoices,
@@ -21,6 +23,7 @@ import {
   type ProviderId,
   type ProviderStatus,
   type ProviderUpdate,
+  type RewindInput,
   type SearchHit,
   type SectionUpdate,
   type SessionDetail,
@@ -59,17 +62,16 @@ async function request<T>(path: string, init?: { method: string; body?: unknown 
 }
 
 /** Reads a streamed tutor answer (one JSON event per line) and hands each event to `onEvent`. */
-async function streamMessage(
-  sessionId: string,
-  text: string,
+async function streamEvents(
+  path: string,
+  body: unknown,
   onEvent: (event: ChatStreamEvent) => void,
   signal?: AbortSignal,
 ) {
-  const path = `/sessions/${sessionId}/messages`;
   const res = await fetch(`${API_PREFIX}${path}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(body),
     signal,
   });
   if (!res.ok || !res.body) {
@@ -167,7 +169,22 @@ export const api = {
   createSession: (input: SessionInput) =>
     request<SessionDetail>("/sessions", { method: "POST", body: input }),
   deleteSession: (id: string) => request<void>(`/sessions/${id}`, { method: "DELETE" }),
-  sendMessage: streamMessage,
+  sendMessage: (
+    sessionId: string,
+    text: string,
+    onEvent: (event: ChatStreamEvent) => void,
+    signal?: AbortSignal,
+  ) => streamEvents(`/sessions/${sessionId}/messages`, { text }, onEvent, signal),
+  askAside: (
+    sessionId: string,
+    input: AsideInput,
+    onEvent: (event: ChatStreamEvent) => void,
+    signal?: AbortSignal,
+  ) => streamEvents(`/sessions/${sessionId}/aside`, input, onEvent, signal),
+  forkSession: (id: string, input: ForkInput) =>
+    request<SessionDetail>(`/sessions/${id}/fork`, { method: "POST", body: input }),
+  rewindSession: (id: string, input: RewindInput) =>
+    request<SessionDetail>(`/sessions/${id}/rewind`, { method: "POST", body: input }),
   pageHighlight: (documentId: string, page: number, quote: string) =>
     request<PageHighlight>(`/documents/${documentId}/pages/${page}/highlight?q=${encodeURIComponent(quote)}`),
   usage: (range: UsageRange) => request<UsageSummary>(`/usage?range=${range}`),

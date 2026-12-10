@@ -298,6 +298,8 @@ model Session {
   /// Rolling summary of older turns, so long sessions stay lean (see architecture, voice mode).
   summary       String?
   endedAt       DateTime?
+  /// The session this one was copied from with /fork, if any.
+  forkedFromId  String?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt

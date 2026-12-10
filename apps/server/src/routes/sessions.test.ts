@@ -181,6 +181,90 @@ describe("text sessions", () => {
   });
 });
 
+describe("session commands", () => {
+  let session: SessionDetail;
+
+  beforeAll(async () => {
+    session = await json<SessionDetail>(
+      await send("POST", "/sessions", { moduleId, outlineNodeId: gradientNode }),
+    );
+    await events(await send("POST", `/sessions/${session.id}/messages`, { text: "First" }));
+    await events(await send("POST", `/sessions/${session.id}/messages`, { text: "Second" }));
+    session = await json<SessionDetail>(await send("GET", `/sessions/${session.id}`));
+  });
+
+  it("forks a session, whole or up to a message", async () => {
+    const res = await send("POST", `/sessions/${session.id}/fork`, {});
+    expect(res.status).toBe(201);
+    const copy = await json<SessionDetail>(res);
+    expect(copy.id).not.toBe(session.id);
+    expect(copy).toMatchObject({ forkedFromId: session.id, chapterLabel: "2.2 The gradient" });
+    expect(copy.messages.map((m) => m.text)).toEqual(session.messages.map((m) => m.text));
+    expect(copy.source).toEqual(session.source);
+
+    const firstAnswer = session.messages[1]?.id;
+    const part = await json<SessionDetail>(
+      await send("POST", `/sessions/${session.id}/fork`, { upToMessageId: firstAnswer }),
+    );
+    expect(part.messages.map((m) => m.role)).toEqual(["user", "assistant"]);
+    // The original is untouched.
+    const original = await json<SessionDetail>(await send("GET", `/sessions/${session.id}`));
+    expect(original.messages).toHaveLength(4);
+  });
+
+  it("rewinds to a message, keeping it or not", async () => {
+    const [first, answer] = session.messages;
+    const kept = await json<SessionDetail>(
+      await send("POST", `/sessions/${session.id}/rewind`, { messageId: answer?.id, keep: true }),
+    );
+    expect(kept.messages.map((m) => m.text)).toEqual([first?.text, answer?.text]);
+    const none = await json<SessionDetail>(
+      await send("POST", `/sessions/${session.id}/rewind`, { messageId: first?.id, keep: false }),
+    );
+    expect(none.messages).toEqual([]);
+    expect(none.source).toBeNull();
+    expect(
+      (await send("POST", `/sessions/${session.id}/rewind`, { messageId: "nope", keep: true })).status,
+    ).toBe(404);
+  });
+
+  it("answers a side question without page tools and without storing it", async () => {
+    const seen: { system: string; tools: string[] }[] = [];
+    ctx.model = () =>
+      new MockLanguageModelV4({
+        doStream: async (options) => {
+          seen.push({
+            system: JSON.stringify(options.prompt.filter((m) => m.role === "system")),
+            tools: (options.tools ?? []).map((t) => t.name),
+          });
+          return {
+            stream: simulateReadableStream({
+              chunks: [
+                { type: "stream-start", warnings: [] },
+                ...text("Short answer: yes."),
+                { type: "finish", finishReason: { unified: "stop", raw: "stop" }, usage },
+              ],
+            }),
+          };
+        },
+      });
+    await events(await send("POST", `/sessions/${session.id}/messages`, { text: "Main question" }));
+    const all = await events(
+      await send("POST", `/sessions/${session.id}/aside`, {
+        messages: [{ role: "user", text: "Quick one: is nabla a vector?" }],
+      }),
+    );
+    expect(all.at(-1)).toMatchObject({ type: "done", message: { text: "Short answer: yes." } });
+    const aside = seen.at(-1);
+    expect(aside?.tools.sort()).toEqual(["read_section", "search_material"]);
+    expect(aside?.system).toContain("side question (/btw)");
+    expect(aside?.system).toContain("Learner: Main question");
+    const after = await json<SessionDetail>(await send("GET", `/sessions/${session.id}`));
+    expect(after.messages.map((m) => m.text)).toEqual(["Main question", "Short answer: yes."]);
+    ctx.model = () => tutorModel();
+  });
+});
+
 describe("page highlights", () => {
   it("finds a quote on a page as rectangles", async () => {
     const doc = await ctx.db.document.findFirstOrThrow({ where: { title: "notes" } });

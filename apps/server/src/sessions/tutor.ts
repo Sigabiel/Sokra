@@ -18,6 +18,7 @@ const LIVE = { deletedAt: null } as const;
 const HISTORY = 40;
 const READ_LIMIT = 8000;
 const MAX_STEPS = 8;
+const ASIDE_HISTORY = 16;
 
 export interface OutlineLine {
   id: string;
@@ -190,6 +191,8 @@ export async function runTutorTurn(
     history: ModelMessage[];
     current: SourceView | null;
     abortSignal?: AbortSignal;
+    /** A side question (/btw): no tools that change the shown page, plus the main conversation as context. */
+    aside?: { transcript: { role: string; text: string }[] };
   },
   emit: (event: ChatStreamEvent) => void,
 ): Promise<{ text: string; activity: ToolActivity[]; messages: ModelMessage[] }> {
@@ -225,7 +228,7 @@ export async function runTutorTurn(
     return { documentId: doc.id, documentTitle: doc.title, page: clamped, pageCount: doc.pageCount, quote };
   };
 
-  const tools = {
+  const allTools = {
     search_material: tool({
       description:
         "Full-text search over the course material (all documents of this course). Returns sections with page and a snippet.",
@@ -321,10 +324,13 @@ export async function runTutorTurn(
     }),
   };
 
+  const { show_source, highlight, ...readTools } = allTools;
+  const tools = input.aside ? readTools : allTools;
   const language = agentLanguage(ctx.settings.get());
+  const system = tutorSystemPrompt(input.context, language);
   const result = streamText({
     model: ctx.model(spec),
-    system: tutorSystemPrompt(input.context, language),
+    system: input.aside ? `${system}\n\n${asidePrompt(input.aside.transcript)}` : system,
     messages: input.history,
     tools,
     stopWhen: stepCountIs(MAX_STEPS),
@@ -357,6 +363,20 @@ export async function runTutorTurn(
   const steps = await result.steps;
   const messages = steps.flatMap((step) => step.response.messages);
   return { text: text.trim(), activity, messages: dedupe(messages) };
+}
+
+export const ASIDE_PROMPT = `This is a side question (/btw) asked in the middle of the session. Answer it briefly and directly, then stop: no follow-up questions, no exercises. You cannot open or highlight pages here; mention document and page in the text instead. The main conversation continues afterwards without this exchange.`;
+
+/** The side-question rules plus the main conversation so far (text only, the last turns). */
+export function asidePrompt(transcript: { role: string; text: string }[]): string {
+  const lines = transcript
+    .slice(-ASIDE_HISTORY)
+    .filter((m) => m.text)
+    .map(
+      (m) =>
+        `${m.role === "user" ? "Learner" : "Tutor"}: ${m.text.length > 1500 ? `${m.text.slice(0, 1500)} …` : m.text}`,
+    );
+  return `${ASIDE_PROMPT}\n\nMain conversation so far:\n${lines.join("\n\n") || "(nothing yet)"}`;
 }
 
 /** Steps may repeat messages of earlier steps; keep each once, in order. */

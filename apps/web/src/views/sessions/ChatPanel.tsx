@@ -1,0 +1,695 @@
+import type { ChatMessageDto, SessionDetail, SourceView, ToolActivity } from "@sokra/shared";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  BookOpen,
+  FileSearch,
+  GitBranch,
+  Highlighter,
+  LoaderCircle,
+  MessageCircleQuestion,
+  Pencil,
+  Search,
+  SendHorizontal,
+  Square,
+  Undo2,
+  X,
+} from "lucide-react";
+import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
+import { Markdown } from "@/components/Markdown.tsx";
+import { MathText } from "@/components/MathText.tsx";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog.tsx";
+import { Badge } from "@/components/ui/badge.tsx";
+import { Button } from "@/components/ui/button.tsx";
+import { Textarea } from "@/components/ui/textarea.tsx";
+import { useT } from "@/i18n/LocaleProvider.tsx";
+import { ApiError, api } from "@/lib/api.ts";
+import { cn } from "@/lib/utils.ts";
+
+/** Chat commands, typed as the first word of a message. */
+export const COMMANDS = ["btw", "fork"] as const;
+type Command = (typeof COMMANDS)[number];
+
+/** Reads "/btw question" as the command and its text; null when the draft is no known command. */
+export function parseCommand(draft: string): { command: Command; rest: string } | null {
+  const match = /^\/(\w+)(?:\s+([\s\S]*))?$/.exec(draft.trim());
+  const name = match?.[1]?.toLowerCase();
+  const command = COMMANDS.find((c) => c === name);
+  return command ? { command, rest: (match?.[2] ?? "").trim() } : null;
+}
+
+const WIDTH_KEY = "sokra.session.chatWidth";
+const MIN_WIDTH = 320;
+const DEFAULT_WIDTH = 416;
+const maxWidth = () => Math.max(MIN_WIDTH, Math.round(window.innerWidth * 0.7));
+const clampWidth = (w: number) => Math.min(Math.max(MIN_WIDTH, Math.round(w)), maxWidth());
+
+/** The chat column's width, dragged by the learner and remembered across sessions. */
+function useChatWidth() {
+  const [width, setWidth] = useState(() => {
+    const stored = Number(localStorage.getItem(WIDTH_KEY));
+    return clampWidth(Number.isFinite(stored) && stored > 0 ? stored : DEFAULT_WIDTH);
+  });
+  const update = (w: number) => {
+    const next = clampWidth(w);
+    setWidth(next);
+    localStorage.setItem(WIDTH_KEY, String(next));
+  };
+  return [width, update] as const;
+}
+
+function ResizeHandle({ width, onWidth }: { width: number; onWidth: (w: number) => void }) {
+  const t = useT();
+  const start = useRef<{ x: number; width: number } | null>(null);
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    start.current = { x: e.clientX, width };
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    // The handle sits on the left edge: dragging left makes the chat wider.
+    if (start.current) onWidth(start.current.width + start.current.x - e.clientX);
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowLeft") onWidth(width + 32);
+    else if (e.key === "ArrowRight") onWidth(width - 32);
+    else return;
+    e.preventDefault();
+  };
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a focusable splitter has no native element
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t("session.resize")}
+      aria-valuenow={width}
+      aria-valuemin={MIN_WIDTH}
+      tabIndex={0}
+      data-testid="chat-resize"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={() => {
+        start.current = null;
+      }}
+      onKeyDown={onKeyDown}
+      className="group absolute inset-y-0 -left-1.5 z-10 w-3 cursor-col-resize outline-none"
+    >
+      <span className="mx-auto block h-full w-px bg-border transition-colors group-hover:w-0.5 group-hover:bg-primary group-focus-visible:w-0.5 group-focus-visible:bg-primary" />
+    </div>
+  );
+}
+
+function ActivityLine({ activity }: { activity: ToolActivity }) {
+  const t = useT();
+  const [icon, text] =
+    activity.tool === "search_material"
+      ? [Search, t("session.activity.search", { query: activity.query, hits: activity.hits })]
+      : activity.tool === "read_section"
+        ? [BookOpen, t("session.activity.read", { title: activity.title, page: activity.page })]
+        : activity.tool === "show_source"
+          ? [
+              FileSearch,
+              t("session.activity.show", {
+                document: activity.source.documentTitle,
+                page: activity.source.page,
+              }),
+            ]
+          : [Highlighter, t("session.activity.highlight", { quote: activity.source.quote ?? "" })];
+  const Icon = icon;
+  return (
+    <li className="flex items-start gap-2 type-small text-muted-foreground" data-testid="activity">
+      <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      <MathText text={text} className="line-clamp-2" />
+    </li>
+  );
+}
+
+function Activity({ activity }: { activity: ToolActivity[] }) {
+  if (activity.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-1 py-0.5">
+      {activity.map((a, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: activity of one message never reorders
+        <ActivityLine key={i} activity={a} />
+      ))}
+    </ul>
+  );
+}
+
+/** The learner's own words, in an accent box so they are easy to find when scrolling. */
+function UserBubble({ text, className }: { text: string; className?: string }) {
+  return (
+    <p
+      className={cn(
+        "self-end rounded-lg rounded-br-sm border border-primary/25 bg-accent px-3.5 py-2 whitespace-pre-wrap",
+        className,
+      )}
+    >
+      {text}
+    </p>
+  );
+}
+
+interface MessageActions {
+  onEdit: (message: ChatMessageDto, text: string) => void;
+  onRewind: (message: ChatMessageDto) => void;
+  onFork: (message: ChatMessageDto) => void;
+}
+
+function ActionButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="size-7 text-muted-foreground"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      {children}
+    </Button>
+  );
+}
+
+function Message({ message, actions }: { message: ChatMessageDto; actions: MessageActions | null }) {
+  const t = useT();
+  const mine = message.role === "user";
+  const [editing, setEditing] = useState<string | null>(null);
+
+  if (mine) {
+    return (
+      <li className="group flex flex-col items-end gap-1" data-testid="message-user">
+        <span className="sr-only">{t("session.you")}</span>
+        {editing === null ? (
+          <div className="flex max-w-[90%] items-center gap-1">
+            {actions && (
+              <div className="shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                <ActionButton label={t("session.action.edit")} onClick={() => setEditing(message.text)}>
+                  <Pencil />
+                </ActionButton>
+              </div>
+            )}
+            <UserBubble text={message.text} className="min-w-0" />
+          </div>
+        ) : (
+          <div className="flex w-full flex-col gap-2 rounded-lg border border-primary/40 bg-accent p-2">
+            <Textarea
+              value={editing}
+              onChange={(e) => setEditing(e.target.value)}
+              aria-label={t("session.action.edit")}
+              autoFocus
+              className="max-h-64 min-h-16 resize-none bg-card"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setEditing(null);
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && editing.trim()) {
+                  e.preventDefault();
+                  actions?.onEdit(message, editing.trim());
+                  setEditing(null);
+                }
+              }}
+            />
+            <div className="flex items-center gap-2">
+              <span className="flex-1 type-small text-muted-foreground">{t("session.edit.note")}</span>
+              <Button variant="ghost" size="sm" onClick={() => setEditing(null)}>
+                {t("common.cancel")}
+              </Button>
+              <Button
+                size="sm"
+                disabled={!editing.trim()}
+                onClick={() => {
+                  actions?.onEdit(message, editing.trim());
+                  setEditing(null);
+                }}
+              >
+                {t("session.send")}
+              </Button>
+            </div>
+          </div>
+        )}
+      </li>
+    );
+  }
+  return (
+    <li className="group flex flex-col gap-1" data-testid="message-tutor">
+      <span className="type-label text-primary">{t("session.tutor")}</span>
+      <Activity activity={message.activity} />
+      {message.text && <Markdown text={message.text} />}
+      {actions && (
+        <div className="-mt-1 -ml-1.5 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+          <ActionButton label={t("session.action.rewind")} onClick={() => actions.onRewind(message)}>
+            <Undo2 />
+          </ActionButton>
+          <ActionButton label={t("session.action.forkHere")} onClick={() => actions.onFork(message)}>
+            <GitBranch />
+          </ActionButton>
+        </div>
+      )}
+    </li>
+  );
+}
+
+interface Pending {
+  user: ChatMessageDto | null;
+  text: string;
+  activity: ToolActivity[];
+}
+
+function PendingAnswer({ pending }: { pending: Pending }) {
+  const t = useT();
+  return (
+    <li className="flex flex-col gap-1" data-testid="message-pending">
+      <span className="type-label text-primary">{t("session.tutor")}</span>
+      <Activity activity={pending.activity} />
+      {pending.text ? (
+        <Markdown text={pending.text} />
+      ) : (
+        <LoaderCircle aria-label={t("session.thinking")} className="size-4 animate-spin text-primary" />
+      )}
+    </li>
+  );
+}
+
+interface AsideTurn {
+  role: "user" | "assistant";
+  text: string;
+}
+
+/** The /btw side conversation: floats over the chat, never touches the sources or the transcript. */
+function AsidePanel({
+  turns,
+  pending,
+  onClose,
+}: {
+  turns: AsideTurn[];
+  pending: Pending | null;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const end = useRef<HTMLDivElement>(null);
+  const scrollKey = `${turns.length}:${pending?.text.length ?? 0}`;
+  useEffect(() => {
+    if (scrollKey) end.current?.scrollIntoView({ block: "end" });
+  }, [scrollKey]);
+  return (
+    <section
+      className="flex max-h-[55%] min-h-0 flex-col rounded-lg border border-primary/30 bg-card shadow-lg"
+      aria-label={t("session.btw.title")}
+      data-testid="aside-panel"
+    >
+      <header className="flex items-start gap-2 border-b px-3 py-2">
+        <MessageCircleQuestion aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h3 className="type-label">{t("session.btw.title")}</h3>
+          <p className="type-small text-muted-foreground">{t("session.btw.note")}</p>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-7"
+          aria-label={t("session.btw.close")}
+          onClick={onClose}
+        >
+          <X />
+        </Button>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+        <ol className="flex flex-col gap-3">
+          {turns.map((turn, i) =>
+            turn.role === "user" ? (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the side conversation only grows
+              <li key={i} className="flex flex-col">
+                <UserBubble text={turn.text} className="max-w-[90%]" />
+              </li>
+            ) : (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the side conversation only grows
+              <li key={i}>
+                <Markdown text={turn.text} />
+              </li>
+            ),
+          )}
+          {pending?.user && (
+            <li className="flex flex-col">
+              <UserBubble text={pending.user.text} className="max-w-[90%]" />
+            </li>
+          )}
+          {pending && <PendingAnswer pending={pending} />}
+        </ol>
+        <div ref={end} />
+      </div>
+    </section>
+  );
+}
+
+export function ChatPanel({
+  session,
+  onSource,
+}: {
+  session: SessionDetail;
+  onSource: (source: SourceView | null) => void;
+}) {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [width, setWidth] = useChatWidth();
+  const [draft, setDraft] = useState("");
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [aside, setAside] = useState<{ turns: AsideTurn[]; pending: Pending | null } | null>(null);
+  const [rewindTo, setRewindTo] = useState<ChatMessageDto | null>(null);
+  const [selected, setSelected] = useState(0);
+  const abort = useRef<AbortController | null>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const busy = pending !== null || Boolean(aside?.pending);
+
+  // Keep the newest text in view while the answer streams in.
+  const scrollKey = `${session.messages.length}:${pending?.text.length ?? 0}:${pending?.activity.length ?? 0}`;
+  useEffect(() => {
+    if (scrollKey) end.current?.scrollIntoView({ block: "end" });
+  }, [scrollKey]);
+
+  const showError = (e: unknown, signal?: AbortSignal) => {
+    if (!signal?.aborted) setError(e instanceof ApiError ? (e.code ?? e.message) : String(e));
+  };
+  const setDetail = (detail: SessionDetail) => queryClient.setQueryData(["session", detail.id], detail);
+
+  const sendMain = async (text: string) => {
+    setError(null);
+    setPending({ user: null, text: "", activity: [] });
+    const controller = new AbortController();
+    abort.current = controller;
+    try {
+      await api.sendMessage(
+        session.id,
+        text,
+        (event) => {
+          if (event.type === "user") setPending((p) => p && { ...p, user: event.message });
+          else if (event.type === "text") setPending((p) => p && { ...p, text: p.text + event.text });
+          else if (event.type === "activity") {
+            setPending((p) => p && { ...p, activity: [...p.activity, event.activity] });
+            if (event.activity.tool === "show_source" || event.activity.tool === "highlight")
+              onSource(event.activity.source);
+          } else if (event.type === "error") setError(event.error);
+        },
+        controller.signal,
+      );
+    } catch (e) {
+      showError(e, controller.signal);
+    } finally {
+      abort.current = null;
+      await queryClient.invalidateQueries({ queryKey: ["session", session.id] });
+      queryClient.invalidateQueries({ queryKey: ["sessions"] });
+      setPending(null);
+    }
+  };
+
+  const sendAside = async (turns: AsideTurn[], text: string) => {
+    setError(null);
+    const question: AsideTurn = { role: "user", text };
+    const user: ChatMessageDto = { id: "aside", role: "user", text, activity: [], createdAt: "" };
+    setAside({ turns, pending: { user, text: "", activity: [] } });
+    const controller = new AbortController();
+    abort.current = controller;
+    let answer = "";
+    try {
+      await api.askAside(
+        session.id,
+        { messages: [...turns, question] },
+        (event) => {
+          if (event.type === "text") {
+            answer += event.text;
+            setAside((a) => a && { ...a, pending: a.pending && { ...a.pending, text: answer } });
+          } else if (event.type === "activity") {
+            setAside(
+              (a) =>
+                a && {
+                  ...a,
+                  pending: a.pending && { ...a.pending, activity: [...a.pending.activity, event.activity] },
+                },
+            );
+          } else if (event.type === "done") answer = event.message.text;
+          else if (event.type === "error") setError(event.error);
+        },
+        controller.signal,
+      );
+    } catch (e) {
+      showError(e, controller.signal);
+    } finally {
+      abort.current = null;
+      setAside((a) =>
+        a
+          ? {
+              turns: answer ? [...turns, question, { role: "assistant", text: answer }] : turns,
+              pending: null,
+            }
+          : a,
+      );
+    }
+  };
+
+  const fork = async (upToMessageId?: string) => {
+    try {
+      const copy = await api.forkSession(session.id, upToMessageId ? { upToMessageId } : {});
+      setDetail(copy);
+      queryClient.invalidateQueries({ queryKey: ["sessions"] });
+      await navigate({ to: "/sessions/$sessionId", params: { sessionId: copy.id } });
+    } catch (e) {
+      showError(e);
+    }
+  };
+
+  const rewind = async (message: ChatMessageDto, keep: boolean) => {
+    const detail = await api.rewindSession(session.id, { messageId: message.id, keep });
+    setDetail(detail);
+    onSource(detail.source);
+    return detail;
+  };
+
+  const actions: MessageActions | null =
+    busy || !session.available
+      ? null
+      : {
+          onEdit: (message, text) => {
+            void rewind(message, false)
+              .then(() => sendMain(text))
+              .catch((e) => showError(e));
+          },
+          onRewind: (message) => setRewindTo(message),
+          onFork: (message) => void fork(message.id),
+        };
+
+  const typing = draft.startsWith("/") && !/\s/.test(draft) && !aside;
+  const suggestions = typing ? COMMANDS.filter((c) => c.startsWith(draft.slice(1).toLowerCase())) : [];
+  const pick = (command: Command) => {
+    setDraft(`/${command} `);
+    setSelected(0);
+    input.current?.focus();
+  };
+
+  const submit = () => {
+    const text = draft.trim();
+    if (!text || busy) return;
+    if (aside) {
+      setDraft("");
+      void sendAside(aside.turns, text);
+      return;
+    }
+    const command = parseCommand(text);
+    setDraft("");
+    if (command?.command === "btw") {
+      if (command.rest) void sendAside([], command.rest);
+      else setAside({ turns: [], pending: null });
+    } else if (command?.command === "fork") void fork();
+    else void sendMain(text);
+  };
+
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (suggestions.length > 0) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const step = e.key === "ArrowDown" ? 1 : -1;
+        setSelected((s) => (s + step + suggestions.length) % suggestions.length);
+        return;
+      }
+      const choice = suggestions[Math.min(selected, suggestions.length - 1)];
+      if ((e.key === "Tab" || e.key === "Enter") && choice && draft !== `/${choice}`) {
+        e.preventDefault();
+        pick(choice);
+        return;
+      }
+    }
+    if (e.key === "Escape" && aside && !aside.pending) {
+      e.preventDefault();
+      setAside(null);
+      return;
+    }
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      submit();
+    }
+  };
+
+  const later = rewindTo
+    ? session.messages.length - session.messages.findIndex((m) => m.id === rewindTo.id) - 1
+    : 0;
+
+  return (
+    <aside
+      className="relative flex min-h-0 shrink-0 flex-col bg-card"
+      style={{ width }}
+      aria-label={t("session.chat")}
+    >
+      <ResizeHandle width={width} onWidth={setWidth} />
+      <header className="flex items-center gap-2 border-b p-5">
+        <h2 className="min-w-0 flex-1 truncate type-heading">{session.chapterLabel ?? session.title}</h2>
+        {session.forkedFromId && (
+          <Link
+            to="/sessions/$sessionId"
+            params={{ sessionId: session.forkedFromId }}
+            title={t("session.fork.original")}
+            aria-label={t("session.fork.original")}
+          >
+            <Badge variant="outline" className="gap-1">
+              <GitBranch aria-hidden />
+              {t("session.fork.badge")}
+            </Badge>
+          </Link>
+        )}
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        {session.messages.length === 0 && !pending && (
+          <p className="text-muted-foreground">{t("session.start", { topic: session.title })}</p>
+        )}
+        <ol className="flex flex-col gap-5">
+          {session.messages.map((m) => (
+            <Message key={m.id} message={m} actions={actions} />
+          ))}
+          {pending?.user && <Message message={pending.user} actions={null} />}
+          {pending && <PendingAnswer pending={pending} />}
+        </ol>
+        {error && (
+          <p className="mt-4 type-small text-rate-again" role="alert">
+            {t("session.error", { message: error })}
+          </p>
+        )}
+        <div ref={end} />
+      </div>
+      <footer className="flex max-h-[70%] min-h-0 flex-col gap-2 border-t p-4">
+        {aside && (
+          <AsidePanel
+            turns={aside.turns}
+            pending={aside.pending}
+            onClose={() => {
+              abort.current?.abort();
+              setAside(null);
+            }}
+          />
+        )}
+        {!session.available && (
+          <p className="type-small text-muted-foreground">
+            {t("session.noModel")}{" "}
+            <Link to="/settings" className="text-primary underline-offset-4 hover:underline">
+              {t("extraction.toSettings")}
+            </Link>
+          </p>
+        )}
+        <div className="relative flex items-end gap-2">
+          {suggestions.length > 0 && (
+            <ul
+              className="absolute right-0 bottom-full left-0 mb-2 flex flex-col rounded-lg border bg-popover p-1 shadow-md"
+              aria-label={t("session.commands")}
+              data-testid="command-menu"
+            >
+              {suggestions.map((c, i) => (
+                <li key={c}>
+                  <button
+                    type="button"
+                    className={cn(
+                      "flex w-full flex-col items-start gap-0.5 rounded-md px-2.5 py-1.5 text-left",
+                      i === Math.min(selected, suggestions.length - 1) ? "bg-accent" : "hover:bg-muted",
+                    )}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => pick(c)}
+                  >
+                    <span className="type-mono text-primary">/{c}</span>
+                    <span className="type-small text-muted-foreground">{t(`session.command.${c}`)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Textarea
+            ref={input}
+            value={draft}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setSelected(0);
+            }}
+            onKeyDown={onKey}
+            placeholder={aside ? t("session.btw.placeholder") : t("session.placeholder")}
+            aria-label={t("session.message")}
+            disabled={!session.available}
+            rows={2}
+            className={cn("max-h-48 min-h-11 min-w-0 flex-1 resize-none", aside && "border-primary/50")}
+          />
+          {busy ? (
+            <Button
+              size="icon"
+              variant="outline"
+              className="shrink-0"
+              aria-label={t("session.stop")}
+              onClick={() => abort.current?.abort()}
+            >
+              <Square />
+            </Button>
+          ) : (
+            <Button
+              size="icon"
+              className="shrink-0"
+              aria-label={t("session.send")}
+              disabled={!draft.trim() || !session.available}
+              onClick={submit}
+            >
+              <SendHorizontal />
+            </Button>
+          )}
+        </div>
+      </footer>
+      <AlertDialog open={rewindTo !== null} onOpenChange={(open) => !open && setRewindTo(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("session.rewind.title")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("session.rewind.body", { count: later })}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (rewindTo) void rewind(rewindTo, true).catch((e) => showError(e));
+                setRewindTo(null);
+              }}
+            >
+              {t("session.rewind.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </aside>
+  );
+}

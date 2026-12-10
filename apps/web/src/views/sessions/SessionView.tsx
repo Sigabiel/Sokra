@@ -1,27 +1,16 @@
-import type { ChatMessageDto, SessionDetail, SourceView, ToolActivity } from "@sokra/shared";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { SessionDetail, SourceView } from "@sokra/shared";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import {
-  BookOpen,
-  ChevronLeft,
-  ChevronRight,
-  FileSearch,
-  Highlighter,
-  LoaderCircle,
-  Search,
-  SendHorizontal,
-  Square,
-} from "lucide-react";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { Markdown } from "@/components/Markdown.tsx";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
 import { MathText } from "@/components/MathText.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
+import { ChatPanel } from "./ChatPanel.tsx";
 
 /** The page the tutor shows, with the quoted passage highlighted where the text layer allows. */
 function SourcePanel({ source, onPage }: { source: SourceView | null; onPage: (page: number) => void }) {
@@ -107,221 +96,10 @@ function SourcePanel({ source, onPage }: { source: SourceView | null; onPage: (p
       {quote && highlight.isSuccess && rects.length === 0 && (
         <p className="rounded-md border-l-4 border-primary bg-card px-3 py-2 type-small">
           <span className="text-muted-foreground">{t("session.source.quote")} </span>
-          {quote}
+          <MathText text={quote} />
         </p>
       )}
     </section>
-  );
-}
-
-function ActivityLine({ activity }: { activity: ToolActivity }) {
-  const t = useT();
-  const [icon, text] =
-    activity.tool === "search_material"
-      ? [Search, t("session.activity.search", { query: activity.query, hits: activity.hits })]
-      : activity.tool === "read_section"
-        ? [BookOpen, t("session.activity.read", { title: activity.title, page: activity.page })]
-        : activity.tool === "show_source"
-          ? [
-              FileSearch,
-              t("session.activity.show", {
-                document: activity.source.documentTitle,
-                page: activity.source.page,
-              }),
-            ]
-          : [Highlighter, t("session.activity.highlight", { quote: activity.source.quote ?? "" })];
-  const Icon = icon;
-  return (
-    <li className="flex items-start gap-2 type-small text-muted-foreground" data-testid="activity">
-      <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-      <MathText text={text} className="line-clamp-2" />
-    </li>
-  );
-}
-
-function Message({ message }: { message: ChatMessageDto }) {
-  const t = useT();
-  const mine = message.role === "user";
-  return (
-    <li className="flex flex-col gap-1" data-testid={mine ? "message-user" : "message-tutor"}>
-      <span className={mine ? "type-label text-muted-foreground" : "type-label text-primary"}>
-        {mine ? t("session.you") : t("session.tutor")}
-      </span>
-      {message.activity.length > 0 && (
-        <ul className="flex flex-col gap-1 py-0.5">
-          {message.activity.map((a, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: activity of one message never reorders
-            <ActivityLine key={i} activity={a} />
-          ))}
-        </ul>
-      )}
-      {mine ? (
-        <p className="whitespace-pre-wrap">{message.text}</p>
-      ) : (
-        message.text && <Markdown text={message.text} />
-      )}
-    </li>
-  );
-}
-
-interface Pending {
-  user: ChatMessageDto | null;
-  text: string;
-  activity: ToolActivity[];
-}
-
-function ChatPanel({
-  session,
-  onSource,
-}: {
-  session: SessionDetail;
-  onSource: (source: SourceView) => void;
-}) {
-  const t = useT();
-  const queryClient = useQueryClient();
-  const [draft, setDraft] = useState("");
-  const [pending, setPending] = useState<Pending | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const abort = useRef<AbortController | null>(null);
-  const end = useRef<HTMLDivElement>(null);
-  const busy = pending !== null;
-
-  // Keep the newest text in view while the answer streams in.
-  const scrollKey = `${session.messages.length}:${pending?.text.length ?? 0}:${pending?.activity.length ?? 0}`;
-  useEffect(() => {
-    if (scrollKey) end.current?.scrollIntoView({ block: "end" });
-  }, [scrollKey]);
-
-  const send = async () => {
-    const text = draft.trim();
-    if (!text || busy) return;
-    setDraft("");
-    setError(null);
-    setPending({ user: null, text: "", activity: [] });
-    const controller = new AbortController();
-    abort.current = controller;
-    try {
-      await api.sendMessage(
-        session.id,
-        text,
-        (event) => {
-          if (event.type === "user") setPending((p) => p && { ...p, user: event.message });
-          else if (event.type === "text") setPending((p) => p && { ...p, text: p.text + event.text });
-          else if (event.type === "activity") {
-            setPending((p) => p && { ...p, activity: [...p.activity, event.activity] });
-            if (event.activity.tool === "show_source" || event.activity.tool === "highlight")
-              onSource(event.activity.source);
-          } else if (event.type === "error") setError(event.error);
-        },
-        controller.signal,
-      );
-    } catch (e) {
-      if (!controller.signal.aborted) setError(e instanceof ApiError ? (e.code ?? e.message) : String(e));
-    } finally {
-      abort.current = null;
-      await queryClient.invalidateQueries({ queryKey: ["session", session.id] });
-      queryClient.invalidateQueries({ queryKey: ["sessions"] });
-      setPending(null);
-    }
-  };
-
-  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      void send();
-    }
-  };
-
-  return (
-    <aside
-      className="flex min-h-0 w-[26rem] shrink-0 flex-col border-l bg-card"
-      aria-label={t("session.chat")}
-    >
-      <header className="flex flex-col gap-3 border-b p-5">
-        <h2 className="type-heading">{session.chapterLabel ?? session.title}</h2>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-        {session.messages.length === 0 && !pending && (
-          <p className="text-muted-foreground">{t("session.start", { topic: session.title })}</p>
-        )}
-        <ol className="flex flex-col gap-5">
-          {session.messages.map((m) => (
-            <Message key={m.id} message={m} />
-          ))}
-          {pending?.user && <Message message={pending.user} />}
-          {pending && (
-            <li className="flex flex-col gap-1" data-testid="message-pending">
-              <span className="type-label text-primary">{t("session.tutor")}</span>
-              {pending.activity.length > 0 && (
-                <ul className="flex flex-col gap-1 py-0.5">
-                  {pending.activity.map((a, i) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: streamed activity only grows
-                    <ActivityLine key={i} activity={a} />
-                  ))}
-                </ul>
-              )}
-              {pending.text ? (
-                <Markdown text={pending.text} />
-              ) : (
-                <LoaderCircle
-                  aria-label={t("session.thinking")}
-                  className="size-4 animate-spin text-primary"
-                />
-              )}
-            </li>
-          )}
-        </ol>
-        {error && (
-          <p className="mt-4 type-small text-rate-again" role="alert">
-            {t("session.error", { message: error })}
-          </p>
-        )}
-        <div ref={end} />
-      </div>
-      <footer className="flex flex-col gap-2 border-t p-4">
-        {!session.available && (
-          <p className="type-small text-muted-foreground">
-            {t("session.noModel")}{" "}
-            <Link to="/settings" className="text-primary underline-offset-4 hover:underline">
-              {t("extraction.toSettings")}
-            </Link>
-          </p>
-        )}
-        <div className="flex items-end gap-2">
-          <Textarea
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={onKey}
-            placeholder={t("session.placeholder")}
-            aria-label={t("session.message")}
-            disabled={!session.available}
-            rows={2}
-            className="max-h-48 min-h-11 min-w-0 flex-1 resize-none"
-          />
-          {busy ? (
-            <Button
-              size="icon"
-              variant="outline"
-              className="shrink-0"
-              aria-label={t("session.stop")}
-              onClick={() => abort.current?.abort()}
-            >
-              <Square />
-            </Button>
-          ) : (
-            <Button
-              size="icon"
-              className="shrink-0"
-              aria-label={t("session.send")}
-              disabled={!draft.trim() || !session.available}
-              onClick={() => void send()}
-            >
-              <SendHorizontal />
-            </Button>
-          )}
-        </div>
-      </footer>
-    </aside>
   );
 }
 
@@ -387,7 +165,7 @@ export function SessionView() {
     queryFn: () => api.session(sessionId),
     retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
   });
-  if (session.data) return <SessionContent session={session.data} />;
+  if (session.data) return <SessionContent key={session.data.id} session={session.data} />;
   return (
     <Page title={t("view.session.title")} description={t("view.session.description")}>
       {session.error instanceof ApiError && session.error.status === 404 && (
