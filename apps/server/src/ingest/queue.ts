@@ -2,6 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { AiContext } from "../ai/run.ts";
 import { generateFor } from "../ai/run.ts";
+import { agentLanguage } from "../settings/store.ts";
 import { pageImagePath, readBlob } from "./blobs.ts";
 import { linkSections, type OutlineEntry } from "./link.ts";
 import { bookmarks, openPdf, pageText, renderPage } from "./pdf.ts";
@@ -200,6 +201,7 @@ export class IngestQueue {
         prompt: structurePrompt(
           slides,
           outline.map((o) => `${o.number} ${o.title}`),
+          agentLanguage(this.ctx.settings.get()),
         ),
       });
       return validatePlan(parseJsonObject(result.text), slides) ?? heuristicPlan(slides);

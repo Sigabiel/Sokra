@@ -95,3 +95,12 @@ export interface UsageSummary {
     costUsd: number | null;
   }[];
 }
+
+/**
+ * Language settings. `app` mirrors the interface language (the web app reports it);
+ * `agent` is the language models write in: like the app, like the material, or a fixed locale code.
+ */
+export interface LanguageSettings {
+  app: string;
+  agent: "app" | "material" | (string & {});
+}

@@ -13,6 +13,7 @@ import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { ApiError, api } from "@/lib/api.ts";
 import { MaterialBrowser, SearchField, SearchResults } from "@/views/material/MaterialView.tsx";
+import { ExtractionPanel } from "./ExtractionPanel.tsx";
 import { ModuleSettingsDialog, PasteOutlineDialog } from "./ModuleSettingsDialog.tsx";
 import { type GoalFilter, OutlineEditor } from "./OutlineEditor.tsx";
 import { GOALS, GoalDot, termCount, useExamFormat } from "./shared.tsx";
@@ -163,7 +164,10 @@ function ModuleContent({ module }: { module: ModuleDetail }) {
                 <GoalFilterBar module={module} value={filter} onChange={setFilter} />
                 <OutlineEditor module={module} filter={filter} onPaste={() => setPasting(true)} />
               </div>
-              <KeepPanel module={module} />
+              <div className="flex flex-col gap-4">
+                <KeepPanel module={module} />
+                <ExtractionPanel module={module} />
+              </div>
             </div>
           )}
         </TabsContent>

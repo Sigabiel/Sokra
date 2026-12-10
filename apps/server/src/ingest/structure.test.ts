@@ -113,6 +113,14 @@ describe("validatePlan", () => {
     for (const raw of bad) expect(validatePlan(raw, slides)).toBeNull();
     expect(parseJsonObject("I cannot help with that.")).toBeNull();
   });
+
+  it("reads the JSON when the model left a LaTeX command unescaped", () => {
+    // A single backslash before these letters is not valid JSON; the command must survive as a command.
+    for (const notation of ["$\\omega_o$", "$\\theta_i$", "$\\frac{1}{2}$", "$\\mathbf{n}$"]) {
+      expect(parseJsonObject(`{"notation":"${notation}"}`)).toEqual({ notation });
+    }
+    expect(parseJsonObject('{"note":"first\\nsecond"}')).toEqual({ note: "first\nsecond" });
+  });
 });
 
 describe("applyPlan", () => {

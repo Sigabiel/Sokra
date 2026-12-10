@@ -1,6 +1,7 @@
 import { API_PREFIX, type HealthResponse } from "@sokra/shared";
 import { Hono } from "hono";
 import type { AiContext } from "./ai/run.ts";
+import { ConceptExtractor } from "./concepts/extract.ts";
 import type { IngestQueue } from "./ingest/queue.ts";
 import { documentRoutes, searchRoutes, sectionRoutes } from "./routes/documents.ts";
 import { moduleRoutes } from "./routes/modules.ts";
@@ -10,11 +11,11 @@ import { localOnly } from "./security.ts";
 export const VERSION = "0.0.0";
 
 /** The API as a Hono app, separate from the Node listener so tests can call it directly. */
-export function createApp(ctx: AiContext, queue: IngestQueue) {
+export function createApp(ctx: AiContext, queue: IngestQueue, extractor = new ConceptExtractor(ctx)) {
   const api = new Hono()
     .use(localOnly)
     .get("/health", (c) => c.json<HealthResponse>({ status: "ok", version: VERSION }))
-    .route("/modules", moduleRoutes(ctx))
+    .route("/modules", moduleRoutes(ctx, extractor))
     .route("/documents", documentRoutes(ctx, queue))
     .route("/sections", sectionRoutes(ctx))
     .route("/search", searchRoutes(ctx))

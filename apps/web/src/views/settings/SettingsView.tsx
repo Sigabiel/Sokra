@@ -1,8 +1,10 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
 import { useLocaleSettings, useT } from "@/i18n/LocaleProvider.tsx";
 import { isLocale, LANGUAGE_NAMES, type MessageKey, SUPPORTED_LOCALES } from "@/i18n/locales.ts";
+import { api } from "@/lib/api.ts";
 import { ModelsTable } from "./ModelsSection.tsx";
 import { ProvidersSection } from "./ProvidersSection.tsx";
 import { Section } from "./Section.tsx";
@@ -49,7 +51,47 @@ function LanguageSection() {
           </Select>
         </CardContent>
       </Card>
+      <AgentLanguage />
     </Section>
+  );
+}
+
+/** Language the models write in: concepts, topics, later tutor and cards. */
+function AgentLanguage() {
+  const t = useT();
+  const { locale } = useLocaleSettings();
+  const queryClient = useQueryClient();
+  const language = useQuery({ queryKey: ["language"], queryFn: api.language });
+  const save = useMutation({
+    mutationFn: (agent: string) => api.setLanguage({ agent }),
+    onSuccess: (data) => queryClient.setQueryData(["language"], data),
+  });
+  if (!language.data) return null;
+  return (
+    <Card className="py-4 shadow-none">
+      <CardContent className="flex flex-col gap-2">
+        <div className="flex items-center gap-4">
+          <Label htmlFor="agent-language">{t("settings.agentLanguage.label")}</Label>
+          <Select value={language.data.agent} onValueChange={(value) => save.mutate(value)}>
+            <SelectTrigger id="agent-language" className="w-72">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="app">
+                {t("settings.agentLanguage.app", { language: LANGUAGE_NAMES[locale] })}
+              </SelectItem>
+              <SelectItem value="material">{t("settings.agentLanguage.material")}</SelectItem>
+              {SUPPORTED_LOCALES.map((code) => (
+                <SelectItem key={code} value={code} lang={code}>
+                  {LANGUAGE_NAMES[code]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <p className="type-small text-muted-foreground">{t("settings.agentLanguage.note")}</p>
+      </CardContent>
+    </Card>
   );
 }
 

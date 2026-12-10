@@ -1,6 +1,7 @@
 import {
   type ApiError,
   type Budget,
+  type LanguageSettings,
   MODEL_PURPOSES,
   type ModelChoices,
   type ModelOption,
@@ -36,6 +37,11 @@ const modelUpdate = z.object({
   spec: z.string().min(3).max(200).nullable(),
 });
 
+const locale = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/);
+const languageUpdate = z.object({
+  app: locale.optional(),
+  agent: z.union([z.enum(["app", "material"]), locale]).optional(),
+});
 const budgetUpdate = z.object({
   monthlyLimitUsd: z.number().positive().max(100_000).nullable(),
   warnAtPercent: z.number().int().min(1).max(100),
@@ -116,6 +122,17 @@ export function settingsRoutes(ctx: AiContext) {
       }
       try {
         return c.json(await testModel(ctx, purpose));
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
+    .get("/language", (c) => c.json<LanguageSettings>(settings.get().language))
+    .put("/language", async (c) => {
+      try {
+        const change = languageUpdate.parse(await c.req.json());
+        return c.json<LanguageSettings>(
+          settings.update((s) => (s.language = { ...s.language, ...change })).language,
+        );
       } catch (error) {
         return fail(c, error);
       }

@@ -4,6 +4,7 @@
  * A text model proposes the plan from the slide titles; without a model, a heuristic does.
  */
 import { z } from "zod";
+import { outputLanguage } from "../ai/language.ts";
 
 export type SectionRole = "content" | "frame";
 
@@ -118,14 +119,18 @@ export function validatePlan(raw: unknown, slides: SlideInfo[]): StructurePlan |
 export const STRUCTURE_PROMPT = `You structure a lecture slide deck for a study app.
 Below are the slides with their number, title and first words.
 
-1. Group consecutive slides that explain one topic into topics (typically 2 to 8 slides each). Give each topic a short title in the language of the slides. A slide may stay on its own if it fits no group.
+1. Group consecutive slides that explain one topic into topics (typically 2 to 8 slides each). Give each topic a short title in the output language. A slide may stay on its own if it fits no group.
 2. List the slides that only frame the lecture and hold nothing to learn: title slide, agenda, learning outcomes, recap or summary, reading list, source acknowledgements, organisational notes. Worked examples and exercises with content are not frame.
 {outline}
 Answer with JSON only, no prose:
 {"topics":[{"title":"…","start":3,"end":9}],"frame":[1,2,31]}`;
 
 /** Builds the prompt for the structure model. */
-export function structurePrompt(slides: SlideInfo[], outline: string[]): string {
+export function structurePrompt(
+  slides: SlideInfo[],
+  outline: string[],
+  language: { code: string; name: string } | null = null,
+): string {
   const list = slides
     .map((s) => {
       const lines = s.text.split("\n").map(cleanTitle);
@@ -142,7 +147,39 @@ export function structurePrompt(slides: SlideInfo[], outline: string[]): string 
     outline.length > 0
       ? `\nThe course outline has these chapters; topics may follow them but need not:\n${outline.join("\n")}\n`
       : "";
-  return `${STRUCTURE_PROMPT.replace("{outline}", outlineHint)}\n\nSlides:\n${list}`;
+  return `${STRUCTURE_PROMPT.replace("{outline}", outlineHint)}\n\n${outputLanguage(language)}\n\nSlides:\n${list}`;
+}
+
+/**
+ * Whether the backslash at `index` starts a JSON escape the model meant, rather than a LaTeX command
+ * it forgot to escape. `\omega`, `\frac` and `\mathbf` are not escapes at all; `\theta` and `\beta`
+ * would silently become a tab or a backspace, so a control-character escape only counts when no
+ * letter follows it.
+ */
+function isEscape(body: string, index: number): boolean {
+  const next = body[index + 1];
+  if (next === undefined) return false;
+  if (next === '"' || next === "\\" || next === "/" || next === "n" || next === "r") return true;
+  if (next === "u") return /^[0-9a-fA-F]{4}$/.test(body.slice(index + 2, index + 6));
+  return "tbf".includes(next) && !/[a-zA-Z]/.test(body[index + 2] ?? " ");
+}
+
+/** Doubles every backslash the model left unescaped, so LaTeX survives instead of turning into junk. */
+function escapeLatex(body: string): string {
+  let out = "";
+  for (let i = 0; i < body.length; i++) {
+    const char = body[i];
+    if (char !== "\\") {
+      out += char;
+    } else if (isEscape(body, i)) {
+      // Copy the escape whole, so a correct `\\` is not turned into three backslashes.
+      out += body.slice(i, i + 2);
+      i++;
+    } else {
+      out += "\\\\";
+    }
+  }
+  return out;
 }
 
 /** Pulls the first JSON object out of a model answer (which may wrap it in a code fence). */
@@ -150,8 +187,9 @@ export function parseJsonObject(text: string): unknown {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start < 0 || end <= start) return null;
+  const body = text.slice(start, end + 1);
   try {
-    return JSON.parse(text.slice(start, end + 1));
+    return JSON.parse(escapeLatex(body));
   } catch {
     return null;
   }

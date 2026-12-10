@@ -79,6 +79,10 @@ model ModuleTerm {
   conceptId     String?
   /// Null until the learner decides (new terms from ingestion arrive unassigned).
   goal          LearningGoal?
+  /// Proposed by concept extraction and not yet reviewed; cleared once the learner sets a goal or edits it.
+  suggested     Boolean       @default(false)
+  /// Concept extraction found it in the lecture's learning outcomes, a hint that the exam asks for it.
+  examHint      Boolean       @default(false)
   position      Float
 
   createdAt DateTime  @default(now())

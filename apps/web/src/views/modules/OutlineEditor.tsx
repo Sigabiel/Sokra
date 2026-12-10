@@ -1,6 +1,18 @@
 import type { LearningGoal, ModuleDetail, ModuleTermDto, OutlineNodeDto } from "@sokra/shared";
-import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ListPlus, MoreHorizontal, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
 import { useState } from "react";
+import { MathText } from "@/components/MathText.tsx";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog.tsx";
+import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
   DropdownMenu,
@@ -14,6 +26,7 @@ import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
+import { PageDialog } from "@/views/material/documents.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { GOALS, useModuleMutation } from "./shared.tsx";
 
@@ -51,6 +64,7 @@ function useOutlineActions(moduleId: string) {
         api.updateTerm(v.id, { label: v.label, goal: v.goal, move: v.move }),
     ),
     deleteTerm: useModuleMutation(moduleId, (id: string) => api.deleteTerm(id)),
+    dismissTerm: useModuleMutation(moduleId, (id: string) => api.dismissTerm(id)),
   };
 }
 type Actions = ReturnType<typeof useOutlineActions>;
@@ -104,6 +118,80 @@ function RowMenu({
   );
 }
 
+/** Shown once: the difference between deleting a proposal and dismissing it. */
+const DELETE_NOTICE_KEY = "sokra.notice.deleteSuggestion";
+
+function DeleteSuggestionNotice({
+  term,
+  onCancel,
+  onConfirm,
+  onDismiss,
+}: {
+  term: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+  onDismiss: () => void;
+}) {
+  const t = useT();
+  return (
+    <AlertDialog open onOpenChange={(open) => !open && onCancel()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("outline.deleteSuggestion.title", { term })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("outline.deleteSuggestion.body")}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+          <Button variant="outline" onClick={onDismiss}>
+            {t("outline.deleteSuggestion.dismiss")}
+          </Button>
+          <AlertDialogAction onClick={onConfirm}>{t("outline.deleteSuggestion.confirm")}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Source pages, grouped by document: "Lecture 14 · p. 10, 11". */
+function SourceLinks({
+  sources,
+  onOpen,
+}: {
+  sources: ModuleTermDto["sources"];
+  onOpen: (source: ModuleTermDto["sources"][number]) => void;
+}) {
+  const t = useT();
+  const byDocument = new Map<string, ModuleTermDto["sources"]>();
+  for (const src of sources) byDocument.set(src.documentId, [...(byDocument.get(src.documentId) ?? []), src]);
+  return (
+    <span className="flex flex-col type-small">
+      {[...byDocument.values()].map((group) => (
+        <span key={group[0]?.documentId} className="flex min-w-0 items-baseline gap-1.5">
+          <span className="truncate text-muted-foreground">{group[0]?.documentTitle}</span>
+          <span className="shrink-0">
+            {t("outline.pages")}{" "}
+            {group
+              .sort((a, b) => a.page - b.page)
+              .map((src, i) => (
+                <span key={src.sectionId}>
+                  {i > 0 && ", "}
+                  <button
+                    type="button"
+                    className="text-primary underline-offset-4 hover:underline"
+                    aria-label={t("outline.source", { document: src.documentTitle, page: src.page })}
+                    onClick={() => onOpen(src)}
+                  >
+                    {src.page}
+                  </button>
+                </span>
+              ))}
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function TermRow({
   term,
   actions,
@@ -117,8 +205,16 @@ function TermRow({
 }) {
   const t = useT();
   const [renaming, setRenaming] = useState(false);
+  const [source, setSource] = useState<ModuleTermDto["sources"][number] | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   return (
-    <li className="group flex min-h-12 items-center gap-3 border-t px-4 py-2" data-testid="term">
+    <li
+      className={cn(
+        "group flex min-h-12 items-center gap-3 border-t px-4 py-2",
+        term.suggested && "bg-accent/40",
+      )}
+      data-testid="term"
+    >
       {renaming ? (
         <InlineInput
           label={t("outline.termName")}
@@ -130,7 +226,28 @@ function TermRow({
           onCancel={() => setRenaming(false)}
         />
       ) : (
-        <span className="flex-1 pl-4">{term.label}</span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 pl-4">
+          <span className="flex flex-wrap items-center gap-2">
+            {term.label}
+            {term.suggested && <Badge variant="secondary">{t("outline.suggested")}</Badge>}
+            {term.examHint && (
+              <Badge variant="outline" title={t("outline.examHintNote")}>
+                {t("outline.examHint")}
+              </Badge>
+            )}
+          </span>
+          {term.definition && (
+            <MathText text={term.definition} className="line-clamp-2 type-small text-muted-foreground" />
+          )}
+          {term.sources.length > 0 && <SourceLinks sources={term.sources} onOpen={setSource} />}
+        </div>
+      )}
+      {source && (
+        <PageDialog
+          doc={{ id: source.documentId, title: source.documentTitle }}
+          page={source.page}
+          onClose={() => setSource(null)}
+        />
       )}
       <ToggleGroup
         type="single"
@@ -148,14 +265,46 @@ function TermRow({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
+      {term.suggested && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 text-muted-foreground"
+          aria-label={t("outline.dismiss", { term: term.label })}
+          title={t("outline.dismiss", { term: term.label })}
+          onClick={() => actions.dismissTerm.mutate(term.id)}
+        >
+          <X />
+        </Button>
+      )}
       <RowMenu
         label={t("outline.termActions", { term: term.label })}
         first={first}
         last={last}
         onRename={() => setRenaming(true)}
         onMove={(move) => actions.updateTerm.mutate({ id: term.id, move })}
-        onDelete={() => actions.deleteTerm.mutate(term.id)}
+        onDelete={() =>
+          term.suggested && !localStorage.getItem(DELETE_NOTICE_KEY)
+            ? setConfirmDelete(true)
+            : actions.deleteTerm.mutate(term.id)
+        }
       />
+      {confirmDelete && (
+        <DeleteSuggestionNotice
+          term={term.label}
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={() => {
+            localStorage.setItem(DELETE_NOTICE_KEY, "seen");
+            setConfirmDelete(false);
+            actions.deleteTerm.mutate(term.id);
+          }}
+          onDismiss={() => {
+            localStorage.setItem(DELETE_NOTICE_KEY, "seen");
+            setConfirmDelete(false);
+            actions.dismissTerm.mutate(term.id);
+          }}
+        />
+      )}
     </li>
   );
 }
@@ -227,12 +376,12 @@ function NodeBlock({
           extra={
             <>
               <DropdownMenuItem onSelect={() => setMode("addTerm")}>
-                <Plus aria-hidden />
+                <Tag aria-hidden />
                 {t("outline.addTerm")}
               </DropdownMenuItem>
               {depth < MAX_DEPTH - 1 && (
                 <DropdownMenuItem onSelect={() => setMode("addSection")}>
-                  <Plus aria-hidden />
+                  <ListPlus aria-hidden />
                   {t("outline.addSection")}
                 </DropdownMenuItem>
               )}
@@ -255,7 +404,8 @@ function NodeBlock({
         </ul>
       )}
       {mode === "addTerm" && (
-        <div className="flex border-t px-4 py-2 pl-8">
+        <div className="flex items-center gap-3 border-t px-4 py-2 pl-8">
+          <Tag aria-hidden className="size-4 text-muted-foreground" />
           <InlineInput
             label={t("outline.termName")}
             placeholder={t("outline.termPlaceholder")}
@@ -282,7 +432,8 @@ function NodeBlock({
         );
       })}
       {mode === "addSection" && (
-        <div className="flex border-t px-4 py-2">
+        <div className="flex items-center gap-3 border-t bg-muted/60 px-4 py-2">
+          <span className="type-mono text-muted-foreground">{`${number}.${node.children.length + 1}`}</span>
           <InlineInput
             label={t("outline.sectionName")}
             placeholder={t("outline.sectionPlaceholder")}

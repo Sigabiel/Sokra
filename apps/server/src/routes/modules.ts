@@ -1,14 +1,17 @@
 import {
   type ApiError,
+  type ExtractionStatus,
   type GoalCounts,
   LEARNING_GOALS,
   type ModuleDetail,
   type ModuleSummary,
   type OutlineNodeDto,
+  type TermSource,
 } from "@sokra/shared";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
-import type { DataContext } from "../db.ts";
+import type { AiContext } from "../ai/run.ts";
+import { ConceptExtractor } from "../concepts/extract.ts";
 import type { LearningGoal } from "../generated/prisma/enums.ts";
 import { type ParsedNode, parseOutline } from "../modules/outline-text.ts";
 
@@ -51,6 +54,7 @@ const nodeInput = z.object({ title: text(200), parentId: z.string().nullish() })
 const nodeUpdate = z.object({ title: text(200).optional(), move });
 const termInput = z.object({ label: text(200) });
 const termUpdate = z.object({ label: text(200).optional(), goal: z.enum(LEARNING_GOALS).nullish(), move });
+const extractionInput = z.object({ nodeId: z.string().nullish() });
 const importInput = z.object({ text: z.string().min(1).max(50_000) });
 
 class NotFound extends Error {}
@@ -62,19 +66,50 @@ type TermRow = {
   label: string;
   conceptId: string | null;
   goal: LearningGoal | null;
+  suggested: boolean;
+  examHint: boolean;
+  concept: {
+    shortDefinition: string;
+    contexts: {
+      moduleId: string;
+      definitionInContext: string;
+      notation: string | null;
+      sourceSectionIds: unknown;
+    }[];
+  } | null;
+};
+
+const contextOf = (term: TermRow, moduleId: string) =>
+  term.concept?.contexts.find((c) => c.moduleId === moduleId);
+const sourceIds = (term: TermRow, moduleId: string): string[] => {
+  const ids = contextOf(term, moduleId)?.sourceSectionIds;
+  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
 };
 
 /** Builds the outline tree from flat rows, ordered by position. */
-function buildOutline(nodes: Row[], terms: TermRow[]): OutlineNodeDto[] {
+function buildOutline(
+  moduleId: string,
+  nodes: Row[],
+  terms: TermRow[],
+  sources: Map<string, TermSource>,
+): OutlineNodeDto[] {
   const byId = new Map<string, OutlineNodeDto>();
   const sorted = [...nodes].sort((a, b) => a.position - b.position);
   for (const node of sorted) byId.set(node.id, { id: node.id, title: node.title, terms: [], children: [] });
   for (const term of terms) {
+    const context = contextOf(term, moduleId);
     byId.get(term.outlineNodeId)?.terms.push({
       id: term.id,
       label: term.label,
       conceptId: term.conceptId,
       goal: term.goal,
+      suggested: term.suggested,
+      examHint: term.examHint,
+      definition: context?.definitionInContext || term.concept?.shortDefinition || null,
+      notation: context?.notation ?? null,
+      sources: sourceIds(term, moduleId)
+        .map((id) => sources.get(id))
+        .filter((s): s is TermSource => Boolean(s)),
     });
   }
   const roots: OutlineNodeDto[] = [];
@@ -95,7 +130,26 @@ function countGoals(terms: { goal: LearningGoal | null }[]): GoalCounts {
 
 const LIVE = { deletedAt: null } as const;
 const moduleInclude = {
-  outline: { where: LIVE, include: { terms: { where: LIVE, orderBy: { position: "asc" as const } } } },
+  outline: {
+    where: LIVE,
+    include: {
+      terms: {
+        where: LIVE,
+        orderBy: { position: "asc" as const },
+        include: {
+          concept: {
+            select: {
+              shortDefinition: true,
+              contexts: {
+                where: LIVE,
+                select: { moduleId: true, definitionInContext: true, notation: true, sourceSectionIds: true },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
 };
 
 type ModuleRow = {
@@ -121,12 +175,19 @@ function summary(m: ModuleRow): ModuleSummary {
   };
 }
 
-function detail(m: ModuleRow): ModuleDetail {
+function detail(
+  m: ModuleRow,
+  sources: Map<string, TermSource>,
+  dismissed: ModuleDetail["dismissed"],
+): ModuleDetail {
   return {
     ...summary(m),
+    dismissed,
     outline: buildOutline(
+      m.id,
       m.outline,
       m.outline.flatMap((n) => n.terms),
+      sources,
     ),
   };
 }
@@ -137,13 +198,56 @@ function fail(c: Context, error: unknown) {
   throw error;
 }
 
-export function moduleRoutes({ db, deviceId }: DataContext) {
+export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ctx)) {
+  const { db, deviceId } = ctx;
   async function load(id: string) {
     const module = await db.module.findFirst({ where: { id, ...LIVE }, include: moduleInclude });
     if (!module) throw new NotFound("module_not_found");
     return module;
   }
-  const loadDetail = async (id: string) => detail(await load(id));
+  const loadDetail = async (id: string) => {
+    const module = await load(id);
+    const ids = module.outline.flatMap((n) => n.terms.flatMap((t) => sourceIds(t, module.id)));
+    const sections = ids.length
+      ? await db.section.findMany({
+          where: { id: { in: ids }, document: LIVE },
+          select: {
+            id: true,
+            title: true,
+            pageStart: true,
+            documentId: true,
+            document: { select: { title: true } },
+          },
+        })
+      : [];
+    const sources = new Map(
+      sections.map((s) => [
+        s.id,
+        {
+          sectionId: s.id,
+          documentId: s.documentId,
+          documentTitle: s.document.title,
+          title: s.title,
+          page: s.pageStart,
+        },
+      ]),
+    );
+    const dismissed = await db.moduleTerm.findMany({
+      where: { suggested: true, deletedAt: { not: null }, outlineNode: { moduleId: module.id, ...LIVE } },
+      orderBy: { label: "asc" },
+      select: { id: true, label: true, outlineNode: { select: { title: true } } },
+    });
+    return detail(
+      module,
+      sources,
+      dismissed.map((d) => ({ id: d.id, label: d.label, chapter: d.outlineNode.title })),
+    );
+  };
+  const extraction = async (moduleId: string): Promise<ExtractionStatus> => ({
+    ...extractor.get(moduleId),
+    available: extractor.purpose() !== null,
+    chaptersWithMaterial: (await extractor.chapters(moduleId)).length,
+  });
 
   async function nextPosition(
     where: { moduleId: string; parentId: string | null } | { outlineNodeId: string },
@@ -186,6 +290,26 @@ export function moduleRoutes({ db, deviceId }: DataContext) {
     });
     if (!term) throw new NotFound("term_not_found");
     return term;
+  }
+
+  /**
+   * After a term is deleted: removes the module's view of its concept when no other term of the module
+   * uses it, and the concept itself when no term anywhere does. Dismissed terms count as users,
+   * since they can be restored.
+   */
+  async function dropUnusedConcept(conceptId: string, moduleId: string, now: Date) {
+    const users = { conceptId, OR: [{ deletedAt: null }, { suggested: true }] };
+    const inModule = await db.moduleTerm.count({ where: { ...users, outlineNode: { moduleId, ...LIVE } } });
+    if (inModule === 0) {
+      await db.conceptContext.updateMany({
+        where: { conceptId, moduleId, ...LIVE },
+        data: { deletedAt: now, deviceId },
+      });
+      await db.sectionMention.deleteMany({ where: { conceptId, section: { document: { moduleId } } } });
+    }
+    if ((await db.moduleTerm.count({ where: users })) === 0) {
+      await db.concept.update({ where: { id: conceptId }, data: { deletedAt: now, deviceId } });
+    }
   }
 
   /** Swaps position with the previous or next sibling. */
@@ -248,6 +372,29 @@ export function moduleRoutes({ db, deviceId }: DataContext) {
       .get("/:id", async (c) => {
         try {
           return c.json<ModuleDetail>(await loadDetail(c.req.param("id")));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .get("/:id/extraction", async (c) => {
+        try {
+          const id = c.req.param("id");
+          await load(id);
+          return c.json<ExtractionStatus>(await extraction(id));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .post("/:id/extraction", async (c) => {
+        try {
+          const id = c.req.param("id");
+          await load(id);
+          const body = extractionInput.parse(await c.req.json().catch(() => ({})));
+          if (!extractor.purpose()) return c.json<ApiError>({ error: "no_text_model" }, 400);
+          if (body.nodeId) await nodeOf(body.nodeId);
+          if (!extractor.start(id, body.nodeId ?? undefined))
+            return c.json<ApiError>({ error: "extraction_running" }, 409);
+          return c.json<ExtractionStatus>(await extraction(id), 202);
         } catch (error) {
           return fail(c, error);
         }
@@ -378,7 +525,8 @@ export function moduleRoutes({ db, deviceId }: DataContext) {
           if (body.label !== undefined || body.goal !== undefined) {
             await db.moduleTerm.update({
               where: { id: term.id },
-              data: { label: body.label, goal: body.goal, deviceId },
+              // Any decision of the learner makes a suggestion their own.
+              data: { label: body.label, goal: body.goal, suggested: false, deviceId },
             });
           }
           if (body.move) {
@@ -392,10 +540,62 @@ export function moduleRoutes({ db, deviceId }: DataContext) {
           return fail(c, error);
         }
       })
+      .post("/terms/:termId/restore", async (c) => {
+        try {
+          const term = await db.moduleTerm.findFirst({
+            where: { id: c.req.param("termId"), suggested: true, deletedAt: { not: null } },
+            include: { outlineNode: true },
+          });
+          if (!term || term.outlineNode.deletedAt) throw new NotFound("term_not_found");
+          await db.moduleTerm.update({ where: { id: term.id }, data: { deletedAt: null, deviceId } });
+          return c.json<ModuleDetail>(await loadDetail(term.outlineNode.moduleId));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .post("/:id/dismissed/restore", async (c) => {
+        try {
+          const id = c.req.param("id");
+          await load(id);
+          await db.moduleTerm.updateMany({
+            where: { suggested: true, deletedAt: { not: null }, outlineNode: { moduleId: id, ...LIVE } },
+            data: { deletedAt: null, deviceId },
+          });
+          return c.json<ModuleDetail>(await loadDetail(id));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .post("/terms/:termId/dismiss", async (c) => {
+        try {
+          // Dismissing keeps the proposal as rejected, so extraction does not propose it again.
+          const term = await termOf(c.req.param("termId"));
+          if (!term.suggested) return c.json<ApiError>({ error: "not_a_suggestion" }, 400);
+          await db.moduleTerm.update({ where: { id: term.id }, data: { deletedAt: new Date(), deviceId } });
+          return c.json<ModuleDetail>(await loadDetail(term.outlineNode.moduleId));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
       .delete("/terms/:termId", async (c) => {
         try {
-          const term = await termOf(c.req.param("termId"));
-          await db.moduleTerm.update({ where: { id: term.id }, data: { deletedAt: new Date(), deviceId } });
+          // Deleting removes the term for good, also from the dismissed list, and with it what
+          // extraction stored for it, unless another term still uses the concept.
+          const term = await db.moduleTerm.findFirst({
+            where: {
+              id: c.req.param("termId"),
+              OR: [{ deletedAt: null }, { suggested: true }],
+              outlineNode: { ...LIVE, module: LIVE },
+            },
+            include: { outlineNode: true },
+          });
+          if (!term) throw new NotFound("term_not_found");
+          const now = new Date();
+          await db.moduleTerm.update({
+            where: { id: term.id },
+            data: { deletedAt: term.deletedAt ?? now, suggested: false, deviceId },
+          });
+          if (term.conceptId) await dropUnusedConcept(term.conceptId, term.outlineNode.moduleId, now);
           return c.json<ModuleDetail>(await loadDetail(term.outlineNode.moduleId));
         } catch (error) {
           return fail(c, error);

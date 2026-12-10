@@ -19,12 +19,42 @@ export interface ModuleSummary {
   goals: GoalCounts;
 }
 
+/** A place in the material that explains a term. */
+export interface TermSource {
+  sectionId: string;
+  documentId: string;
+  documentTitle: string;
+  title: string;
+  page: number;
+}
+
 export interface ModuleTermDto {
   id: string;
   label: string;
   conceptId: string | null;
   /** Null until the learner chooses. */
   goal: LearningGoal | null;
+  /** Proposed from the material and not reviewed yet. */
+  suggested: boolean;
+  /** Named in the lecture's learning outcomes. */
+  examHint: boolean;
+  /** How this module uses the concept, else its general definition. */
+  definition: string | null;
+  notation: string | null;
+  sources: TermSource[];
+}
+
+export interface ExtractionStatus {
+  state: "idle" | "running" | "done" | "failed";
+  chaptersDone: number;
+  chaptersTotal: number;
+  /** New terms proposed in this run. */
+  proposed: number;
+  error: string | null;
+  /** Whether a text model (background or chat) is chosen. */
+  available: boolean;
+  /** Chapters that have linked material, i.e. what a run would read. */
+  chaptersWithMaterial: number;
 }
 
 export interface OutlineNodeDto {
@@ -36,6 +66,8 @@ export interface OutlineNodeDto {
 
 export interface ModuleDetail extends ModuleSummary {
   outline: OutlineNodeDto[];
+  /** Proposals the learner dismissed; extraction does not propose them again unless restored. */
+  dismissed: { id: string; label: string; chapter: string }[];
 }
 
 export interface ModuleInput {
