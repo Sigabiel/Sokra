@@ -121,6 +121,9 @@ describe("card proposals", () => {
         { front: "How is the gradient written?", back: "$\\nabla f$", concept: "Notation" },
         { front: "What is the Hessian?", back: "Duplicate.", concept: "Hessian" },
         { front: "", back: "No front.", concept: null },
+        // Malformed entries are dropped one by one; the sound cards still count.
+        { front: 42, back: "Not a question." },
+        "not a card",
       ],
     });
     const res = await send("POST", "/cards/propose", { sessionId });
@@ -164,6 +167,25 @@ describe("card proposals", () => {
     expect(overview).toMatchObject({ due: 1, dueNew: 1, proposals: 0 });
     expect(overview.modules[0]).toMatchObject({ moduleName: "Analysis II", cards: 1, due: 1 });
     expect(await json<CardDto[]>(await send("GET", `/cards?status=dismissed`))).toHaveLength(1);
+  });
+
+  it("reads cards when the model adds prose after its JSON, and reports an answer it cannot read", async () => {
+    ctx.settings.update((s) => {
+      s.models.chat = "anthropic:claude-sonnet-5-5";
+    });
+    answer = `\`\`\`json
+{"lang":"en","cards":[{"front":"What is a saddle point?","back":"A critical point that is no extremum.","concept":"Hessian","source":null}]}
+\`\`\`
+
+Checked: the Hessian's second derivatives give $\\frac{1{,}5}{2}$ and the determinant is negative.`;
+    expect(await json<CardProposalResult>(await send("POST", "/cards/propose", { sessionId }))).toEqual({
+      proposed: 1,
+    });
+
+    answer = "I could not find anything worth a card in this session.";
+    const res = await send("POST", "/cards/propose", { sessionId });
+    expect(res.status).toBe(502);
+    expect(((await res.json()) as { error: string }).error).toBe("unreadable_answer");
   });
 });
 

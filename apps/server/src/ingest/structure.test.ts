@@ -121,6 +121,17 @@ describe("validatePlan", () => {
     }
     expect(parseJsonObject('{"note":"first\\nsecond"}')).toEqual({ note: "first\nsecond" });
   });
+
+  it("ignores prose around the object, even when it holds braces", () => {
+    expect(parseJsonObject('```json\n{"a":1}\n```\nChecks: $\\frac{1{,}5}{2}$ is right.')).toEqual({
+      a: 1,
+    });
+    expect(parseJsonObject('{"a":{"b":2}}\nThen {"c":3} was also considered.')).toEqual({ a: { b: 2 } });
+    expect(parseJsonObject('{"text":"a } inside a string"}\ntrailing {')).toEqual({
+      text: "a } inside a string",
+    });
+    expect(parseJsonObject('Here: {"a":1}\nAnd note $x={1{,}5}$ above.')).toEqual({ a: 1 });
+  });
 });
 
 describe("applyPlan", () => {

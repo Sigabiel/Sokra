@@ -11,7 +11,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
-import { useProposeCards } from "../flashcards/shared.tsx";
+import { proposeErrorText, useProposeCards } from "../flashcards/shared.tsx";
 import { ChatPanel, OpenVisual } from "./ChatPanel.tsx";
 import { VisualPanel } from "./VisualPanel.tsx";
 
@@ -122,7 +122,7 @@ function CardsButton({ session }: { session: SessionDetail }) {
     <div className="flex shrink-0 items-center gap-2">
       {propose.isError && (
         <span role="alert" className="type-small text-destructive">
-          {propose.error.message}
+          {proposeErrorText(propose.error, t)}
         </span>
       )}
       <Button

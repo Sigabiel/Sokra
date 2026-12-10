@@ -24,7 +24,7 @@ import { Textarea } from "@/components/ui/textarea.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
-import { CardStateBadge, ConceptChip, useProposeCards } from "./shared.tsx";
+import { CardStateBadge, ConceptChip, proposeErrorText, useProposeCards } from "./shared.tsx";
 
 const ALL = "all";
 const NONE = "none";
@@ -140,7 +140,7 @@ export function EditCardsView() {
                 {propose.isPending ? t("cards.proposing") : t("cards.propose")}
               </Button>
             )}
-            {propose.isError && <p className="text-destructive">{propose.error.message}</p>}
+            {propose.isError && <p className="text-destructive">{proposeErrorText(propose.error, t)}</p>}
           </div>
         </Placeholder>
       )}

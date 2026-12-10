@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { ProposalList, StatTiles } from "./Overview.tsx";
-import { useProposeCards } from "./shared.tsx";
+import { proposeErrorText, useProposeCards } from "./shared.tsx";
 
 /** Due cards per module, open proposals, and the way into review and editing. */
 export function FlashcardsView() {
@@ -128,7 +128,7 @@ function FromSessions() {
       )}
       {propose.isError && (
         <p role="alert" className="text-destructive">
-          {propose.error.message}
+          {proposeErrorText(propose.error, t)}
         </p>
       )}
       {recent.length > 0 && (

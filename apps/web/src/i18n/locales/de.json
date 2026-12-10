@@ -406,6 +406,8 @@
   "cards.proposeMore": "Weitere Karten",
   "cards.proposing": "Karten werden geschrieben …",
   "cards.proposeEmpty": "Sprich zuerst mit dem Tutor; Karten entstehen aus dem Gespräch.",
+  "cards.error.unreadable": "Die Antwort des Modells ließ sich nicht als Karten lesen. Versuch es erneut oder wähle in den Einstellungen ein anderes Modell.",
+  "cards.error.noModel": "Für das Schreiben von Karten ist kein Modell gewählt. Wähle eines in den Einstellungen.",
   "cards.rating.again": "Nochmal",
   "cards.rating.hard": "Schwer",
   "cards.rating.good": "Gut",

@@ -24,20 +24,19 @@ const capped = (max: number) =>
     .trim()
     .transform((s) => s.slice(0, max));
 
+const cardSchema = z.object({
+  front: capped(600),
+  back: capped(2000),
+  concept: capped(200).nullish(),
+  source: z.number().int().nullish(),
+});
+
 const answerSchema = z.object({
   lang: capped(12).nullish(),
-  cards: z
-    .array(
-      z.object({
-        front: capped(600),
-        back: capped(2000),
-        concept: capped(200).nullish(),
-        source: z.number().int().nullish(),
-      }),
-    )
-    .transform((cards) => cards.slice(0, MAX_CARDS)),
+  // Cards are validated one by one below: one malformed card must not discard the whole answer.
+  cards: z.array(z.unknown()).transform((cards) => cards.slice(0, MAX_CARDS)),
 });
-export type ProposedCard = z.infer<typeof answerSchema>["cards"][number];
+export type ProposedCard = z.infer<typeof cardSchema>;
 
 export const CARDS_PROMPT = `You write flashcards for a student after a tutoring session on a university course. The cards are reviewed with spaced repetition for months, so each one must be worth remembering and answerable on its own.
 
@@ -99,21 +98,31 @@ export function proposalPrompt(input: ProposalInput): string {
   ].join("\n\n");
 }
 
-/** Validates a model answer; drops cards without front or back and repeated fronts. */
+/**
+ * Validates a model answer. Cards are checked one by one, so a single malformed entry is dropped
+ * instead of discarding the answer; cards without front or back and repeated fronts are dropped too.
+ */
 export function parseCards(text: string): { lang: string | null; cards: ProposedCard[] } | null {
   const parsed = answerSchema.safeParse(parseJsonObject(text));
   if (!parsed.success) return null;
   const seen = new Set<string>();
-  const cards = parsed.data.cards.filter((c) => {
-    const key = c.front.toLowerCase();
-    if (!c.front || !c.back || seen.has(key)) return false;
+  const cards: ProposedCard[] = [];
+  for (const raw of parsed.data.cards) {
+    const card = cardSchema.safeParse(raw);
+    if (!card.success) continue;
+    const { front, back } = card.data;
+    const key = front.toLowerCase();
+    if (!front || !back || seen.has(key)) continue;
     seen.add(key);
-    return true;
-  });
+    cards.push(card.data);
+  }
   return { lang: parsed.data.lang || null, cards };
 }
 
 export class NothingToPropose extends Error {}
+
+/** The model answered, but not with cards this app can read (prose instead of JSON, truncated). */
+export class UnreadableAnswer extends Error {}
 
 const normalize = (s: string) => s.trim().toLowerCase();
 
@@ -150,7 +159,8 @@ export async function proposeCards(ctx: AiContext, sessionId: string): Promise<n
   const existing = await db.card.findMany({
     where: { ...LIVE, OR: [{ sessionId }, ...(session.moduleId ? [{ moduleId: session.moduleId }] : [])] },
     select: { front: true },
-    orderBy: { createdAt: "desc" },
+    // Newest first; ids break ties within the same millisecond so the list is stable.
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 200,
   });
 
@@ -175,9 +185,11 @@ export async function proposeCards(ctx: AiContext, sessionId: string): Promise<n
     pages: pages.map((p) => `${p.documentTitle}, p. ${p.page}`),
     language,
   });
-  const result = await generateFor(ctx, purpose, "cards", { prompt, maxOutputTokens: 8000 });
-  const parsed = parseCards(result.text);
-  if (!parsed) throw new Error("The model's answer could not be read as cards");
+  // Text models occasionally answer in prose despite "JSON only"; one retry rescues most of those.
+  const ask = async () =>
+    parseCards((await generateFor(ctx, purpose, "cards", { prompt, maxOutputTokens: 8000 })).text);
+  const parsed = (await ask()) ?? (await ask());
+  if (!parsed) throw new UnreadableAnswer("The model's answer could not be read as cards");
 
   const byLabel = new Map(terms.map((t) => [normalize(t.label), t]));
   const known = new Set(existing.map((c) => normalize(c.front)));

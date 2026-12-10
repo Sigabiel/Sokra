@@ -4,7 +4,8 @@ import { useNavigate } from "@tanstack/react-router";
 import type { IntlShape } from "react-intl";
 import { Badge } from "@/components/ui/badge.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
-import { api } from "@/lib/api.ts";
+import type { MessageKey } from "@/i18n/locales.ts";
+import { ApiError, api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
 
 export const RATING_STYLE: Record<Rating, string> = {
@@ -74,4 +75,16 @@ export function useProposeCards() {
       void navigate({ to: "/flashcards/edit", search: { sessionId } });
     },
   });
+}
+
+/**
+ * What to show when proposing failed. Codes the server sends for known cases are translated; other
+ * errors (a provider that refused, a key that is missing) carry their own message.
+ */
+export function proposeErrorText(error: unknown, t: (id: MessageKey) => string): string {
+  if (error instanceof ApiError) {
+    if (error.code === "unreadable_answer") return t("cards.error.unreadable");
+    if (error.code === "not_configured") return t("cards.error.noModel");
+  }
+  return error instanceof Error ? error.message : String(error);
 }

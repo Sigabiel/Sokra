@@ -182,15 +182,50 @@ function escapeLatex(body: string): string {
   return out;
 }
 
-/** Pulls the first JSON object out of a model answer (which may wrap it in a code fence). */
-export function parseJsonObject(text: string): unknown {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  const body = text.slice(start, end + 1);
+/**
+ * Index of the `}` that closes the object opened at `start`, skipping braces inside strings (a
+ * model's prose after the answer may well contain `{` and `}` in LaTeX). -1 if it never closes.
+ */
+function objectEnd(text: string, start: number): number {
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const char = text[i];
+    if (inString) {
+      if (char === "\\") i++;
+      else if (char === '"') inString = false;
+    } else if (char === '"') {
+      inString = true;
+    } else if (char === "{") {
+      depth++;
+    } else if (char === "}" && --depth === 0) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function parseSlice(text: string, start: number, end: number): unknown {
   try {
-    return JSON.parse(escapeLatex(body));
+    return JSON.parse(escapeLatex(text.slice(start, end + 1)));
   } catch {
     return null;
   }
+}
+
+/**
+ * Pulls the first JSON object out of a model answer (which may wrap it in a code fence and add
+ * prose before or after it). Only the object itself is read, so prose cannot break the parse.
+ */
+export function parseJsonObject(text: string): unknown {
+  for (let start = text.indexOf("{"); start >= 0; start = text.indexOf("{", start + 1)) {
+    const end = objectEnd(text, start);
+    if (end <= start) continue;
+    const parsed = parseSlice(text, start, end);
+    if (parsed !== null) return parsed;
+  }
+  // Nothing balanced parses (e.g. a truncated answer): try the widest slice.
+  const start = text.indexOf("{");
+  const last = text.lastIndexOf("}");
+  return start >= 0 && last > start ? parseSlice(text, start, last) : null;
 }

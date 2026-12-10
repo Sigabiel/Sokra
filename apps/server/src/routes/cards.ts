@@ -11,7 +11,7 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { ProviderError } from "../ai/providers.ts";
 import type { AiContext } from "../ai/run.ts";
-import { NothingToPropose, proposeCards } from "../cards/propose.ts";
+import { NothingToPropose, proposeCards, UnreadableAnswer } from "../cards/propose.ts";
 import { endOfDay, preview } from "../cards/schedule.ts";
 import { inRotation, loadCard, loadCards, overview, retireExpired } from "../cards/store.ts";
 import { agentLanguage } from "../settings/store.ts";
@@ -49,6 +49,11 @@ function fail(c: Context, error: unknown) {
   if (error instanceof NotFound) return c.json<ApiError>({ error: error.message }, 404);
   if (error instanceof z.ZodError) return c.json<ApiError>({ error: "invalid_request" }, 400);
   if (error instanceof NothingToPropose) return c.json<ApiError>({ error: error.message }, 400);
+  if (error instanceof UnreadableAnswer)
+    return c.json<ApiError & { message: string }>(
+      { error: "unreadable_answer", message: error.message },
+      502,
+    );
   if (error instanceof ProviderError)
     return c.json<ApiError & { message: string }>({ error: error.code, message: error.message }, 400);
   throw error;
