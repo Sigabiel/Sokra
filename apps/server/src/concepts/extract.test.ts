@@ -171,6 +171,39 @@ describe("concept extraction", () => {
   });
 });
 
+describe("dismissed proposals and language", () => {
+  it("lists dismissed proposals and restores them", async () => {
+    let module = await json<ModuleDetail>(await send("GET", `/modules/${moduleId}`));
+    expect(module.dismissed).toEqual([
+      { id: expect.any(String), label: "Gradient", chapter: "Metric spaces" },
+    ]);
+    const id = module.dismissed[0]?.id;
+    module = await json<ModuleDetail>(await send("POST", `/modules/terms/${id}/restore`));
+    expect(module.dismissed).toEqual([]);
+    expect(terms(module).find((t) => t.id === id)).toMatchObject({ suggested: true, label: "Gradient" });
+
+    await send("DELETE", `/modules/terms/${id}`);
+    module = await json<ModuleDetail>(await send("POST", `/modules/${moduleId}/dismissed/restore`));
+    expect(module.dismissed).toEqual([]);
+  });
+
+  it("writes in the agent language: like the app by default, or fixed, or like the material", async () => {
+    const put = (body: object) => send("PUT", "/settings/language", body);
+    expect(await json(await put({ app: "de" }))).toEqual({ app: "de", agent: "app" });
+    await send("POST", `/modules/${moduleId}/extraction`, {
+      nodeId: (await json<ModuleDetail>(await send("GET", `/modules/${moduleId}`))).outline[0]?.id,
+    });
+    await extractor.idle();
+    expect(prompts.at(-1)).toContain('in German (\\"de\\")');
+
+    await put({ agent: "material" });
+    await send("POST", `/modules/${moduleId}/extraction`, {});
+    await extractor.idle();
+    expect(prompts.at(-1)).toContain("Output language: the language of the material.");
+    expect((await put({ agent: "not a language" })).status).toBe(400);
+  });
+});
+
 describe("prompt and answer", () => {
   it("numbers the sections and cuts long chapters to the budget", () => {
     const prompt = extractionPrompt(

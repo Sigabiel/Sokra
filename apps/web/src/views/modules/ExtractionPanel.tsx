@@ -1,11 +1,12 @@
 import type { ModuleDetail } from "@sokra/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { LoaderCircle, Sparkles } from "lucide-react";
+import { ChevronRight, LoaderCircle, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
+import { useModuleMutation } from "./shared.tsx";
 
 /**
  * Starts concept extraction for the module and shows its progress. Proposals land in the outline
@@ -19,6 +20,8 @@ export function ExtractionPanel({ module }: { module: ModuleDetail }) {
     queryFn: () => api.extraction(module.id),
     refetchInterval: (query) => (query.state.data?.state === "running" ? 1500 : false),
   });
+  const restore = useModuleMutation(module.id, (id: string) => api.restoreTerm(id));
+  const restoreAll = useModuleMutation(module.id, () => api.restoreDismissed(module.id));
   const start = useMutation({
     mutationFn: () => api.startExtraction(module.id),
     onSuccess: (data) => queryClient.setQueryData(["extraction", module.id], data),
@@ -64,6 +67,9 @@ export function ExtractionPanel({ module }: { module: ModuleDetail }) {
       {s.state === "done" && (
         <p className="type-small" role="status">
           {t("extraction.done", { count: s.proposed })}
+          {s.proposed === 0 && module.dismissed.length > 0 && (
+            <> {t("extraction.dismissedSkipped", { count: module.dismissed.length })}</>
+          )}
         </p>
       )}
       {s.state === "failed" && (
@@ -91,6 +97,41 @@ export function ExtractionPanel({ module }: { module: ModuleDetail }) {
             {t("extraction.toSettings")}
           </Link>
         </p>
+      )}
+      {module.dismissed.length > 0 && (
+        <details className="group border-t pt-3" data-testid="dismissed">
+          <summary className="flex cursor-pointer list-none items-center gap-1 type-small font-medium">
+            <ChevronRight aria-hidden className="size-4 transition-transform group-open:rotate-90" />
+            {t("extraction.dismissed", { count: module.dismissed.length })}
+          </summary>
+          <ul className="mt-2 flex flex-col">
+            {module.dismissed.map((d) => (
+              <li key={d.id} className="flex items-center gap-2 type-small">
+                <span className="min-w-0 flex-1 truncate">
+                  {d.label} <span className="text-muted-foreground">· {d.chapter}</span>
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 text-muted-foreground"
+                  aria-label={t("extraction.restore", { term: d.label })}
+                  title={t("extraction.restore", { term: d.label })}
+                  onClick={() => restore.mutate(d.id)}
+                >
+                  <RotateCcw />
+                </Button>
+              </li>
+            ))}
+          </ul>
+          <Button
+            variant="link"
+            size="sm"
+            className="h-auto p-0"
+            onClick={() => restoreAll.mutate(undefined)}
+          >
+            {t("extraction.restoreAll")}
+          </Button>
+        </details>
       )}
     </section>
   );

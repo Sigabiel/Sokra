@@ -7,8 +7,10 @@
  * learner then sets a goal, renames or deletes; deleted suggestions are not proposed again.
  */
 import { z } from "zod";
+import { outputLanguage } from "../ai/language.ts";
 import { type AiContext, generateFor } from "../ai/run.ts";
 import { parseJsonObject } from "../ingest/structure.ts";
+import { agentLanguage } from "../settings/store.ts";
 
 /** Characters of section text sent per chapter; longer chapters are cut evenly across sections. */
 const CHAPTER_BUDGET = 40_000;
@@ -62,8 +64,8 @@ export type Proposal = z.infer<typeof proposalSchema>["concepts"][number];
 export const EXTRACTION_PROMPT = `You help a student learn a university course. From the lecture material of one chapter, list the concepts worth learning: definitions, laws, theorems, methods, quantities and named effects. Leave out organisational content, examples that only illustrate, and generic words.
 
 For each concept give:
-- "name": the usual name in the language of the material, short (e.g. "BRDF", "Snell's law").
-- "aliases": other names or spellings, also in English or German if common.
+- "name": the usual name, short (e.g. "BRDF", "Snell's law"), in the output language.
+- "aliases": other names or spellings, including the name used in the material if it differs.
 - "definition": one context-free sentence.
 - "inContext": two or three sentences on how this chapter uses it, with formulas as LaTeX ($…$).
 - "notation": the symbol or formula, if any.
@@ -74,7 +76,7 @@ For each concept give:
 Typically 3 to 12 concepts per chapter. Do not repeat a concept under two names. Never propose the names under "Rejected".
 
 Answer with JSON only:
-{"lang":"en","concepts":[{"name":"…","aliases":[],"definition":"…","inContext":"…","notation":null,"sections":[1],"examRelevant":false,"existing":null}]}`;
+{"lang":"<code of the output language>","concepts":[{"name":"…","aliases":[],"definition":"…","inContext":"…","notation":null,"sections":[1],"examRelevant":false,"existing":null}]}`;
 
 /** Cuts section texts to fit the chapter budget, each in proportion to its length. */
 function fit(sections: ChapterInput["sections"]): ChapterInput["sections"] {
@@ -86,7 +88,15 @@ function fit(sections: ChapterInput["sections"]): ChapterInput["sections"] {
 
 export function extractionPrompt(
   chapter: ChapterInput,
-  context: { module: string; outcomes: string; known: string[]; terms: string[]; rejected: string[] },
+  context: {
+    module: string;
+    outcomes: string;
+    known: string[];
+    terms: string[];
+    rejected: string[];
+    /** Output language; null keeps the language of the material. */
+    language?: { code: string; name: string } | null;
+  },
 ): string {
   const list = (items: string[]) => (items.length ? items.map((i) => `- ${i}`).join("\n") : "(none)");
   const sections = fit(chapter.sections)
@@ -94,6 +104,7 @@ export function extractionPrompt(
     .join("\n\n");
   return [
     EXTRACTION_PROMPT,
+    outputLanguage(context.language),
     `Course: ${context.module}\nChapter: ${chapter.number} ${chapter.title}`,
     `Learning outcomes of the lecture:\n${context.outcomes.trim() || "(none)"}`,
     `Terms already in this chapter:\n${list(context.terms)}`,
@@ -215,6 +226,7 @@ export class ConceptExtractor {
       .join("\n")
       .slice(0, 4000);
 
+    const language = agentLanguage(this.ctx.settings.get());
     for (const chapter of chapters) {
       const terms = await db.moduleTerm.findMany({ where: { outlineNodeId: chapter.nodeId } });
       const live = terms.filter((t) => !t.deletedAt);
@@ -227,6 +239,7 @@ export class ConceptExtractor {
       const result = await generateFor(this.ctx, purpose, "ingestion", {
         maxOutputTokens: 8000,
         prompt: extractionPrompt(chapter, {
+          language,
           module: module.name,
           outcomes,
           known: known.slice(0, 400).map((c) => c.name),
@@ -273,7 +286,7 @@ export class ConceptExtractor {
               name: p.name,
               aliases: (p.aliases ?? []).filter(Boolean),
               shortDefinition: p.definition ?? "",
-              lang: parsed.lang ?? "und",
+              lang: parsed.lang ?? language?.code ?? "und",
               deviceId,
             },
           });

@@ -175,9 +175,14 @@ function summary(m: ModuleRow): ModuleSummary {
   };
 }
 
-function detail(m: ModuleRow, sources: Map<string, TermSource>): ModuleDetail {
+function detail(
+  m: ModuleRow,
+  sources: Map<string, TermSource>,
+  dismissed: ModuleDetail["dismissed"],
+): ModuleDetail {
   return {
     ...summary(m),
+    dismissed,
     outline: buildOutline(
       m.id,
       m.outline,
@@ -227,7 +232,16 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
         },
       ]),
     );
-    return detail(module, sources);
+    const dismissed = await db.moduleTerm.findMany({
+      where: { suggested: true, deletedAt: { not: null }, outlineNode: { moduleId: module.id, ...LIVE } },
+      orderBy: { label: "asc" },
+      select: { id: true, label: true, outlineNode: { select: { title: true } } },
+    });
+    return detail(
+      module,
+      sources,
+      dismissed.map((d) => ({ id: d.id, label: d.label, chapter: d.outlineNode.title })),
+    );
   };
   const extraction = async (moduleId: string): Promise<ExtractionStatus> => ({
     ...extractor.get(moduleId),
@@ -502,6 +516,32 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
             await moveRow("term", term, siblings, body.move);
           }
           return c.json<ModuleDetail>(await loadDetail(term.outlineNode.moduleId));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .post("/terms/:termId/restore", async (c) => {
+        try {
+          const term = await db.moduleTerm.findFirst({
+            where: { id: c.req.param("termId"), suggested: true, deletedAt: { not: null } },
+            include: { outlineNode: true },
+          });
+          if (!term || term.outlineNode.deletedAt) throw new NotFound("term_not_found");
+          await db.moduleTerm.update({ where: { id: term.id }, data: { deletedAt: null, deviceId } });
+          return c.json<ModuleDetail>(await loadDetail(term.outlineNode.moduleId));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .post("/:id/dismissed/restore", async (c) => {
+        try {
+          const id = c.req.param("id");
+          await load(id);
+          await db.moduleTerm.updateMany({
+            where: { suggested: true, deletedAt: { not: null }, outlineNode: { moduleId: id, ...LIVE } },
+            data: { deletedAt: null, deviceId },
+          });
+          return c.json<ModuleDetail>(await loadDetail(id));
         } catch (error) {
           return fail(c, error);
         }

@@ -66,6 +66,8 @@ export interface OutlineNodeDto {
 
 export interface ModuleDetail extends ModuleSummary {
   outline: OutlineNodeDto[];
+  /** Proposals the learner dismissed; extraction does not propose them again unless restored. */
+  dismissed: { id: string; label: string; chapter: string }[];
 }
 
 export interface ModuleInput {

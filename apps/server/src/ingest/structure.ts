@@ -4,6 +4,7 @@
  * A text model proposes the plan from the slide titles; without a model, a heuristic does.
  */
 import { z } from "zod";
+import { outputLanguage } from "../ai/language.ts";
 
 export type SectionRole = "content" | "frame";
 
@@ -118,14 +119,18 @@ export function validatePlan(raw: unknown, slides: SlideInfo[]): StructurePlan |
 export const STRUCTURE_PROMPT = `You structure a lecture slide deck for a study app.
 Below are the slides with their number, title and first words.
 
-1. Group consecutive slides that explain one topic into topics (typically 2 to 8 slides each). Give each topic a short title in the language of the slides. A slide may stay on its own if it fits no group.
+1. Group consecutive slides that explain one topic into topics (typically 2 to 8 slides each). Give each topic a short title in the output language. A slide may stay on its own if it fits no group.
 2. List the slides that only frame the lecture and hold nothing to learn: title slide, agenda, learning outcomes, recap or summary, reading list, source acknowledgements, organisational notes. Worked examples and exercises with content are not frame.
 {outline}
 Answer with JSON only, no prose:
 {"topics":[{"title":"…","start":3,"end":9}],"frame":[1,2,31]}`;
 
 /** Builds the prompt for the structure model. */
-export function structurePrompt(slides: SlideInfo[], outline: string[]): string {
+export function structurePrompt(
+  slides: SlideInfo[],
+  outline: string[],
+  language: { code: string; name: string } | null = null,
+): string {
   const list = slides
     .map((s) => {
       const lines = s.text.split("\n").map(cleanTitle);
@@ -142,7 +147,7 @@ export function structurePrompt(slides: SlideInfo[], outline: string[]): string 
     outline.length > 0
       ? `\nThe course outline has these chapters; topics may follow them but need not:\n${outline.join("\n")}\n`
       : "";
-  return `${STRUCTURE_PROMPT.replace("{outline}", outlineHint)}\n\nSlides:\n${list}`;
+  return `${STRUCTURE_PROMPT.replace("{outline}", outlineHint)}\n\n${outputLanguage(language)}\n\nSlides:\n${list}`;
 }
 
 /**

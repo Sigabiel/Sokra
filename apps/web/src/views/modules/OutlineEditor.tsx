@@ -1,5 +1,5 @@
 import type { LearningGoal, ModuleDetail, ModuleTermDto, OutlineNodeDto } from "@sokra/shared";
-import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ListPlus, MoreHorizontal, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { MathText } from "@/components/MathText.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
@@ -310,12 +310,12 @@ function NodeBlock({
           extra={
             <>
               <DropdownMenuItem onSelect={() => setMode("addTerm")}>
-                <Plus aria-hidden />
+                <Tag aria-hidden />
                 {t("outline.addTerm")}
               </DropdownMenuItem>
               {depth < MAX_DEPTH - 1 && (
                 <DropdownMenuItem onSelect={() => setMode("addSection")}>
-                  <Plus aria-hidden />
+                  <ListPlus aria-hidden />
                   {t("outline.addSection")}
                 </DropdownMenuItem>
               )}
@@ -338,7 +338,8 @@ function NodeBlock({
         </ul>
       )}
       {mode === "addTerm" && (
-        <div className="flex border-t px-4 py-2 pl-8">
+        <div className="flex items-center gap-3 border-t px-4 py-2 pl-8">
+          <Tag aria-hidden className="size-4 text-muted-foreground" />
           <InlineInput
             label={t("outline.termName")}
             placeholder={t("outline.termPlaceholder")}
@@ -365,7 +366,8 @@ function NodeBlock({
         );
       })}
       {mode === "addSection" && (
-        <div className="flex border-t px-4 py-2">
+        <div className="flex items-center gap-3 border-t bg-muted/60 px-4 py-2">
+          <span className="type-mono text-muted-foreground">{`${number}.${node.children.length + 1}`}</span>
           <InlineInput
             label={t("outline.sectionName")}
             placeholder={t("outline.sectionPlaceholder")}

@@ -1,11 +1,11 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Budget, ModelChoices, ProviderId } from "@sokra/shared";
+import type { Budget, LanguageSettings, ModelChoices, ProviderId } from "@sokra/shared";
 
 /**
  * Device settings and API keys, kept as two files in the data folder.
  *
- * - settings.json: model choices, provider base URLs, budget. Per device, not synced.
+ * - settings.json: model choices, provider base URLs, budget, languages. Per device, not synced.
  * - secrets.json:  API keys, readable only by the user (mode 600). Only this server reads it;
  *                  keys are never sent to the browser. With a Tauri shell this moves to the OS keychain.
  */
@@ -13,6 +13,7 @@ export interface DeviceSettings {
   models: ModelChoices;
   providers: Partial<Record<ProviderId, { baseURL?: string }>>;
   budget: Budget;
+  language: LanguageSettings;
 }
 
 type Secrets = Partial<Record<ProviderId, string>>;
@@ -21,7 +22,23 @@ const DEFAULT_SETTINGS: DeviceSettings = {
   models: { chat: null, agent: null, voice: null, vision: null },
   providers: {},
   budget: { monthlyLimitUsd: null, warnAtPercent: 80 },
+  language: { app: "en", agent: "app" },
 };
+
+/**
+ * The language models should write in, as an English name for prompts ("German"), or null to
+ * follow the material.
+ */
+export function agentLanguage(settings: DeviceSettings): { code: string; name: string } | null {
+  const { app, agent } = settings.language;
+  if (agent === "material") return null;
+  const code = agent === "app" ? app : agent;
+  try {
+    return { code, name: new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code };
+  } catch {
+    return null;
+  }
+}
 
 function readJson<T>(file: string, fallback: T): T {
   if (!existsSync(file)) return fallback;
@@ -52,6 +69,7 @@ export class SettingsStore {
       models: { ...DEFAULT_SETTINGS.models, ...stored.models },
       providers: { ...stored.providers },
       budget: { ...DEFAULT_SETTINGS.budget, ...stored.budget },
+      language: { ...DEFAULT_SETTINGS.language, ...stored.language },
     };
   }
 

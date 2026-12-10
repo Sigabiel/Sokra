@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { IntlProvider, useIntl } from "react-intl";
+import { api } from "@/lib/api.ts";
 import {
   catalogs,
   detectSystemLocale,
@@ -41,6 +42,8 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = locale;
+    // The server needs it for models that write "like the app" (Settings, agent language).
+    api.setLanguage({ app: locale }).catch(() => {});
   }, [locale]);
 
   const settings = useMemo(

@@ -5,6 +5,7 @@ import {
   type DocumentSummary,
   type ExtractionStatus,
   type HealthResponse,
+  type LanguageSettings,
   type ModelChoices,
   type ModelOption,
   type ModelPurpose,
@@ -83,6 +84,9 @@ export const api = {
     request<ModelChoices>("/settings/models", { method: "PUT", body: { purpose, spec } }),
   testModel: (purpose: ModelPurpose) =>
     request<ModelTestResult>(`/settings/models/${purpose}/test`, { method: "POST" }),
+  language: () => request<LanguageSettings>("/settings/language"),
+  setLanguage: (change: Partial<LanguageSettings>) =>
+    request<LanguageSettings>("/settings/language", { method: "PUT", body: change }),
   budget: () => request<Budget>("/settings/budget"),
   setBudget: (budget: Budget) => request<Budget>("/settings/budget", { method: "PUT", body: budget }),
   documents: (moduleId?: string) =>
@@ -109,6 +113,10 @@ export const api = {
     request<SearchHit[]>(`/search?${new URLSearchParams({ q, ...(moduleId ? { moduleId } : {}) })}`),
   pageImageUrl: (documentId: string, page: number) => `${API_PREFIX}/documents/${documentId}/pages/${page}`,
   documentFileUrl: (documentId: string) => `${API_PREFIX}/documents/${documentId}/file`,
+  restoreTerm: (termId: string) =>
+    request<ModuleDetail>(`/modules/terms/${termId}/restore`, { method: "POST" }),
+  restoreDismissed: (moduleId: string) =>
+    request<ModuleDetail>(`/modules/${moduleId}/dismissed/restore`, { method: "POST" }),
   extraction: (moduleId: string) => request<ExtractionStatus>(`/modules/${moduleId}/extraction`),
   startExtraction: (moduleId: string, nodeId?: string) =>
     request<ExtractionStatus>(`/modules/${moduleId}/extraction`, { method: "POST", body: { nodeId } }),
