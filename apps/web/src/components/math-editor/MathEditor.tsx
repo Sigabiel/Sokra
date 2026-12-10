@@ -39,6 +39,7 @@ function MathView({ node, selected, editor, getPos, updateAttributes, deleteNode
   const latex = String(node.attrs.latex ?? "");
   const display = Boolean(node.attrs.display);
   const input = useRef<HTMLTextAreaElement>(null);
+  const anchor = useRef<HTMLSpanElement>(null);
   // Kept locally: changing the formula replaces the node, which ends the node selection.
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -66,6 +67,7 @@ function MathView({ node, selected, editor, getPos, updateAttributes, deleteNode
       <Popover open={open} onOpenChange={(next) => !next && close()}>
         <PopoverAnchor asChild>
           <span
+            ref={anchor}
             data-testid="math-node"
             className={cn(
               "cursor-pointer rounded-sm px-0.5",
@@ -82,8 +84,20 @@ function MathView({ node, selected, editor, getPos, updateAttributes, deleteNode
           align="start"
           onOpenAutoFocus={(e) => {
             e.preventDefault();
-            input.current?.focus();
-            input.current?.setSelectionRange(latex.length, latex.length);
+            // The click that selected the formula ends with ProseMirror focusing the editor on
+            // mouseup, after the popup opened; take the focus back once that has happened.
+            const focusInput = () => {
+              input.current?.focus();
+              input.current?.setSelectionRange(input.current.value.length, input.current.value.length);
+            };
+            focusInput();
+            window.setTimeout(focusInput, 0);
+            window.addEventListener("mouseup", () => window.setTimeout(focusInput, 0), { once: true });
+          }}
+          // Focus moving back to the editor is not a reason to close; a click elsewhere is.
+          onFocusOutside={(e) => e.preventDefault()}
+          onPointerDownOutside={(e) => {
+            if (anchor.current?.contains(e.target as globalThis.Node)) e.preventDefault();
           }}
           onCloseAutoFocus={(e) => e.preventDefault()}
         >
