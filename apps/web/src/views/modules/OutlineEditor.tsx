@@ -2,6 +2,16 @@ import type { LearningGoal, ModuleDetail, ModuleTermDto, OutlineNodeDto } from "
 import { ArrowDown, ArrowUp, ListPlus, MoreHorizontal, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { MathText } from "@/components/MathText.tsx";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
@@ -54,6 +64,7 @@ function useOutlineActions(moduleId: string) {
         api.updateTerm(v.id, { label: v.label, goal: v.goal, move: v.move }),
     ),
     deleteTerm: useModuleMutation(moduleId, (id: string) => api.deleteTerm(id)),
+    dismissTerm: useModuleMutation(moduleId, (id: string) => api.dismissTerm(id)),
   };
 }
 type Actions = ReturnType<typeof useOutlineActions>;
@@ -104,6 +115,40 @@ function RowMenu({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** Shown once: the difference between deleting a proposal and dismissing it. */
+const DELETE_NOTICE_KEY = "sokra.notice.deleteSuggestion";
+
+function DeleteSuggestionNotice({
+  term,
+  onCancel,
+  onConfirm,
+  onDismiss,
+}: {
+  term: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+  onDismiss: () => void;
+}) {
+  const t = useT();
+  return (
+    <AlertDialog open onOpenChange={(open) => !open && onCancel()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("outline.deleteSuggestion.title", { term })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("outline.deleteSuggestion.body")}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+          <Button variant="outline" onClick={onDismiss}>
+            {t("outline.deleteSuggestion.dismiss")}
+          </Button>
+          <AlertDialogAction onClick={onConfirm}>{t("outline.deleteSuggestion.confirm")}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -161,6 +206,7 @@ function TermRow({
   const t = useT();
   const [renaming, setRenaming] = useState(false);
   const [source, setSource] = useState<ModuleTermDto["sources"][number] | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   return (
     <li
       className={cn(
@@ -226,7 +272,7 @@ function TermRow({
           className="size-8 text-muted-foreground"
           aria-label={t("outline.dismiss", { term: term.label })}
           title={t("outline.dismiss", { term: term.label })}
-          onClick={() => actions.deleteTerm.mutate(term.id)}
+          onClick={() => actions.dismissTerm.mutate(term.id)}
         >
           <X />
         </Button>
@@ -237,8 +283,28 @@ function TermRow({
         last={last}
         onRename={() => setRenaming(true)}
         onMove={(move) => actions.updateTerm.mutate({ id: term.id, move })}
-        onDelete={() => actions.deleteTerm.mutate(term.id)}
+        onDelete={() =>
+          term.suggested && !localStorage.getItem(DELETE_NOTICE_KEY)
+            ? setConfirmDelete(true)
+            : actions.deleteTerm.mutate(term.id)
+        }
       />
+      {confirmDelete && (
+        <DeleteSuggestionNotice
+          term={term.label}
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={() => {
+            localStorage.setItem(DELETE_NOTICE_KEY, "seen");
+            setConfirmDelete(false);
+            actions.deleteTerm.mutate(term.id);
+          }}
+          onDismiss={() => {
+            localStorage.setItem(DELETE_NOTICE_KEY, "seen");
+            setConfirmDelete(false);
+            actions.dismissTerm.mutate(term.id);
+          }}
+        />
+      )}
     </li>
   );
 }

@@ -154,7 +154,7 @@ describe("concept extraction", () => {
       suggested: false,
       goal: "long_term",
     });
-    await send("DELETE", `/modules/terms/${first?.id}`);
+    await send("POST", `/modules/terms/${first?.id}/dismiss`);
 
     const node = module.outline[0];
     expect((await send("POST", `/modules/${moduleId}/extraction`, { nodeId: node?.id })).status).toBe(202);
@@ -182,9 +182,41 @@ describe("dismissed proposals and language", () => {
     expect(module.dismissed).toEqual([]);
     expect(terms(module).find((t) => t.id === id)).toMatchObject({ suggested: true, label: "Gradient" });
 
-    await send("DELETE", `/modules/terms/${id}`);
+    await send("POST", `/modules/terms/${id}/dismiss`);
     module = await json<ModuleDetail>(await send("POST", `/modules/${moduleId}/dismissed/restore`));
     expect(module.dismissed).toEqual([]);
+  });
+
+  it("deletes for good: gone from the dismissed list, proposed again, concept removed when unused", async () => {
+    let module = await json<ModuleDetail>(await send("GET", `/modules/${moduleId}`));
+    const chapter = (title: string) => terms(module).filter((t) => t.chapter === title);
+    const [gradient] = chapter("Differentiation");
+    expect(gradient?.label).toBe("Gradient");
+    // A manual term cannot be dismissed, only deleted.
+    const manual = chapter("The gradient").find((t) => !t.suggested);
+    expect((await send("POST", `/modules/terms/${manual?.id}/dismiss`)).status).toBe(400);
+
+    await send("POST", `/modules/terms/${gradient?.id}/dismiss`);
+    module = await json<ModuleDetail>(await send("GET", `/modules/${moduleId}`));
+    expect(module.dismissed.map((d) => d.id)).toContain(gradient?.id);
+    module = await json<ModuleDetail>(await send("DELETE", `/modules/terms/${gradient?.id}`));
+    expect(module.dismissed.map((d) => d.id)).not.toContain(gradient?.id);
+
+    // Deleting every Metric term removes the concept and its module context.
+    for (const t of terms(module).filter((t) => t.label === "Metric")) {
+      module = await json<ModuleDetail>(await send("DELETE", `/modules/terms/${t.id}`));
+    }
+    const metric = await ctx.db.concept.findFirst({ where: { name: "Metric" } });
+    expect(metric?.deletedAt).not.toBeNull();
+    expect(await ctx.db.conceptContext.count({ where: { conceptId: metric?.id, deletedAt: null } })).toBe(0);
+    expect(await ctx.db.sectionMention.count({ where: { conceptId: metric?.id } })).toBe(0);
+
+    const node = module.outline[1];
+    await send("POST", `/modules/${moduleId}/extraction`, { nodeId: node?.id });
+    await extractor.idle();
+    module = await json<ModuleDetail>(await send("GET", `/modules/${moduleId}`));
+    expect(chapter("Differentiation").map((t) => t.label)).toEqual(["Gradient", "Metric"]);
+    expect(await ctx.db.concept.count({ where: { name: "Metric", deletedAt: null } })).toBe(1);
   });
 
   it("writes in the agent language: like the app by default, or fixed, or like the material", async () => {

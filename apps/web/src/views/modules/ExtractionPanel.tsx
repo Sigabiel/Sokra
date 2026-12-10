@@ -1,7 +1,7 @@
 import type { ModuleDetail } from "@sokra/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, LoaderCircle, RotateCcw, Sparkles } from "lucide-react";
+import { ChevronRight, LoaderCircle, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
@@ -22,6 +22,7 @@ export function ExtractionPanel({ module }: { module: ModuleDetail }) {
   });
   const restore = useModuleMutation(module.id, (id: string) => api.restoreTerm(id));
   const restoreAll = useModuleMutation(module.id, () => api.restoreDismissed(module.id));
+  const remove = useModuleMutation(module.id, (id: string) => api.deleteTerm(id));
   const start = useMutation({
     mutationFn: () => api.startExtraction(module.id),
     onSuccess: (data) => queryClient.setQueryData(["extraction", module.id], data),
@@ -119,6 +120,16 @@ export function ExtractionPanel({ module }: { module: ModuleDetail }) {
                   onClick={() => restore.mutate(d.id)}
                 >
                   <RotateCcw />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 text-muted-foreground"
+                  aria-label={t("extraction.delete", { term: d.label })}
+                  title={t("extraction.delete", { term: d.label })}
+                  onClick={() => remove.mutate(d.id)}
+                >
+                  <Trash2 />
                 </Button>
               </li>
             ))}

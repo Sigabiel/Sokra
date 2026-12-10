@@ -316,5 +316,10 @@
   "extraction.dismissed": "Verworfen ({count})",
   "extraction.restore": "„{term}“ zurück in die Gliederung",
   "extraction.restoreAll": "Alle wiederherstellen",
-  "extraction.dismissedSkipped": "{count, plural, one {# verworfener Vorschlag wird} other {# verworfene Vorschläge werden}} nicht erneut vorgeschlagen; unten kannst du sie wiederherstellen."
+  "extraction.dismissedSkipped": "{count, plural, one {# verworfener Vorschlag wird} other {# verworfene Vorschläge werden}} nicht erneut vorgeschlagen; unten kannst du sie wiederherstellen.",
+  "outline.deleteSuggestion.title": "„{term}“ löschen?",
+  "outline.deleteSuggestion.body": "Löschen entfernt den Vorschlag endgültig, samt der Definition und Quellen, die dafür gefunden wurden. Ein späterer Lauf von „Konzepte vorschlagen“ kann ihn wieder vorschlagen, solange sich Material oder Sprache nicht ändern. Verwirf ihn stattdessen, wenn er nie wiederkommen soll.",
+  "outline.deleteSuggestion.confirm": "Löschen",
+  "outline.deleteSuggestion.dismiss": "Stattdessen verwerfen",
+  "extraction.delete": "„{term}“ endgültig löschen"
 }

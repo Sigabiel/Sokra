@@ -316,5 +316,10 @@
   "extraction.dismissed": "Dismissed ({count})",
   "extraction.restore": "Put “{term}” back in the outline",
   "extraction.restoreAll": "Restore all",
-  "extraction.dismissedSkipped": "{count, plural, one {# dismissed proposal is} other {# dismissed proposals are}} not proposed again; restore them below."
+  "extraction.dismissedSkipped": "{count, plural, one {# dismissed proposal is} other {# dismissed proposals are}} not proposed again; restore them below.",
+  "outline.deleteSuggestion.title": "Delete “{term}”?",
+  "outline.deleteSuggestion.body": "Deleting removes the proposal for good, with the definition and sources found for it. A later run of “Propose concepts” may suggest it again, unless the material or the language changes. Dismiss it instead if it should never come back.",
+  "outline.deleteSuggestion.confirm": "Delete",
+  "outline.deleteSuggestion.dismiss": "Dismiss instead",
+  "extraction.delete": "Delete “{term}” for good"
 }

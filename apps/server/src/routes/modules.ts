@@ -292,6 +292,26 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
     return term;
   }
 
+  /**
+   * After a term is deleted: removes the module's view of its concept when no other term of the module
+   * uses it, and the concept itself when no term anywhere does. Dismissed terms count as users,
+   * since they can be restored.
+   */
+  async function dropUnusedConcept(conceptId: string, moduleId: string, now: Date) {
+    const users = { conceptId, OR: [{ deletedAt: null }, { suggested: true }] };
+    const inModule = await db.moduleTerm.count({ where: { ...users, outlineNode: { moduleId, ...LIVE } } });
+    if (inModule === 0) {
+      await db.conceptContext.updateMany({
+        where: { conceptId, moduleId, ...LIVE },
+        data: { deletedAt: now, deviceId },
+      });
+      await db.sectionMention.deleteMany({ where: { conceptId, section: { document: { moduleId } } } });
+    }
+    if ((await db.moduleTerm.count({ where: users })) === 0) {
+      await db.concept.update({ where: { id: conceptId }, data: { deletedAt: now, deviceId } });
+    }
+  }
+
   /** Swaps position with the previous or next sibling. */
   async function moveRow(
     kind: "node" | "term",
@@ -546,10 +566,36 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
           return fail(c, error);
         }
       })
+      .post("/terms/:termId/dismiss", async (c) => {
+        try {
+          // Dismissing keeps the proposal as rejected, so extraction does not propose it again.
+          const term = await termOf(c.req.param("termId"));
+          if (!term.suggested) return c.json<ApiError>({ error: "not_a_suggestion" }, 400);
+          await db.moduleTerm.update({ where: { id: term.id }, data: { deletedAt: new Date(), deviceId } });
+          return c.json<ModuleDetail>(await loadDetail(term.outlineNode.moduleId));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
       .delete("/terms/:termId", async (c) => {
         try {
-          const term = await termOf(c.req.param("termId"));
-          await db.moduleTerm.update({ where: { id: term.id }, data: { deletedAt: new Date(), deviceId } });
+          // Deleting removes the term for good, also from the dismissed list, and with it what
+          // extraction stored for it, unless another term still uses the concept.
+          const term = await db.moduleTerm.findFirst({
+            where: {
+              id: c.req.param("termId"),
+              OR: [{ deletedAt: null }, { suggested: true }],
+              outlineNode: { ...LIVE, module: LIVE },
+            },
+            include: { outlineNode: true },
+          });
+          if (!term) throw new NotFound("term_not_found");
+          const now = new Date();
+          await db.moduleTerm.update({
+            where: { id: term.id },
+            data: { deletedAt: term.deletedAt ?? now, suggested: false, deviceId },
+          });
+          if (term.conceptId) await dropUnusedConcept(term.conceptId, term.outlineNode.moduleId, now);
           return c.json<ModuleDetail>(await loadDetail(term.outlineNode.moduleId));
         } catch (error) {
           return fail(c, error);

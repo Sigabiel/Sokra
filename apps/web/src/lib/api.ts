@@ -73,6 +73,8 @@ export const api = {
     request<ModuleDetail>(`/modules/outline/${nodeId}/terms`, { method: "POST", body }),
   updateTerm: (termId: string, body: TermUpdate) =>
     request<ModuleDetail>(`/modules/terms/${termId}`, { method: "PATCH", body }),
+  dismissTerm: (termId: string) =>
+    request<ModuleDetail>(`/modules/terms/${termId}/dismiss`, { method: "POST" }),
   deleteTerm: (termId: string) => request<ModuleDetail>(`/modules/terms/${termId}`, { method: "DELETE" }),
   providers: () => request<ProviderStatus[]>("/settings/providers"),
   updateProvider: (id: ProviderId, body: ProviderUpdate) =>
