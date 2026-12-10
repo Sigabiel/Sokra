@@ -1,4 +1,4 @@
-import type { SessionVisual } from "@sokra/shared";
+import { type SessionVisual, VISUAL_KIT } from "@sokra/shared";
 import { ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
@@ -22,13 +22,20 @@ const CSP = [
   '">',
 ].join("");
 
-/** Puts the CSP first in <head>, so it applies before any of the model's markup. */
+/** Escapes the kit for an inline <script>: it must not end the element early. */
+const KIT = `<script>${VISUAL_KIT.split("</").join("<\\/")}</script>`;
+
+/**
+ * Puts the CSP first in <head>, so it applies before any of the model's markup, followed by the
+ * drawing kit (`window.Sokra`) the visual model is told to use.
+ */
 export function visualDocument(html: string): string {
+  const prelude = `${CSP}${KIT}`;
   const head = /<head[^>]*>/i.exec(html);
-  if (head) return html.replace(head[0], `${head[0]}${CSP}`);
+  if (head) return html.replace(head[0], () => `${head[0]}${prelude}`);
   const root = /<html[^>]*>/i.exec(html);
-  if (root) return html.replace(root[0], `${root[0]}<head>${CSP}</head>`);
-  return `<!doctype html><html><head>${CSP}</head><body>${html}</body></html>`;
+  if (root) return html.replace(root[0], () => `${root[0]}<head>${prelude}</head>`);
+  return `<!doctype html><html><head>${prelude}</head><body>${html}</body></html>`;
 }
 
 export function VisualFrame({ visual }: { visual: SessionVisual }) {

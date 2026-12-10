@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { SessionVisual } from "@sokra/shared";
+import { type SessionVisual, VISUAL_KIT_API } from "@sokra/shared";
 import { z } from "zod";
 import { outputLanguage } from "../ai/language.ts";
 import { type AiContext, generateFor } from "../ai/run.ts";
@@ -7,7 +7,7 @@ import { parseJsonObject } from "../ingest/structure.ts";
 import { agentLanguage } from "../settings/store.ts";
 
 /** Generation takes seconds to a minute; past this the tutor's turn ends without the visual. */
-const TIMEOUT_MS = 120_000;
+const TIMEOUT_MS = 180_000;
 const MAX_HTML = 60_000;
 
 /**
@@ -19,19 +19,37 @@ explaining a concept from a university course and asks you for a visual that sup
 
 Output rules:
 - Return one complete document: <!doctype html>, <html>, <head> with <style>, <body>. Inline <script>
-  with plain vanilla JS when interactivity helps. No external resources of any kind: no CDN scripts,
-  no web fonts, no remote images, no fetch/XHR. Inline SVG and data: URIs are fine.
-- Fill the viewport: html, body and the stage use 100% width and height, no scrolling. Design it to
-  look right from 480x360 up to 1200x900; use relative units and keep the layout breathing.
-- Colors: ink #1A1C19, muted #5E6259, line #DEDAD0, accent #0B6E69, accent-soft #D8EEEA,
-  highlight #8A5A00, surface #F7F5F0, raised #FFFFFF. Font: "IBM Plex Sans", system-ui, sans-serif.
-- Make it interactive when that helps: a range slider to change a parameter, a button to step through
-  a process, hover states, animated transitions. Label controls and make them keyboard reachable.
+  with plain vanilla JS. No external resources of any kind: no CDN scripts, no web fonts, no remote
+  images, no fetch/XHR.
+- Fill the viewport: html and body at 100% width and height, no scrolling. A column layout works well:
+  title row, controls row, then the drawing area with flex: 1 and min-height: 0. Design for 480x360 up
+  to 1200x900.
+- Background #F7F5F0, text #1A1C19, font "IBM Plex Sans", system-ui, sans-serif. No drop shadows, no
+  decoration. Do not repeat the title as a heading if the space is tight; the app shows title and caption.
+- Make it interactive when that helps: a slider for the parameter the tutor talks about, buttons for
+  telling values or steps. Animate only if motion is the point.
 - No alert, prompt or confirm, no navigation, no localStorage, no external links.
-- Draw the actual thing (plot, diagram, geometry, formula), not a paragraph of text. Use big labels,
-  a clear focus, and only the elements that carry meaning. No decoration, no drop shadows.
-- Use the course's notation. Formulas as plain text or SVG text (no KaTeX available).
-- No exclamation marks, no emojis. Keep the document under 15 KB.
+- Use the course's notation. Formulas as text with sub- and superscripts (no KaTeX available).
+- No exclamation marks, no emojis. Keep the document under 20 KB.
+
+${VISUAL_KIT_API}
+
+How to get the geometry right:
+- Put the whole scene in one function draw(params) that calls stage.clear() and then computes every
+  point from the parameters with Sokra.polar and the physics or math formulas. No hard-coded coordinates
+  for anything that depends on a parameter.
+- Before writing code, decide the coordinate system and write down, as a comment, every direction as an
+  angle in the kit's convention (0 = right, 90 = up). Example for refraction at a horizontal interface
+  y = 0, glass below (y < 0), air above, normal along the y axis: the incoming ray travels up toward the
+  origin and arrives from the lower left, so it starts at polar(L, 270 - θi) and ends at the origin; the
+  reflected ray leaves the origin into the glass at angle 270 + θi; the refracted ray leaves into the air
+  at angle 90 - θt. Angles of incidence and refraction are measured from the normal, not the surface.
+- Arrows point the way things move: from the source toward the interface, and away from it after.
+- Angle arcs go between the two lines they measure (use Sokra.between), labelled with their symbol.
+- Labels never sit on a line: use stage.labelLine or label with away. Keep labels short.
+- Show the computed values (e.g. "θ_t = 70,0°") next to the controls, formatted with Sokra.fmt.
+- Then check the scene for one parameter value by hand: does each arrow start and end where it should,
+  does each drawn angle match its value, is anything outside the coordinate range?
 
 Answer with one JSON object and nothing else, no prose, no code fences:
 {"title": string, "caption": string, "html": string}
@@ -91,7 +109,9 @@ export async function generateVisual(
   const result = await generateFor(ctx, purpose, "visual", {
     system: `${VISUAL_PROMPT}\n\n${outputLanguage(language)} This applies to title, caption and every label.`,
     prompt,
-    maxOutputTokens: 16_000,
+    // Geometry needs thinking: without it models draw plausible-looking scenes with wrong angles.
+    reasoning: "medium",
+    maxOutputTokens: 48_000,
     abortSignal: signal
       ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)])
       : AbortSignal.timeout(TIMEOUT_MS),

@@ -323,6 +323,8 @@ describe("visuals", () => {
     expect(update).toMatchObject({ index: 0, activity: { visual: { title: "Gradient field" } } });
     expect(visualPrompt).toContain("Contour lines of f(x,y)");
     expect(visualPrompt).toContain("Chapter: 2.2 The gradient");
+    // The visual model is told to draw with the kit that the web app injects.
+    expect(visualPrompt).toContain("Sokra.stage(target");
 
     const reloaded = await json<SessionDetail>(await send("GET", `/sessions/${session.id}`));
     const stored = reloaded.messages[1]?.activity[0];
