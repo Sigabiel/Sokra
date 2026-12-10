@@ -1,5 +1,5 @@
 import type { ModelPurpose, ModelSpec, ModelTestResult } from "@sokra/shared";
-import { generateText, type LanguageModel, type ModelMessage } from "ai";
+import { type CallSettings, generateText, type LanguageModel, type ModelMessage } from "ai";
 import type { DataContext } from "../db.ts";
 import type { UsagePurpose } from "../generated/prisma/enums.ts";
 import type { SettingsStore } from "../settings/store.ts";
@@ -25,21 +25,27 @@ export function chosenModel(ctx: AiContext, purpose: ModelPurpose): ModelSpec {
 }
 
 /**
- * One text generation with the model chosen for `purpose`, logged to the usage log.
- * Sessions, cards and ingestion build on this in later milestones.
+ * A generation with the model chosen for `purpose`, logged to the usage log. `maxOutputTokens` caps
+ * text and reasoning together, so `reasoning` is set to `"none"` by default: a thinking model that
+ * is free to think spends the whole budget on reasoning and returns no text at all.
  */
 export async function generateFor(
   ctx: AiContext,
   purpose: Exclude<ModelPurpose, "voice">,
   logAs: UsagePurpose,
-  request: { system?: string; maxOutputTokens?: number } & (
-    | { prompt: string }
-    | { messages: ModelMessage[] }
-  ),
+  request: {
+    system?: string;
+    maxOutputTokens?: number;
+    reasoning?: CallSettings["reasoning"];
+  } & ({ prompt: string } | { messages: ModelMessage[] }),
 ) {
   const spec = chosenModel(ctx, purpose);
   const started = performance.now();
-  const result = await generateText({ model: ctx.model(spec), ...request });
+  const result = await generateText({
+    model: ctx.model(spec),
+    reasoning: "none",
+    ...request,
+  });
   const inputTokens = result.usage.inputTokens ?? 0;
   const outputTokens = result.usage.outputTokens ?? 0;
   const costUsd = await recordUsage(ctx, ctx.settings, ctx.prices, {
@@ -52,6 +58,7 @@ export async function generateFor(
   return {
     spec,
     text: result.text,
+    finishReason: result.finishReason,
     ms: Math.round(performance.now() - started),
     inputTokens,
     outputTokens,

@@ -29,22 +29,33 @@ export interface ExtractionStatus {
   error: string | null;
 }
 
+/** Text as the answer has it, cut to what the database and the UI expect instead of rejecting it. */
+const capped = (max: number) =>
+  z
+    .string()
+    .trim()
+    .transform((s) => s.slice(0, max));
+/** A list from the answer, cut to `max` entries for the same reason. */
+const atMost = <T extends z.ZodTypeAny>(item: T, max: number) =>
+  z
+    .array(item)
+    .transform((items) => items.slice(0, max))
+    .optional();
+
 const proposalSchema = z.object({
-  lang: z.string().min(2).max(12).optional(),
-  concepts: z
-    .array(
-      z.object({
-        name: z.string().trim().min(1).max(120),
-        aliases: z.array(z.string().trim().min(1).max(120)).max(10).optional(),
-        definition: z.string().trim().max(400).optional(),
-        inContext: z.string().trim().max(1200).optional(),
-        notation: z.string().trim().max(200).nullish(),
-        sections: z.array(z.number().int()).max(50).optional(),
-        examRelevant: z.boolean().optional(),
-        existing: z.string().trim().max(120).nullish(),
-      }),
-    )
-    .max(40),
+  lang: capped(12).optional(),
+  concepts: z.array(
+    z.object({
+      name: capped(120),
+      aliases: atMost(capped(120), 10),
+      definition: capped(400).optional(),
+      inContext: capped(1200).optional(),
+      notation: capped(200).nullish(),
+      sections: atMost(z.number().int(), 50),
+      examRelevant: z.boolean().optional(),
+      existing: capped(120).nullish(),
+    }),
+  ),
 });
 export type Proposal = z.infer<typeof proposalSchema>["concepts"][number];
 
@@ -92,14 +103,14 @@ export function extractionPrompt(
   ].join("\n\n");
 }
 
-/** Validates a model answer; drops concepts with duplicate names. Null when unusable. */
+/** Validates a model answer; drops concepts without a name and ones with duplicate names. */
 export function parseProposals(text: string): { lang: string | null; concepts: Proposal[] } | null {
   const parsed = proposalSchema.safeParse(parseJsonObject(text));
   if (!parsed.success) return null;
   const seen = new Set<string>();
   const concepts = parsed.data.concepts.filter((c) => {
     const key = c.name.toLowerCase();
-    if (seen.has(key)) return false;
+    if (!key || seen.has(key)) return false;
     seen.add(key);
     return true;
   });
@@ -224,7 +235,13 @@ export class ConceptExtractor {
         }),
       });
       const parsed = parseProposals(result.text);
-      if (!parsed) throw new Error(`Unusable answer for chapter ${chapter.number}`);
+      if (!parsed) {
+        throw new Error(
+          result.finishReason === "length"
+            ? `The model ran out of output budget on chapter ${chapter.number} before answering.`
+            : `The model's answer for chapter ${chapter.number} was not the expected JSON.`,
+        );
+      }
 
       const byName = new Map<string, string>();
       for (const c of known) {
@@ -254,7 +271,7 @@ export class ConceptExtractor {
           const concept = await db.concept.create({
             data: {
               name: p.name,
-              aliases: p.aliases ?? [],
+              aliases: (p.aliases ?? []).filter(Boolean),
               shortDefinition: p.definition ?? "",
               lang: parsed.lang ?? "und",
               deviceId,

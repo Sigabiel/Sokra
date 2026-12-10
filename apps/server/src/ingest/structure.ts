@@ -145,13 +145,46 @@ export function structurePrompt(slides: SlideInfo[], outline: string[]): string 
   return `${STRUCTURE_PROMPT.replace("{outline}", outlineHint)}\n\nSlides:\n${list}`;
 }
 
+/**
+ * Whether the backslash at `index` starts a JSON escape the model meant, rather than a LaTeX command
+ * it forgot to escape. `\omega`, `\frac` and `\mathbf` are not escapes at all; `\theta` and `\beta`
+ * would silently become a tab or a backspace, so a control-character escape only counts when no
+ * letter follows it.
+ */
+function isEscape(body: string, index: number): boolean {
+  const next = body[index + 1];
+  if (next === undefined) return false;
+  if (next === '"' || next === "\\" || next === "/" || next === "n" || next === "r") return true;
+  if (next === "u") return /^[0-9a-fA-F]{4}$/.test(body.slice(index + 2, index + 6));
+  return "tbf".includes(next) && !/[a-zA-Z]/.test(body[index + 2] ?? " ");
+}
+
+/** Doubles every backslash the model left unescaped, so LaTeX survives instead of turning into junk. */
+function escapeLatex(body: string): string {
+  let out = "";
+  for (let i = 0; i < body.length; i++) {
+    const char = body[i];
+    if (char !== "\\") {
+      out += char;
+    } else if (isEscape(body, i)) {
+      // Copy the escape whole, so a correct `\\` is not turned into three backslashes.
+      out += body.slice(i, i + 2);
+      i++;
+    } else {
+      out += "\\\\";
+    }
+  }
+  return out;
+}
+
 /** Pulls the first JSON object out of a model answer (which may wrap it in a code fence). */
 export function parseJsonObject(text: string): unknown {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start < 0 || end <= start) return null;
+  const body = text.slice(start, end + 1);
   try {
-    return JSON.parse(text.slice(start, end + 1));
+    return JSON.parse(escapeLatex(body));
   } catch {
     return null;
   }

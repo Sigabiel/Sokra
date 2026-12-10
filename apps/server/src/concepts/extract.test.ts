@@ -15,6 +15,7 @@ let extractor: ConceptExtractor;
 let app: ReturnType<typeof createApp>;
 let moduleId: string;
 const prompts: string[] = [];
+const reasoning: unknown[] = [];
 
 /** Answers every chapter with the same two concepts, one of them a term the outline already has. */
 const ANSWER = {
@@ -71,6 +72,7 @@ beforeAll(async () => {
     new MockLanguageModelV4({
       doGenerate: async (options) => {
         prompts.push(JSON.stringify(options.prompt));
+        reasoning.push(options.reasoning);
         return {
           content: [{ type: "text", text: `\`\`\`json\n${JSON.stringify(ANSWER)}\n\`\`\`` }],
           finishReason: { unified: "stop", raw: "stop" },
@@ -164,6 +166,8 @@ describe("concept extraction", () => {
         .map((t) => t.label),
     ).toEqual(["Metric"]);
     expect(prompts.at(-1)).toContain("Rejected:\\n- Gradient");
+    // A thinking model that is let loose spends the whole budget on reasoning and answers nothing.
+    expect(reasoning.at(-1)).toBe("none");
   });
 });
 
@@ -190,5 +194,35 @@ describe("prompt and answer", () => {
     expect(parseProposals("Sorry.")).toBeNull();
     expect(parseProposals('{"concepts":[{"title":"x"}]}')).toBeNull();
     expect(parseProposals('{"concepts":[]}')).toEqual({ lang: null, concepts: [] });
+  });
+
+  it("cuts over-long fields instead of dropping the whole chapter", () => {
+    const answer = {
+      lang: "en",
+      concepts: [
+        {
+          name: " Reflection ",
+          aliases: Array.from({ length: 14 }, (_, i) => `alias ${i}`),
+          definition: "d".repeat(500),
+          inContext: "c".repeat(1500),
+          notation: `$${"n".repeat(400)}$`,
+          sections: [1],
+        },
+        { name: "   " },
+      ],
+    };
+    const parsed = parseProposals(JSON.stringify(answer));
+    expect(parsed?.concepts).toHaveLength(1);
+    const [concept] = parsed?.concepts ?? [];
+    expect(concept?.name).toBe("Reflection");
+    expect(concept?.aliases).toHaveLength(10);
+    expect(concept?.definition).toHaveLength(400);
+    expect(concept?.inContext).toHaveLength(1200);
+    expect(concept?.notation).toHaveLength(200);
+  });
+
+  it("reads an answer that left LaTeX unescaped", () => {
+    const text = 'Here it is:\n```json\n{"concepts":[{"name":"Gradient","inContext":"$\\omega_o$"}]}\n```';
+    expect(parseProposals(text)?.concepts[0]?.inContext).toBe("$\\omega_o$");
   });
 });
