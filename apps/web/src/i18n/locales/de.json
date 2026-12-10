@@ -363,6 +363,7 @@
   "session.btw.note": "Für kleine Fragen zwischendurch. Öffnet keine Seiten, lässt den Hauptchat unverändert und wird nicht gespeichert.",
   "session.btw.placeholder": "In dieser Zwischenfrage fragen…",
   "session.btw.close": "Zwischenfrage schließen",
+  "session.btw.resize": "Höhe der Zwischenfrage ändern",
   "session.fork.badge": "Fork",
   "session.fork.original": "Session öffnen, aus der diese kopiert wurde",
   "session.action.edit": "Bearbeiten",
@@ -370,7 +371,7 @@
   "session.action.forkHere": "Ab hier forken",
   "session.edit.note": "Die Nachrichten darunter werden ersetzt.",
   "session.rewind.title": "Zu dieser Antwort zurückspringen?",
-  "session.rewind.body": "{count, plural, one {# spätere Nachricht wird} other {# spätere Nachrichten werden}} gelöscht. Mit „Ab hier forken“ behältst du sie in einer Kopie.",
+  "session.rewind.body": "{count, plural, one {# spätere Nachricht wird} other {# spätere Nachrichten werden}} gelöscht. Deine nächste Nachricht kommt zurück ins Eingabefeld. Mit „Ab hier forken“ behältst du alles in einer Kopie.",
   "session.rewind.confirm": "Zurückspringen",
   "outline.learn": "Lernen",
   "outline.learnChapter": "Session zu {chapter} starten"

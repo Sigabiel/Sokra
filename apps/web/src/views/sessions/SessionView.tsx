@@ -108,7 +108,7 @@ function SessionContent({ session }: { session: SessionDetail }) {
   const [source, setSource] = useState<SourceView | null>(session.source);
 
   return (
-    <div className="flex h-svh min-h-0">
+    <div className="flex h-svh min-h-0 overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col gap-4 p-6">
         <header className="flex items-center gap-3">
           <SidebarTrigger className="-ml-2 md:hidden" />

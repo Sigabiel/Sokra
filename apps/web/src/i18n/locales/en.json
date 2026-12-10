@@ -363,6 +363,7 @@
   "session.btw.note": "For small questions in between. It opens no pages, leaves the main chat as it is and is not saved.",
   "session.btw.placeholder": "Ask in this side question…",
   "session.btw.close": "Close side question",
+  "session.btw.resize": "Resize the side question",
   "session.fork.badge": "Fork",
   "session.fork.original": "Open the session this was copied from",
   "session.action.edit": "Edit",
@@ -370,7 +371,7 @@
   "session.action.forkHere": "Fork from here",
   "session.edit.note": "Messages below this one are replaced.",
   "session.rewind.title": "Rewind to this answer?",
-  "session.rewind.body": "{count, plural, one {# later message is} other {# later messages are}} deleted. Fork from here keeps them in a copy.",
+  "session.rewind.body": "{count, plural, one {# later message is} other {# later messages are}} deleted. Your next message goes back into the input. Fork from here keeps everything in a copy.",
   "session.rewind.confirm": "Rewind",
   "outline.learn": "Learn",
   "outline.learnChapter": "Start a session on {chapter}"

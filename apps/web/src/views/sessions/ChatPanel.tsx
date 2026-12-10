@@ -291,6 +291,13 @@ interface AsideTurn {
 }
 
 /** The /btw side conversation: floats over the chat, never touches the sources or the transcript. */
+const ASIDE_HEIGHT_KEY = "sokra.session.asideHeight";
+const ASIDE_MIN = 160;
+
+/**
+ * The /btw side conversation: floats over the bottom of the chat, never touches the sources or the
+ * transcript. Its top edge can be dragged to make it taller.
+ */
 function AsidePanel({
   turns,
   pending,
@@ -301,17 +308,61 @@ function AsidePanel({
   onClose: () => void;
 }) {
   const t = useT();
-  const end = useRef<HTMLDivElement>(null);
-  const scrollKey = `${turns.length}:${pending?.text.length ?? 0}`;
+  const panel = useRef<HTMLElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; height: number } | null>(null);
+  // Fits its content until the learner drags it; from then on it keeps the dragged height.
+  const [height, setHeight] = useState<number | null>(
+    () => Number(localStorage.getItem(ASIDE_HEIGHT_KEY)) || null,
+  );
+  const maxHeight = () => (panel.current?.parentElement?.clientHeight ?? 600) - 16;
+  const resize = (h: number) => {
+    const next = Math.round(Math.min(Math.max(ASIDE_MIN, h), Math.max(ASIDE_MIN, maxHeight())));
+    setHeight(next);
+    localStorage.setItem(ASIDE_HEIGHT_KEY, String(next));
+  };
+  const scrollKey = `${turns.length}:${pending?.text.length ?? 0}:${pending ? 1 : 0}`;
   useEffect(() => {
-    if (scrollKey) end.current?.scrollIntoView({ block: "end" });
+    const el = scroller.current;
+    if (scrollKey && el) el.scrollTop = el.scrollHeight;
   }, [scrollKey]);
   return (
     <section
-      className="flex max-h-[55%] min-h-0 flex-col rounded-lg border border-primary/30 bg-card shadow-lg"
+      ref={panel}
+      className="absolute right-3 bottom-3 left-3 z-20 flex min-h-0 flex-col rounded-lg border border-primary/30 bg-card shadow-xl"
+      style={height ? { height, maxHeight: "calc(100% - 1rem)" } : { maxHeight: "60%" }}
       aria-label={t("session.btw.title")}
       data-testid="aside-panel"
     >
+      {/* biome-ignore lint/a11y/useSemanticElements: a focusable splitter has no native element */}
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label={t("session.btw.resize")}
+        aria-valuenow={height ?? undefined}
+        tabIndex={0}
+        data-testid="aside-resize"
+        className="group absolute inset-x-0 -top-1.5 z-10 flex h-3 cursor-row-resize justify-center outline-none"
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { y: e.clientY, height: panel.current?.offsetHeight ?? ASIDE_MIN };
+        }}
+        onPointerMove={(e) => {
+          if (drag.current) resize(drag.current.height + drag.current.y - e.clientY);
+        }}
+        onPointerUp={() => {
+          drag.current = null;
+        }}
+        onKeyDown={(e) => {
+          const current = panel.current?.offsetHeight ?? ASIDE_MIN;
+          if (e.key === "ArrowUp") resize(current + 40);
+          else if (e.key === "ArrowDown") resize(current - 40);
+          else return;
+          e.preventDefault();
+        }}
+      >
+        <span className="mt-1 h-1 w-10 rounded-full bg-border transition-colors group-hover:bg-primary group-focus-visible:bg-primary" />
+      </div>
       <header className="flex items-start gap-2 border-b px-3 py-2">
         <MessageCircleQuestion aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -328,7 +379,7 @@ function AsidePanel({
           <X />
         </Button>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+      <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto px-3 py-3">
         <ol className="flex flex-col gap-3">
           {turns.map((turn, i) =>
             turn.role === "user" ? (
@@ -348,9 +399,20 @@ function AsidePanel({
               <UserBubble text={pending.user.text} className="max-w-[90%]" />
             </li>
           )}
-          {pending && <PendingAnswer pending={pending} />}
+          {pending && (
+            <li className="flex flex-col gap-1" data-testid="aside-pending">
+              <Activity activity={pending.activity} />
+              {pending.text ? (
+                <Markdown text={pending.text} />
+              ) : (
+                <LoaderCircle
+                  aria-label={t("session.thinking")}
+                  className="size-4 animate-spin text-primary"
+                />
+              )}
+            </li>
+          )}
         </ol>
-        <div ref={end} />
       </div>
     </section>
   );
@@ -375,13 +437,14 @@ export function ChatPanel({
   const [selected, setSelected] = useState(0);
   const abort = useRef<AbortController | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const busy = pending !== null || Boolean(aside?.pending);
 
-  // Keep the newest text in view while the answer streams in.
+  // Keep the newest text in view while the answer streams in. Only the chat scrolls, never the page.
   const scrollKey = `${session.messages.length}:${pending?.text.length ?? 0}:${pending?.activity.length ?? 0}`;
   useEffect(() => {
-    if (scrollKey) end.current?.scrollIntoView({ block: "end" });
+    const el = scroller.current;
+    if (scrollKey && el) el.scrollTop = el.scrollHeight;
   }, [scrollKey]);
 
   const showError = (e: unknown, signal?: AbortSignal) => {
@@ -551,7 +614,7 @@ export function ChatPanel({
 
   return (
     <aside
-      className="relative flex min-h-0 shrink-0 flex-col bg-card"
+      className="relative flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-card"
       style={{ width }}
       aria-label={t("session.chat")}
     >
@@ -572,25 +635,24 @@ export function ChatPanel({
           </Link>
         )}
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-        {session.messages.length === 0 && !pending && (
-          <p className="text-muted-foreground">{t("session.start", { topic: session.title })}</p>
-        )}
-        <ol className="flex flex-col gap-5">
-          {session.messages.map((m) => (
-            <Message key={m.id} message={m} actions={actions} />
-          ))}
-          {pending?.user && <Message message={pending.user} actions={null} />}
-          {pending && <PendingAnswer pending={pending} />}
-        </ol>
-        {error && (
-          <p className="mt-4 type-small text-rate-again" role="alert">
-            {t("session.error", { message: error })}
-          </p>
-        )}
-        <div ref={end} />
-      </div>
-      <footer className="flex max-h-[70%] min-h-0 flex-col gap-2 border-t p-4">
+      <div className="relative min-h-0 flex-1">
+        <div ref={scroller} className="relative h-full overflow-y-auto px-5 py-4">
+          {session.messages.length === 0 && !pending && (
+            <p className="text-muted-foreground">{t("session.start", { topic: session.title })}</p>
+          )}
+          <ol className="flex flex-col gap-5">
+            {session.messages.map((m) => (
+              <Message key={m.id} message={m} actions={actions} />
+            ))}
+            {pending?.user && <Message message={pending.user} actions={null} />}
+            {pending && <PendingAnswer pending={pending} />}
+          </ol>
+          {error && (
+            <p className="mt-4 type-small text-rate-again" role="alert">
+              {t("session.error", { message: error })}
+            </p>
+          )}
+        </div>
         {aside && (
           <AsidePanel
             turns={aside.turns}
@@ -601,6 +663,8 @@ export function ChatPanel({
             }}
           />
         )}
+      </div>
+      <footer className="flex flex-col gap-2 border-t p-4">
         {!session.available && (
           <p className="type-small text-muted-foreground">
             {t("session.noModel")}{" "}
@@ -681,7 +745,19 @@ export function ChatPanel({
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                if (rewindTo) void rewind(rewindTo, true).catch((e) => showError(e));
+                if (rewindTo) {
+                  // The learner's next message comes back into the input, so nothing typed is lost.
+                  const index = session.messages.findIndex((m) => m.id === rewindTo.id);
+                  const next = session.messages.slice(index + 1).find((m) => m.role === "user");
+                  void rewind(rewindTo, true)
+                    .then(() => {
+                      if (next) {
+                        setDraft(next.text);
+                        input.current?.focus();
+                      }
+                    })
+                    .catch((e) => showError(e));
+                }
                 setRewindTo(null);
               }}
             >
