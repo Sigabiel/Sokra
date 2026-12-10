@@ -4,8 +4,9 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Check, LoaderCircle, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useIntl } from "react-intl";
-import { Markdown } from "@/components/Markdown.tsx";
+import { Combobox, type ComboboxOption } from "@/components/Combobox.tsx";
 import { MathText } from "@/components/MathText.tsx";
+import { MathEditor } from "@/components/math-editor/MathEditor.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
 import {
   AlertDialog,
@@ -20,7 +21,6 @@ import {
 import { Button } from "@/components/ui/button.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
@@ -31,19 +31,20 @@ const NONE = "none";
 /** Placeholder id for a card that is being written by hand and not saved yet. */
 const NEW = "new";
 
-/** Concepts of a module's terms, for binding a card to one. */
-function moduleConcepts(module: ModuleDetail | undefined): { id: string; label: string }[] {
-  const seen = new Map<string, string>();
-  const walk = (nodes: OutlineNodeDto[]) => {
-    for (const node of nodes) {
+/** Concepts of a module's terms, grouped by top-level chapter, for binding a card to one. */
+function moduleConcepts(module: ModuleDetail | undefined): ComboboxOption[] {
+  const seen = new Map<string, ComboboxOption>();
+  const walk = (nodes: OutlineNodeDto[], chapter: string | null) => {
+    nodes.forEach((node, i) => {
+      const group = chapter ?? `${i + 1} ${node.title}`;
       for (const term of node.terms)
         if (term.conceptId && term.goal !== "reference" && !seen.has(term.conceptId))
-          seen.set(term.conceptId, term.label);
-      walk(node.children);
-    }
+          seen.set(term.conceptId, { value: term.conceptId, label: term.label, group });
+      walk(node.children, group);
+    });
   };
-  if (module) walk(module.outline);
-  return [...seen].map(([id, label]) => ({ id, label }));
+  if (module) walk(module.outline, null);
+  return [...seen.values()];
 }
 
 /** Review and edit cards: proposals from a session, or all cards of a module. Nothing is saved without the learner. */
@@ -258,8 +259,8 @@ function CardEditor({
     enabled: Boolean(moduleId),
   });
   const concepts = moduleConcepts(module.data);
-  if (card?.conceptId && card.conceptName && !concepts.some((c) => c.id === card.conceptId))
-    concepts.unshift({ id: card.conceptId, label: card.conceptName });
+  if (card?.conceptId && card.conceptName && !concepts.some((c) => c.value === card.conceptId))
+    concepts.unshift({ value: card.conceptId, label: card.conceptName });
 
   useEffect(() => {
     setFront(card?.front ?? "");
@@ -300,38 +301,38 @@ function CardEditor({
       <div className="flex flex-col gap-4 p-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="card-front">{t("cards.front")}</Label>
-          <Textarea id="card-front" value={front} onChange={(e) => setFront(e.target.value)} rows={2} />
+          <MathEditor
+            id="card-front"
+            label={t("cards.front")}
+            value={front}
+            onChange={setFront}
+            placeholder={t("editCards.frontPlaceholder")}
+            className="min-h-16 text-lg"
+          />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="card-back">{t("cards.back")}</Label>
-          <Textarea id="card-back" value={back} onChange={(e) => setBack(e.target.value)} rows={4} />
+          <MathEditor
+            id="card-back"
+            label={t("cards.back")}
+            value={back}
+            onChange={setBack}
+            placeholder={t("editCards.backPlaceholder")}
+            className="min-h-28"
+          />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="card-concept">{t("cards.concept")}</Label>
-          <Select value={conceptId ?? NONE} onValueChange={(v) => setConceptId(v === NONE ? null : v)}>
-            <SelectTrigger id="card-concept" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>{t("cards.noConcept")}</SelectItem>
-              {concepts.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Combobox
+            id="card-concept"
+            value={conceptId ?? NONE}
+            onChange={(v) => setConceptId(v === NONE ? null : v)}
+            options={[{ value: NONE, label: t("cards.noConcept") }, ...concepts]}
+            searchPlaceholder={t("cards.searchConcept")}
+            className="w-full"
+          />
         </div>
-        <div className="flex flex-col gap-2 rounded-md bg-muted px-4 py-3">
-          <span className="type-label text-muted-foreground">{t("editCards.preview")}</span>
-          <div className="type-reading">
-            <Markdown text={front || "…"} />
-          </div>
-          <hr />
-          <div className="type-reading">
-            <Markdown text={back || "…"} />
-          </div>
-        </div>
+        <p className="type-small text-muted-foreground">{t("mathEditor.howTo")}</p>
         {card && (
           <p className="type-small text-muted-foreground">
             {card.sessionId && card.sessionTitle && (

@@ -1,8 +1,8 @@
 import type { DocumentDetail, SectionDto, SectionUpdate } from "@sokra/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
+import { Combobox } from "@/components/Combobox.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 
@@ -89,26 +89,17 @@ export function SectionList({ doc, outline, onPage }: Props) {
                 </ul>
               )}
               {doc.moduleId && (
-                <Select
+                <Combobox
                   value={s.outlineNodeId ?? UNLINKED}
-                  onValueChange={(v) => update.mutate({ id: s.id, outlineNodeId: v === UNLINKED ? null : v })}
-                >
-                  <SelectTrigger
-                    size="sm"
-                    className="w-full"
-                    aria-label={t("material.sections.linkFor", { section: s.title })}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={UNLINKED}>{t("material.sections.unlinked")}</SelectItem>
-                    {outline.map((node) => (
-                      <SelectItem key={node.id} value={node.id}>
-                        {node.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  onChange={(v) => update.mutate({ id: s.id, outlineNodeId: v === UNLINKED ? null : v })}
+                  options={[
+                    { value: UNLINKED, label: t("material.sections.unlinked") },
+                    ...outline.map((node) => ({ value: node.id, label: node.label })),
+                  ]}
+                  searchPlaceholder={t("combobox.searchChapter")}
+                  className="h-8 w-full"
+                  aria-label={t("material.sections.linkFor", { section: s.title })}
+                />
               )}
             </li>
           );

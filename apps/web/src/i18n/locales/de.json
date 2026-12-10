@@ -446,7 +446,6 @@
   "editCards.card": "Karte",
   "editCards.nothingSaved": "Nichts wird ohne dich gespeichert",
   "editCards.editor": "Karte bearbeiten",
-  "editCards.preview": "Vorschau",
   "editCards.dueOn": "fällig am {date}",
   "editCards.discard": "Verwerfen",
   "editCards.accept": "Übernehmen",
@@ -486,5 +485,18 @@
   "hub.recentSessions": "Letzte Sessions",
   "overview.fromSessions": "Karten aus Sessions",
   "overview.noSessions": "Noch keine Session mit Gespräch. Karten entstehen aus dem, was du mit dem Tutor besprochen hast.",
-  "overview.showCards": "Karten anzeigen"
+  "overview.showCards": "Karten anzeigen",
+  "mathEditor.latex": "LaTeX-Quelltext",
+  "mathEditor.inline": "Im Text",
+  "mathEditor.block": "Als Block",
+  "mathEditor.hint": "Enter schließt, Alt+B wechselt",
+  "mathEditor.done": "Fertig",
+  "mathEditor.howTo": "$$ tippen für eine Formel. Klick auf eine Formel, um sie zu bearbeiten.",
+  "editCards.frontPlaceholder": "Frage",
+  "editCards.backPlaceholder": "Antwort",
+  "combobox.search": "Suchen …",
+  "combobox.empty": "Nichts gefunden.",
+  "combobox.searchChapter": "Kapitel suchen …",
+  "combobox.searchModel": "Modelle suchen …",
+  "cards.searchConcept": "Konzepte suchen …"
 }
