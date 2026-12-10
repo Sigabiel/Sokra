@@ -1,9 +1,17 @@
 import { existsSync, readFileSync } from "node:fs";
-import type { ApiError, DocumentDetail, DocumentSummary, SearchHit, SectionDto } from "@sokra/shared";
+import type {
+  ApiError,
+  DocumentDetail,
+  DocumentSummary,
+  PageHighlight,
+  SearchHit,
+  SectionDto,
+} from "@sokra/shared";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { AiContext } from "../ai/run.ts";
 import { blobPath, pageImagePath, writeBlob } from "../ingest/blobs.ts";
+import { highlightOnPage } from "../ingest/highlight.ts";
 import type { IngestQueue } from "../ingest/queue.ts";
 import { searchSections } from "../ingest/search.ts";
 
@@ -170,6 +178,14 @@ export function documentRoutes(ctx: AiContext, queue: IngestQueue) {
         "content-type": "image/png",
         "cache-control": "max-age=3600",
       });
+    })
+    .get("/:id/pages/:page/highlight", async (c) => {
+      const page = Number(c.req.param("page"));
+      const quote = (c.req.query("q") ?? "").slice(0, 600);
+      const doc = await find(c.req.param("id"));
+      if (!doc || !Number.isInteger(page)) return notFound(c);
+      if (!quote.trim()) return c.json<PageHighlight>({ rects: [] });
+      return c.json<PageHighlight>(await highlightOnPage(dataDir, doc.blobHash, page, quote));
     })
     .post("/:id/reindex", async (c) => {
       const doc = await find(c.req.param("id"));

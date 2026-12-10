@@ -1,6 +1,7 @@
 import {
   API_PREFIX,
   type Budget,
+  type ChatStreamEvent,
   type DocumentDetail,
   type DocumentSummary,
   type ExtractionStatus,
@@ -16,11 +17,15 @@ import {
   type ModuleUpdate,
   type OutlineNodeInput,
   type OutlineNodeUpdate,
+  type PageHighlight,
   type ProviderId,
   type ProviderStatus,
   type ProviderUpdate,
   type SearchHit,
   type SectionUpdate,
+  type SessionDetail,
+  type SessionInput,
+  type SessionSummary,
   type TermInput,
   type TermUpdate,
   type UsageRange,
@@ -51,6 +56,40 @@ async function request<T>(path: string, init?: { method: string; body?: unknown 
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** Reads a streamed tutor answer (one JSON event per line) and hands each event to `onEvent`. */
+async function streamMessage(
+  sessionId: string,
+  text: string,
+  onEvent: (event: ChatStreamEvent) => void,
+  signal?: AbortSignal,
+) {
+  const path = `/sessions/${sessionId}/messages`;
+  const res = await fetch(`${API_PREFIX}${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text }),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new ApiError(path, res.status, body.error);
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let newline = buffer.indexOf("\n");
+    while (newline >= 0) {
+      const line = buffer.slice(0, newline).trim();
+      buffer = buffer.slice(newline + 1);
+      if (line) onEvent(JSON.parse(line) as ChatStreamEvent);
+      newline = buffer.indexOf("\n");
+    }
+  }
 }
 
 export const api = {
@@ -122,5 +161,14 @@ export const api = {
   extraction: (moduleId: string) => request<ExtractionStatus>(`/modules/${moduleId}/extraction`),
   startExtraction: (moduleId: string, nodeId?: string) =>
     request<ExtractionStatus>(`/modules/${moduleId}/extraction`, { method: "POST", body: { nodeId } }),
+  sessions: (moduleId?: string) =>
+    request<SessionSummary[]>(`/sessions${moduleId ? `?moduleId=${moduleId}` : ""}`),
+  session: (id: string) => request<SessionDetail>(`/sessions/${encodeURIComponent(id)}`),
+  createSession: (input: SessionInput) =>
+    request<SessionDetail>("/sessions", { method: "POST", body: input }),
+  deleteSession: (id: string) => request<void>(`/sessions/${id}`, { method: "DELETE" }),
+  sendMessage: streamMessage,
+  pageHighlight: (documentId: string, page: number, quote: string) =>
+    request<PageHighlight>(`/documents/${documentId}/pages/${page}/highlight?q=${encodeURIComponent(quote)}`),
   usage: (range: UsageRange) => request<UsageSummary>(`/usage?range=${range}`),
 };

@@ -33,14 +33,18 @@ export async function dropFromIndex(db: PrismaClient, documentId: string) {
 export const HIT_START = "\u0002";
 export const HIT_END = "\u0003";
 
-/** Turns free text into an FTS5 query: every word must appear, the last one as a prefix. */
-export function ftsQuery(input: string): string | null {
+/**
+ * Turns free text into an FTS5 query: every word must appear, the last one as a prefix. With
+ * `any`, one word is enough (bm25 still ranks sections with more of them first).
+ */
+export function ftsQuery(input: string, any = false): string | null {
   const terms = input
     .normalize("NFKC")
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean)
     .slice(0, 12);
   if (terms.length === 0) return null;
+  if (any) return terms.map((t) => `"${t}"*`).join(" OR ");
   return terms.map((t, i) => `"${t}"${i === terms.length - 1 ? "*" : ""}`).join(" ");
 }
 
@@ -51,8 +55,13 @@ export interface SearchRow {
   snippet: string;
 }
 
-export async function searchSections(db: PrismaClient, query: string, limit = 30): Promise<SearchRow[]> {
-  const match = ftsQuery(query);
+export async function searchSections(
+  db: PrismaClient,
+  query: string,
+  limit = 30,
+  any = false,
+): Promise<SearchRow[]> {
+  const match = ftsQuery(query, any);
   if (!match) return [];
   return db.$queryRaw<SearchRow[]>`
     SELECT section_id AS sectionId, document_id AS documentId, title,

@@ -174,3 +174,73 @@ export interface SearchHit {
   /** Excerpt with hits between \u0002 and \u0003. */
   snippet: string;
 }
+
+// ---------- Sessions ----------
+
+export interface SessionSummary {
+  id: string;
+  title: string;
+  moduleId: string | null;
+  moduleName: string | null;
+  outlineNodeId: string | null;
+  /** "2.1 The gradient", as numbered in the module outline. */
+  chapterLabel: string | null;
+  messageCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SessionInput {
+  moduleId: string;
+  /** Chapter to learn; the whole module when omitted. */
+  outlineNodeId?: string | null;
+}
+
+/** A page the tutor put in front of the learner, with the passage it points at. */
+export interface SourceView {
+  documentId: string;
+  documentTitle: string;
+  page: number;
+  pageCount: number | null;
+  quote: string | null;
+}
+
+/** What the tutor did besides talking, shown as a small line in the chat. */
+export type ToolActivity =
+  | { tool: "search_material"; query: string; hits: number }
+  | { tool: "read_section"; title: string; documentTitle: string; page: number }
+  | { tool: "show_source"; source: SourceView }
+  | { tool: "highlight"; source: SourceView };
+
+export interface ChatMessageDto {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  activity: ToolActivity[];
+  createdAt: string;
+}
+
+export interface SessionDetail extends SessionSummary {
+  /** Module, chapter path, for the breadcrumb. */
+  breadcrumb: string[];
+  /** Terms of the chapter (and its subchapters), shown as chips. */
+  terms: { id: string; label: string; goal: LearningGoal | null }[];
+  messages: ChatMessageDto[];
+  /** The page the tutor showed last. */
+  source: SourceView | null;
+  /** Whether a chat model is chosen. */
+  available: boolean;
+}
+
+/** Events of a streamed tutor answer, one JSON object per line. */
+export type ChatStreamEvent =
+  | { type: "user"; message: ChatMessageDto }
+  | { type: "text"; text: string }
+  | { type: "activity"; activity: ToolActivity }
+  | { type: "done"; message: ChatMessageDto }
+  | { type: "error"; error: string };
+
+/** Where a quote sits on a page, as rectangles in fractions of the page size (0–1, origin top left). */
+export interface PageHighlight {
+  rects: { x: number; y: number; w: number; h: number }[];
+}

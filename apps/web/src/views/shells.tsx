@@ -23,7 +23,6 @@ function Shell({ view, milestone }: { view: string; milestone?: string }) {
 }
 
 export const HubView = () => <Shell view="hub" milestone="M9" />;
-export const SessionView = () => <Shell view="session" milestone="M6" />;
 export const EditCardsView = () => <Shell view="editCards" milestone="M9" />;
 export const ConceptsView = () => <Shell view="concepts" />;
 

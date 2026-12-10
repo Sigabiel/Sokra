@@ -1,5 +1,16 @@
 import type { LearningGoal, ModuleDetail, ModuleTermDto, OutlineNodeDto } from "@sokra/shared";
-import { ArrowDown, ArrowUp, ListPlus, MoreHorizontal, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  GraduationCap,
+  ListPlus,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Tag,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { MathText } from "@/components/MathText.tsx";
 import {
@@ -27,6 +38,7 @@ import type { MessageKey } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
 import { PageDialog } from "@/views/material/documents.tsx";
+import { useStartSession } from "@/views/sessions/SessionsView.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { GOALS, useModuleMutation } from "./shared.tsx";
 
@@ -310,6 +322,7 @@ function TermRow({
 }
 
 function NodeBlock({
+  moduleId,
   node,
   number,
   depth,
@@ -318,6 +331,7 @@ function NodeBlock({
   first,
   last,
 }: {
+  moduleId: string;
   node: OutlineNodeDto;
   number: string;
   depth: number;
@@ -328,6 +342,7 @@ function NodeBlock({
 }) {
   const t = useT();
   const [mode, setMode] = useState<"idle" | "rename" | "addTerm" | "addSection">("idle");
+  const start = useStartSession();
   const terms = node.terms.filter((term) => matches(term, filter));
   const children = node.children.filter((child) => hasMatch(child, filter));
   const chapter = depth === 0;
@@ -360,6 +375,19 @@ function NodeBlock({
             <span className={cn("mr-2", chapter && "font-semibold")}>{number}</span>
             {node.title}
           </h3>
+        )}
+        {mode !== "rename" && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-primary"
+            aria-label={t("outline.learnChapter", { chapter: `${number} ${node.title}` })}
+            disabled={start.isPending}
+            onClick={() => start.mutate({ moduleId, outlineNodeId: node.id })}
+          >
+            <GraduationCap aria-hidden />
+            {t("outline.learn")}
+          </Button>
         )}
         {chapter && mode !== "rename" && (
           <span className="type-small text-muted-foreground">
@@ -420,6 +448,7 @@ function NodeBlock({
         const index = node.children.indexOf(child);
         return (
           <NodeBlock
+            moduleId={moduleId}
             key={child.id}
             node={child}
             number={`${number}.${index + 1}`}
@@ -480,6 +509,7 @@ export function OutlineEditor({
         const index = module.outline.indexOf(node);
         return (
           <NodeBlock
+            moduleId={module.id}
             key={node.id}
             node={node}
             number={String(index + 1)}
