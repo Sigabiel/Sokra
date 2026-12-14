@@ -34,7 +34,13 @@ const routeTree = rootRoute.addChildren([
   createRoute({ ...parent, path: "/modules", component: ModulesView }),
   createRoute({ ...parent, path: "/modules/$moduleId", component: ModuleView }),
   createRoute({ ...parent, path: "/sessions", component: SessionsView }),
-  createRoute({ ...parent, path: "/sessions/$sessionId", component: SessionView }),
+  createRoute({
+    ...parent,
+    path: "/sessions/$sessionId",
+    component: SessionView,
+    // `ask` pre-fills the chat input, e.g. with a question about a card from the review.
+    validateSearch: (s: Record<string, unknown>): { ask?: string } => ({ ask: optional(s.ask) }),
+  }),
   createRoute({ ...parent, path: "/flashcards", component: FlashcardsView }),
   createRoute({
     ...parent,

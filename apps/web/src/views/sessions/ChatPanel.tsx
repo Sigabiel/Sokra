@@ -1,6 +1,6 @@
 import type { ChatMessageDto, SessionDetail, SessionVisual, SourceView, ToolActivity } from "@sokra/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   BookOpen,
   FileSearch,
@@ -606,7 +606,18 @@ export function ChatPanel({
     },
   });
   const talking = voice.status !== "idle";
-  const [draft, setDraft] = useState("");
+  const { ask } = useSearch({ from: "/sessions/$sessionId" });
+  const [draft, setDraft] = useState(ask ?? "");
+  // The question is in the input now; drop it from the URL so a reload does not bring it back.
+  useEffect(() => {
+    if (ask)
+      void navigate({
+        to: "/sessions/$sessionId",
+        params: { sessionId: session.id },
+        search: {},
+        replace: true,
+      });
+  }, [ask, navigate, session.id]);
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aside, setAside] = useState<{ turns: AsideTurn[]; pending: Pending | null } | null>(null);

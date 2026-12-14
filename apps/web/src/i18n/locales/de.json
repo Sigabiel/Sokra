@@ -498,5 +498,8 @@
   "combobox.empty": "Nichts gefunden.",
   "combobox.searchChapter": "Kapitel suchen …",
   "combobox.searchModel": "Modelle suchen …",
-  "cards.searchConcept": "Konzepte suchen …"
+  "cards.searchConcept": "Konzepte suchen …",
+  "review.toSession": "Zur Session",
+  "review.talkAbout": "Darüber reden",
+  "review.askAboutCard": "Ich wiederhole gerade diese Karte:\n\nFrage: {front}\nAntwort: {back}\n\nKannst du mir das noch einmal erklären?"
 }
