@@ -14,7 +14,7 @@ import {
   useEditor,
 } from "@tiptap/react";
 import katex from "katex";
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
@@ -190,9 +190,14 @@ const MathNode = Node.create({
 /** Turns pasted text with $…$ into formulas instead of plain dollars. */
 const pasteMath = (text: string) => toDoc(text).content ?? [];
 
+export interface MathEditorHandle {
+  /** Focuses the field with the cursor at the end. */
+  focus: () => void;
+}
+
 /**
- * A text field that looks like the card it edits: formulas are rendered in place and edited through a
- * popup. The value is the card's text with `$…$` and `$$…$$` formulas.
+ * A text field with formulas rendered in place and edited through a popup. The value is plain text
+ * with `$…$` and `$$…$$` formulas, one line per paragraph.
  */
 export function MathEditor({
   id,
@@ -201,6 +206,11 @@ export function MathEditor({
   placeholder,
   className,
   label,
+  disabled = false,
+  autoFocus = false,
+  reading = true,
+  onKeyDown,
+  handle,
 }: {
   id?: string;
   value: string;
@@ -208,9 +218,18 @@ export function MathEditor({
   placeholder?: string;
   className?: string;
   label?: string;
+  disabled?: boolean;
+  autoFocus?: boolean;
+  /** Serif reading type, as on a card; off for chat input. */
+  reading?: boolean;
+  /** Runs before the editor handles a key; call preventDefault() to take the key over. */
+  onKeyDown?: (event: KeyboardEvent) => void;
+  handle?: Ref<MathEditorHandle>;
 }) {
   const last = useRef(value);
   const [focused, setFocused] = useState(false);
+  const props = useRef({ placeholder, disabled, onKeyDown });
+  props.current = { placeholder, disabled, onKeyDown };
   const editor = useEditor({
     extensions: [
       Document,
@@ -218,16 +237,23 @@ export function MathEditor({
       Text,
       UndoRedo,
       MathNode,
-      Placeholder.configure({ placeholder: placeholder ?? "" }),
+      Placeholder.configure({ placeholder: () => props.current.placeholder ?? "" }),
     ],
     content: toDoc(value),
+    editable: !disabled,
+    autofocus: autoFocus ? "end" : false,
     editorProps: {
-      attributes: {
+      attributes: () => ({
         ...(id ? { id } : {}),
         ...(label ? { "aria-label": label } : {}),
+        ...(props.current.disabled ? { "aria-disabled": "true" } : {}),
         role: "textbox",
         "aria-multiline": "true",
-        class: "outline-none min-h-[1.6em]",
+        class: "outline-none min-h-[1.5em]",
+      }),
+      handleKeyDown: (_view, event) => {
+        props.current.onKeyDown?.(event);
+        return event.defaultPrevented;
       },
       handlePaste: (view, event) => {
         const text = event.clipboardData?.getData("text/plain");
@@ -248,17 +274,32 @@ export function MathEditor({
     onBlur: () => setFocused(false),
   });
 
+  useImperativeHandle(handle, () => ({ focus: () => editor?.commands.focus("end") }), [editor]);
+
+  useEffect(() => {
+    editor?.setEditable(!disabled);
+  }, [editor, disabled]);
+
+  // A new placeholder shows on the next transaction; dispatch an empty one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the placeholder text changes
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr);
+  }, [editor, placeholder]);
+
   // Outside changes (another card selected, reset after saving) replace the content.
   useEffect(() => {
     if (!editor || value === last.current) return;
     last.current = value;
     editor.commands.setContent(toDoc(value), { emitUpdate: false });
+    if (editor.isFocused) editor.commands.focus("end");
   }, [editor, value]);
 
   return (
     <div
       className={cn(
-        "rounded-md border bg-background px-3 py-2 type-reading transition-colors",
+        "overflow-y-auto rounded-md border bg-background px-3 py-2 transition-colors",
+        reading && "type-reading",
+        disabled && "cursor-not-allowed opacity-50",
         focused && "border-primary ring-[3px] ring-ring/20",
         "[&_.is-editor-empty:first-child::before]:pointer-events-none [&_.is-editor-empty:first-child::before]:float-left [&_.is-editor-empty:first-child::before]:h-0 [&_.is-editor-empty:first-child::before]:text-muted-foreground [&_.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]",
         className,

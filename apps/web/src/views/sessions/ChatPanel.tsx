@@ -29,6 +29,7 @@ import {
 } from "react";
 import { Markdown } from "@/components/Markdown.tsx";
 import { MathText } from "@/components/MathText.tsx";
+import { MathEditor, type MathEditorHandle } from "@/components/math-editor/MathEditor.tsx";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,7 +42,6 @@ import {
 } from "@/components/ui/alert-dialog.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
@@ -204,7 +204,7 @@ function UserBubble({ text, className }: { text: string; className?: string }) {
         className,
       )}
     >
-      {text}
+      <MathText text={text} />
     </p>
   );
 }
@@ -266,15 +266,16 @@ function Message({ message, actions }: { message: ChatMessageDto; actions: Messa
           </div>
         ) : (
           <div className="flex w-full flex-col gap-2 rounded-lg border border-primary/40 bg-accent p-2">
-            <Textarea
+            <MathEditor
               value={editing}
-              onChange={(e) => setEditing(e.target.value)}
-              aria-label={t("session.action.edit")}
+              onChange={setEditing}
+              label={t("session.action.edit")}
               autoFocus
-              className="max-h-64 min-h-16 resize-none bg-card"
+              reading={false}
+              className="max-h-64 min-h-16 bg-card"
               onKeyDown={(e) => {
                 if (e.key === "Escape") setEditing(null);
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && editing.trim()) {
+                if (e.key === "Enter" && !e.shiftKey && !e.isComposing && editing.trim()) {
                   e.preventDefault();
                   actions?.onEdit(message, editing.trim());
                   setEditing(null);
@@ -612,7 +613,7 @@ export function ChatPanel({
   const [rewindTo, setRewindTo] = useState<ChatMessageDto | null>(null);
   const [selected, setSelected] = useState(0);
   const abort = useRef<AbortController | null>(null);
-  const input = useRef<HTMLTextAreaElement>(null);
+  const input = useRef<MathEditorHandle>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const busy = pending !== null || Boolean(aside?.pending);
 
@@ -777,7 +778,7 @@ export function ChatPanel({
     else void sendMain(text);
   };
 
-  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  const onKey = (e: globalThis.KeyboardEvent) => {
     if (suggestions.length > 0) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -797,7 +798,7 @@ export function ChatPanel({
       setAside(null);
       return;
     }
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       submit();
     }
@@ -917,11 +918,11 @@ export function ChatPanel({
               ))}
             </ul>
           )}
-          <Textarea
-            ref={input}
+          <MathEditor
+            handle={input}
             value={draft}
-            onChange={(e) => {
-              setDraft(e.target.value);
+            onChange={(next) => {
+              setDraft(next);
               setSelected(0);
             }}
             onKeyDown={onKey}
@@ -932,10 +933,10 @@ export function ChatPanel({
                   ? t("session.voice.placeholder")
                   : t("session.placeholder")
             }
-            aria-label={t("session.message")}
+            label={t("session.message")}
             disabled={!session.available && !talking}
-            rows={2}
-            className={cn("max-h-48 min-h-11 min-w-0 flex-1 resize-none", aside && "border-primary/50")}
+            reading={false}
+            className={cn("max-h-48 min-h-11 min-w-0 flex-1", aside && "border-primary/50")}
           />
           {!talking && (
             <VoiceButton
