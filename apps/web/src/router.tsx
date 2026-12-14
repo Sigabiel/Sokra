@@ -2,6 +2,7 @@ import { CARD_FILTER_STATES, CARD_SORTS, type CardFilterState, type CardSort } f
 import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
 import { AppSidebar } from "@/components/AppSidebar.tsx";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar.tsx";
+import { ConceptsView } from "@/views/concepts/ConceptsView.tsx";
 import { EditCardsView } from "@/views/flashcards/EditCardsView.tsx";
 import { FlashcardsView } from "@/views/flashcards/FlashcardsView.tsx";
 import { ReviewView } from "@/views/flashcards/ReviewView.tsx";
@@ -12,7 +13,6 @@ import { ModuleView } from "@/views/modules/ModuleView.tsx";
 import { SessionsView } from "@/views/sessions/SessionsView.tsx";
 import { SessionView } from "@/views/sessions/SessionView.tsx";
 import { SettingsView } from "@/views/settings/SettingsView.tsx";
-import { ConceptsView } from "@/views/shells.tsx";
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -30,6 +30,14 @@ const parent = { getParentRoute: () => rootRoute };
 const optional = (value: unknown) => (typeof value === "string" && value ? value : undefined);
 const oneOf = <T extends string>(values: readonly T[], value: unknown): T | undefined =>
   values.find((v) => v === value);
+
+export interface ConceptsSearch {
+  tab?: "graph" | "list" | "review";
+  /** Selected concept (list detail, graph side panel) or match (review). */
+  id?: string;
+  q?: string;
+  moduleId?: string;
+}
 
 export interface EditCardsSearch {
   sessionId?: string;
@@ -75,7 +83,17 @@ const routeTree = rootRoute.addChildren([
       moduleId: optional(s.moduleId),
     }),
   }),
-  createRoute({ ...parent, path: "/concepts", component: ConceptsView }),
+  createRoute({
+    ...parent,
+    path: "/concepts",
+    component: ConceptsView,
+    validateSearch: (s: Record<string, unknown>): ConceptsSearch => ({
+      tab: oneOf(["graph", "list", "review"] as const, s.tab),
+      id: optional(s.id),
+      q: optional(s.q),
+      moduleId: optional(s.moduleId),
+    }),
+  }),
   createRoute({ ...parent, path: "/material", component: MaterialView }),
   createRoute({ ...parent, path: "/settings", component: SettingsView }),
 ]);

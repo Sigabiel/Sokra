@@ -1,0 +1,438 @@
+import type { RelationType } from "@sokra/shared";
+import {
+  forceCenter,
+  forceCollide,
+  forceLink,
+  forceManyBody,
+  forceSimulation,
+  forceX,
+  forceY,
+  type SimulationNodeDatum,
+} from "d3-force";
+import { select } from "d3-selection";
+import "d3-transition";
+import { type ZoomBehavior, zoom, zoomIdentity } from "d3-zoom";
+import { useEffect, useMemo, useRef } from "react";
+import { cn } from "@/lib/utils.ts";
+
+/** Module colors for the dots in a node, in the order modules were created. */
+const MODULE_COLORS = [
+  "var(--accent)",
+  "var(--rate-hard)",
+  "var(--chart-3)",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--concept)",
+];
+export const moduleColor = (index: number) =>
+  MODULE_COLORS[index % MODULE_COLORS.length] ?? "var(--ink-muted)";
+
+/** Directed relations get an arrow ("requires", "is a"); "related" and "distinct from" read both ways. */
+export const EDGE_STYLE: Record<
+  RelationType,
+  { stroke: string; dash?: string; arrow: boolean; width: number }
+> = {
+  prerequisite: { stroke: "var(--ink)", arrow: true, width: 1.4 },
+  is_a: { stroke: "var(--ink-muted)", dash: "6 4", arrow: true, width: 1.4 },
+  related: { stroke: "var(--line-strong)", arrow: false, width: 1.2 },
+  distinct_from: { stroke: "var(--rate-again)", dash: "2 4", arrow: false, width: 1.5 },
+};
+
+const FONT = 13;
+const HEIGHT = FONT + 15;
+
+export interface GraphNodeData {
+  id: string;
+  name: string;
+  /** Indexes into the module color list. */
+  modules: number[];
+}
+
+export interface GraphEdgeData {
+  id: string;
+  from: string;
+  to: string;
+  type: RelationType;
+}
+
+type Point = { x: number; y: number };
+
+/** Width of a node's pill: the label (estimated, IBM Plex Sans) plus room for the module dots. */
+export function nodeWidth(node: GraphNodeData): number {
+  return node.name.length * FONT * 0.56 + 24 + node.modules.length * 7;
+}
+
+function NodePill({
+  node,
+  at,
+  state,
+  onClick,
+}: {
+  node: GraphNodeData;
+  at: Point;
+  state: "selected" | "near" | "dim" | "normal";
+  onClick?: () => void;
+}) {
+  const w = nodeWidth(node);
+  const selected = state === "selected";
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: an SVG group cannot be a button element
+    <g
+      role="button"
+      tabIndex={onClick ? 0 : -1}
+      aria-label={node.name}
+      aria-pressed={selected}
+      data-testid="graph-node"
+      transform={`translate(${at.x},${at.y})`}
+      opacity={state === "dim" ? 0.32 : 1}
+      className={cn(onClick && "cursor-pointer outline-none [&:focus-visible>rect]:stroke-[3]")}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick?.();
+        }
+      }}
+    >
+      <rect
+        x={-w / 2}
+        y={-HEIGHT / 2}
+        width={w}
+        height={HEIGHT}
+        rx={HEIGHT / 2}
+        fill={selected ? "var(--accent)" : state === "near" ? "var(--accent-soft)" : "var(--surface-raised)"}
+        stroke={selected || state === "near" ? "var(--accent)" : "var(--line-strong)"}
+        strokeWidth={selected || state === "near" ? 1.6 : 1}
+      />
+      {node.modules.map((m, i) => (
+        <circle
+          key={m}
+          cx={-w / 2 + 12 + i * 7}
+          cy={0}
+          r={2.7}
+          fill={selected ? "var(--on-accent)" : moduleColor(m)}
+        />
+      ))}
+      <text
+        x={node.modules.length * 3.5}
+        y={FONT * 0.36}
+        textAnchor="middle"
+        fontSize={FONT}
+        fontWeight={selected ? 600 : 500}
+        fill={selected ? "var(--on-accent)" : "var(--ink)"}
+        style={{ fontFamily: "var(--font-sans)" }}
+      >
+        {node.name}
+      </text>
+    </g>
+  );
+}
+
+/** A line between two pills, cut at their borders so arrowheads stay visible. */
+function EdgeLine({
+  edge,
+  from,
+  to,
+  fromNode,
+  toNode,
+  highlight,
+  dim,
+  marker,
+}: {
+  edge: GraphEdgeData;
+  from: Point;
+  to: Point;
+  fromNode: GraphNodeData;
+  toNode: GraphNodeData;
+  highlight: boolean;
+  dim: boolean;
+  marker: string;
+}) {
+  const style = EDGE_STYLE[edge.type];
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const cut = (node: GraphNodeData) =>
+    Math.min(
+      dx ? (nodeWidth(node) / 2 + 4) / Math.abs(dx) : Number.POSITIVE_INFINITY,
+      dy ? (HEIGHT / 2 + 4) / Math.abs(dy) : Number.POSITIVE_INFINITY,
+    );
+  const s = cut(fromNode);
+  const e = cut(toNode);
+  if (s + e >= 1) return null;
+  return (
+    <line
+      x1={from.x + dx * s}
+      y1={from.y + dy * s}
+      x2={to.x - dx * e}
+      y2={to.y - dy * e}
+      stroke={highlight && edge.type !== "distinct_from" ? "var(--accent)" : style.stroke}
+      strokeWidth={style.width + (highlight ? 0.6 : 0)}
+      strokeDasharray={style.dash}
+      markerEnd={style.arrow ? `url(#${marker})` : undefined}
+      opacity={dim ? 0.22 : 1}
+    />
+  );
+}
+
+function ArrowMarker({ id }: { id: string }) {
+  return (
+    <defs>
+      <marker
+        id={id}
+        viewBox="0 0 10 10"
+        refX="9"
+        refY="5"
+        markerWidth="7"
+        markerHeight="7"
+        orient="auto-start-reverse"
+      >
+        <path d="M0 0L10 5L0 10z" fill="context-stroke" />
+      </marker>
+    </defs>
+  );
+}
+
+/** Positions for a whole graph, laid out once with a force simulation (same input, same layout). */
+export function useForceLayout(nodes: GraphNodeData[], edges: GraphEdgeData[]): Map<string, Point> {
+  return useMemo(() => {
+    type SimNode = SimulationNodeDatum & { id: string; w: number };
+    // A deterministic start (a spiral) so the layout does not jump between renders.
+    const sim: SimNode[] = nodes.map((n, i) => ({
+      id: n.id,
+      w: nodeWidth(n),
+      x: Math.cos(i * 2.4) * 30 * Math.sqrt(i + 1),
+      y: Math.sin(i * 2.4) * 30 * Math.sqrt(i + 1),
+    }));
+    const links = edges.map((e) => ({ source: e.from, target: e.to }));
+    const simulation = forceSimulation(sim)
+      .force(
+        "link",
+        forceLink<SimNode, { source: string; target: string }>(links)
+          .id((d) => d.id)
+          .distance(150)
+          .strength(0.6),
+      )
+      .force("charge", forceManyBody().strength(-520))
+      .force(
+        "collide",
+        forceCollide<SimNode>().radius((d) => d.w / 2 + 10),
+      )
+      .force("x", forceX(0).strength(0.04))
+      .force("y", forceY(0).strength(0.06))
+      .force("center", forceCenter(0, 0))
+      .stop();
+    simulation.tick(300);
+    return new Map(sim.map((n) => [n.id, { x: n.x ?? 0, y: n.y ?? 0 }]));
+  }, [nodes, edges]);
+}
+
+/**
+ * The whole knowledge base: drag to pan, scroll to zoom. A selected concept is highlighted with its
+ * neighbours and moved into view, left of the side panel (`rightInset`).
+ */
+export function ConceptGraphCanvas({
+  nodes,
+  edges,
+  selectedId,
+  onSelect,
+  rightInset,
+  leftInset,
+  controls,
+  title,
+}: {
+  title: string;
+  nodes: GraphNodeData[];
+  edges: GraphEdgeData[];
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  rightInset: number;
+  leftInset: number;
+  controls: (zoomBy: (factor: number) => void, fit: () => void) => React.ReactNode;
+}) {
+  const svg = useRef<SVGSVGElement>(null);
+  const layer = useRef<SVGGElement>(null);
+  const behavior = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+  const positions = useForceLayout(nodes, edges);
+  const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+  const neighbours = useMemo(() => {
+    const set = new Set<string>();
+    for (const e of edges) {
+      if (e.from === selectedId) set.add(e.to);
+      if (e.to === selectedId) set.add(e.from);
+    }
+    return set;
+  }, [edges, selectedId]);
+
+  useEffect(() => {
+    if (!svg.current) return;
+    const z = zoom<SVGSVGElement, unknown>()
+      .scaleExtent([0.2, 2.5])
+      .on("zoom", (event) => layer.current?.setAttribute("transform", event.transform.toString()));
+    behavior.current = z;
+    select(svg.current).call(z).on("dblclick.zoom", null);
+  }, []);
+
+  const fit = () => {
+    const el = svg.current;
+    if (!el || !behavior.current || positions.size === 0) return;
+    const xs = [...positions.values()].map((p) => p.x);
+    const ys = [...positions.values()].map((p) => p.y);
+    const [minX, maxX, minY, maxY] = [
+      Math.min(...xs) - 90,
+      Math.max(...xs) + 90,
+      Math.min(...ys) - 30,
+      Math.max(...ys) + 30,
+    ];
+    const width = el.clientWidth - leftInset - rightInset;
+    const height = el.clientHeight;
+    const k = Math.min(1.2, width / (maxX - minX), height / (maxY - minY));
+    const t = zoomIdentity
+      .translate(leftInset + width / 2, height / 2)
+      .scale(k)
+      .translate(-(minX + maxX) / 2, -(minY + maxY) / 2);
+    select(el).transition().duration(300).call(behavior.current.transform, t);
+  };
+
+  // Fit once the layout exists; afterwards, bring a selected concept into the free area.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fit on a new layout only
+  useEffect(() => {
+    if (!selectedId) fit();
+  }, [positions]);
+  useEffect(() => {
+    const el = svg.current;
+    const p = selectedId ? positions.get(selectedId) : undefined;
+    if (!el || !behavior.current || !p) return;
+    const width = el.clientWidth - leftInset - rightInset;
+    const t = zoomIdentity
+      .translate(leftInset + width / 2, el.clientHeight / 2)
+      .scale(1)
+      .translate(-p.x, -p.y);
+    select(el).transition().duration(400).call(behavior.current.transform, t);
+  }, [selectedId, positions, leftInset, rightInset]);
+
+  const zoomBy = (factor: number) => {
+    if (svg.current && behavior.current)
+      select(svg.current).transition().duration(200).call(behavior.current.scaleBy, factor);
+  };
+
+  return (
+    <>
+      <svg
+        ref={svg}
+        className="absolute inset-0 size-full cursor-grab active:cursor-grabbing"
+        onClick={() => onSelect(null)}
+        onKeyDown={(e) => e.key === "Escape" && onSelect(null)}
+      >
+        <title>{title}</title>
+        <ArrowMarker id="graph-arrow" />
+        <g ref={layer}>
+          {edges.map((edge) => {
+            const from = positions.get(edge.from);
+            const to = positions.get(edge.to);
+            const fromNode = byId.get(edge.from);
+            const toNode = byId.get(edge.to);
+            if (!from || !to || !fromNode || !toNode) return null;
+            const touches = edge.from === selectedId || edge.to === selectedId;
+            return (
+              <EdgeLine
+                key={edge.id}
+                edge={edge}
+                from={from}
+                to={to}
+                fromNode={fromNode}
+                toNode={toNode}
+                highlight={Boolean(selectedId) && touches}
+                dim={Boolean(selectedId) && !touches}
+                marker="graph-arrow"
+              />
+            );
+          })}
+          {nodes.map((node) => {
+            const at = positions.get(node.id);
+            if (!at) return null;
+            const state = !selectedId
+              ? "normal"
+              : node.id === selectedId
+                ? "selected"
+                : neighbours.has(node.id)
+                  ? "near"
+                  : "dim";
+            return (
+              <NodePill key={node.id} node={node} at={at} state={state} onClick={() => onSelect(node.id)} />
+            );
+          })}
+        </g>
+      </svg>
+      {controls(zoomBy, fit)}
+    </>
+  );
+}
+
+/**
+ * One concept and the concepts it is related to, the centre of a small static graph: neighbours sit
+ * on an ellipse around it, directed relations ordered so arrows into the concept come from above.
+ */
+export function EgoGraph({
+  center,
+  neighbours,
+  edges,
+  onSelect,
+}: {
+  center: GraphNodeData;
+  neighbours: GraphNodeData[];
+  edges: GraphEdgeData[];
+  onSelect: (id: string) => void;
+}) {
+  const width = 900;
+  const height = neighbours.length <= 2 ? 150 : neighbours.length > 6 ? 340 : 260;
+  const positions = new Map<string, Point>([[center.id, { x: width / 2, y: height / 2 }]]);
+  neighbours.forEach((n, i) => {
+    const angle =
+      -Math.PI / 2 +
+      (i / neighbours.length) * Math.PI * 2 +
+      (neighbours.length % 2 ? 0 : Math.PI / neighbours.length);
+    positions.set(n.id, {
+      x: width / 2 + Math.cos(angle) * (width / 2 - 110),
+      y: height / 2 + Math.sin(angle) * (height / 2 - 30),
+    });
+  });
+  const byId = new Map([center, ...neighbours].map((n) => [n.id, n]));
+  return (
+    // biome-ignore lint/a11y/noSvgWithoutTitle: labelled by its nodes
+    <svg viewBox={`0 0 ${width} ${height}`} className="block w-full" data-testid="ego-graph">
+      <ArrowMarker id="ego-arrow" />
+      {edges.map((edge) => {
+        const from = positions.get(edge.from);
+        const to = positions.get(edge.to);
+        const fromNode = byId.get(edge.from);
+        const toNode = byId.get(edge.to);
+        if (!from || !to || !fromNode || !toNode) return null;
+        return (
+          <EdgeLine
+            key={edge.id}
+            edge={edge}
+            from={from}
+            to={to}
+            fromNode={fromNode}
+            toNode={toNode}
+            highlight={false}
+            dim={false}
+            marker="ego-arrow"
+          />
+        );
+      })}
+      {[center, ...neighbours].map((node) => (
+        <NodePill
+          key={node.id}
+          node={node}
+          at={positions.get(node.id) ?? { x: 0, y: 0 }}
+          state={node.id === center.id ? "selected" : "near"}
+          onClick={node.id === center.id ? undefined : () => onSelect(node.id)}
+        />
+      ))}
+    </svg>
+  );
+}

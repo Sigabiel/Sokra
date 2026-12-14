@@ -228,3 +228,25 @@ test("a card is written by hand, reviewed with FSRS and deleted", async ({ page 
   await page.getByRole("alertdialog").getByRole("button", { name: en["editCards.delete"] }).click();
   await expect(page.getByText(en["editCards.none"])).toBeVisible();
 });
+
+test("concepts: list with relations, graph with side panel, aliases edited", async ({ page }) => {
+  await page.goto("/concepts");
+  await expect(page.getByTestId("concept-name")).toHaveText("Gradient");
+  await expect(page.getByText(en["concepts.noRelations"])).toBeVisible();
+  await page.getByRole("button", { name: en["concepts.alias"], exact: true }).click();
+  await page.getByLabel(en["concepts.newAlias"]).fill("grad f");
+  await page.getByLabel(en["concepts.newAlias"]).press("Enter");
+  await expect(page.getByRole("button", { name: "Remove alias grad f" })).toBeVisible();
+
+  await page.getByRole("link", { name: en["concepts.tab.graph"], exact: true }).click();
+  await page.getByTestId("graph-node").filter({ hasText: "Gradient" }).click();
+  await expect(page.getByTestId("concept-panel")).toContainText("Gradient");
+  await page.getByRole("button", { name: en["concepts.close"] }).click();
+  await expect(page.getByTestId("concept-panel")).toHaveCount(0);
+
+  await page
+    .getByRole("navigation", { name: en["concepts.tabs"] })
+    .getByRole("link", { name: en["concepts.tab.review"] })
+    .click();
+  await expect(page.getByText(en["concepts.review.empty"])).toBeVisible();
+});

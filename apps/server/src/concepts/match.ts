@@ -276,7 +276,8 @@ export class ConceptMatcher {
       .filter((m): m is ConceptMatchDto => m !== null)
       .sort(
         (x, y) =>
-          Number(x.kind !== "same") - Number(y.kind !== "same") || rank[x.confidence]! - rank[y.confidence]!,
+          Number(x.kind !== "same") - Number(y.kind !== "same") ||
+          (rank[x.confidence] ?? 1) - (rank[y.confidence] ?? 1),
       );
   }
 
