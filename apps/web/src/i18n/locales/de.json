@@ -648,5 +648,9 @@
   "concepts.review.addRelation": "Beziehung hinzufügen",
   "concepts.review.otherWay": "Andersherum",
   "concepts.review.notRelated": "Nicht verwandt",
-  "concepts.review.next": "Als Nächstes"
+  "concepts.review.next": "Als Nächstes",
+  "outline.collapse": "{node} einklappen",
+  "outline.expand": "{node} ausklappen",
+  "outline.collapseAll": "Alle einklappen",
+  "outline.expandAll": "Alle ausklappen"
 }

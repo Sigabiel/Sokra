@@ -648,5 +648,9 @@
   "concepts.review.addRelation": "Add relation",
   "concepts.review.otherWay": "The other way round",
   "concepts.review.notRelated": "Not related",
-  "concepts.review.next": "Next in the queue"
+  "concepts.review.next": "Next in the queue",
+  "outline.collapse": "Collapse {node}",
+  "outline.expand": "Expand {node}",
+  "outline.collapseAll": "Collapse all",
+  "outline.expandAll": "Expand all"
 }

@@ -2,6 +2,9 @@ import type { LearningGoal, ModuleDetail, ModuleTermDto, OutlineNodeDto } from "
 import {
   ArrowDown,
   ArrowUp,
+  ChevronDown,
+  ChevronsDownUp,
+  ChevronsUpDown,
   GraduationCap,
   ListPlus,
   MoreHorizontal,
@@ -80,6 +83,37 @@ function useOutlineActions(moduleId: string) {
   };
 }
 type Actions = ReturnType<typeof useOutlineActions>;
+
+/** Which chapters and subchapters are folded, kept per module across visits. */
+function useCollapsed(moduleId: string) {
+  const key = `sokra.outline.collapsed.${moduleId}`;
+  const [ids, setIds] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(key) ?? "[]") as string[]);
+    } catch {
+      return new Set();
+    }
+  });
+  const save = (next: Set<string>) => {
+    setIds(next);
+    localStorage.setItem(key, JSON.stringify([...next]));
+  };
+  return {
+    isCollapsed: (id: string) => ids.has(id),
+    any: ids.size > 0,
+    set: (id: string, collapsed: boolean) => {
+      const next = new Set(ids);
+      if (collapsed) next.add(id);
+      else next.delete(id);
+      save(next);
+    },
+    setAll: (allIds: string[]) => save(new Set(allIds)),
+  };
+}
+type Collapse = ReturnType<typeof useCollapsed>;
+
+const nodeIds = (nodes: OutlineNodeDto[]): string[] =>
+  nodes.flatMap((n) => (n.children.length || n.terms.length ? [n.id, ...nodeIds(n.children)] : []));
 
 function RowMenu({
   label,
@@ -328,6 +362,7 @@ function NodeBlock({
   depth,
   filter,
   actions,
+  collapse,
   first,
   last,
 }: {
@@ -337,6 +372,7 @@ function NodeBlock({
   depth: number;
   filter: GoalFilter;
   actions: Actions;
+  collapse: Collapse;
   first: boolean;
   last: boolean;
 }) {
@@ -347,6 +383,12 @@ function NodeBlock({
   const children = node.children.filter((child) => hasMatch(child, filter));
   const chapter = depth === 0;
   const visibleTerms = node.terms.map((term, i) => ({ term, i })).filter(({ term }) => matches(term, filter));
+  const foldable = terms.length > 0 || children.length > 0;
+  const folded = foldable && collapse.isCollapsed(node.id);
+  const open = (next: typeof mode) => {
+    if (next === "addTerm" || next === "addSection") collapse.set(node.id, false);
+    setMode(next);
+  };
 
   return (
     <section
@@ -358,8 +400,25 @@ function NodeBlock({
         className={cn(
           "group flex min-h-11 items-center gap-3 px-4",
           chapter ? "bg-muted py-2" : "border-t pt-3 pb-1 type-small text-muted-foreground",
+          "pl-1.5",
         )}
       >
+        {/* Titles stay aligned: a node without content keeps the space of the fold button. */}
+        {!foldable && <span aria-hidden className="-mr-2 size-7 shrink-0" />}
+        {foldable && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="-mr-2 size-7 text-muted-foreground"
+            aria-expanded={!folded}
+            aria-label={t(folded ? "outline.expand" : "outline.collapse", {
+              node: `${number} ${node.title}`,
+            })}
+            onClick={() => collapse.set(node.id, !folded)}
+          >
+            <ChevronDown aria-hidden className={cn("transition-transform", folded && "-rotate-90")} />
+          </Button>
+        )}
         {mode === "rename" ? (
           <InlineInput
             label={t("outline.nodeName")}
@@ -403,12 +462,12 @@ function NodeBlock({
           onDelete={() => actions.deleteNode.mutate(node.id)}
           extra={
             <>
-              <DropdownMenuItem onSelect={() => setMode("addTerm")}>
+              <DropdownMenuItem onSelect={() => open("addTerm")}>
                 <Tag aria-hidden />
                 {t("outline.addTerm")}
               </DropdownMenuItem>
               {depth < MAX_DEPTH - 1 && (
-                <DropdownMenuItem onSelect={() => setMode("addSection")}>
+                <DropdownMenuItem onSelect={() => open("addSection")}>
                   <ListPlus aria-hidden />
                   {t("outline.addSection")}
                 </DropdownMenuItem>
@@ -418,7 +477,7 @@ function NodeBlock({
         />
       </header>
 
-      {terms.length > 0 && (
+      {!folded && terms.length > 0 && (
         <ul>
           {visibleTerms.map(({ term, i }) => (
             <TermRow
@@ -444,7 +503,7 @@ function NodeBlock({
         </div>
       )}
 
-      {children.map((child) => {
+      {(folded ? [] : children).map((child) => {
         const index = node.children.indexOf(child);
         return (
           <NodeBlock
@@ -455,6 +514,7 @@ function NodeBlock({
             depth={depth + 1}
             filter={filter}
             actions={actions}
+            collapse={collapse}
             first={index === 0}
             last={index === node.children.length - 1}
           />
@@ -498,6 +558,8 @@ export function OutlineEditor({
 }) {
   const t = useT();
   const actions = useOutlineActions(module.id);
+  const collapse = useCollapsed(module.id);
+  const foldable = nodeIds(module.outline);
   const [adding, setAdding] = useState(false);
   const chapters = module.outline.filter((node) => hasMatch(node, filter));
   const failed = Object.values(actions).some((a) => a.isError);
@@ -505,6 +567,19 @@ export function OutlineEditor({
   return (
     <div className="flex flex-col gap-3">
       {failed && <p className="type-small text-rate-again">{t("module.saveError")}</p>}
+      {foldable.length > 0 && (
+        <div className="-mb-1 flex justify-end">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={() => collapse.setAll(collapse.any ? [] : module.outline.map((n) => n.id))}
+          >
+            {collapse.any ? <ChevronsUpDown aria-hidden /> : <ChevronsDownUp aria-hidden />}
+            {t(collapse.any ? "outline.expandAll" : "outline.collapseAll")}
+          </Button>
+        </div>
+      )}
       {chapters.map((node) => {
         const index = module.outline.indexOf(node);
         return (
@@ -516,6 +591,7 @@ export function OutlineEditor({
             depth={0}
             filter={filter}
             actions={actions}
+            collapse={collapse}
             first={index === 0}
             last={index === module.outline.length - 1}
           />
