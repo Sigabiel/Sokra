@@ -1,4 +1,5 @@
 import "katex/dist/katex.min.css";
+import { memo } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
@@ -63,9 +64,10 @@ const TABLE_CLASSES = [
 /**
  * Markdown from the tutor with formulas ($…$, $$…$$, \(…\), \[…\]) rendered by KaTeX, plus GitHub
  * tables, strikethrough and task lists. Raw HTML in the text is not rendered (react-markdown's default),
- * so model output cannot inject markup.
+ * so model output cannot inject markup. Memoized: parsing and KaTeX are costly, and chat views re-render
+ * on every keystroke in the input.
  */
-export function Markdown({ text }: { text: string }) {
+export const Markdown = memo(function Markdown({ text }: { text: string }) {
   return (
     <div
       className={`flex flex-col gap-2 [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc [&_code]:type-mono [&_strong]:font-semibold [&_.katex-display]:my-1 [&_.katex-display]:overflow-x-auto ${TABLE_CLASSES}`}
@@ -85,4 +87,4 @@ export function Markdown({ text }: { text: string }) {
       </ReactMarkdown>
     </div>
   );
-}
+});
