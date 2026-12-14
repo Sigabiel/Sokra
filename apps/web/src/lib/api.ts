@@ -12,6 +12,14 @@ import {
   type CardStatus,
   type CardUpdate,
   type ChatStreamEvent,
+  type ConceptDetail,
+  type ConceptGraph,
+  type ConceptListItem,
+  type ConceptMatchDecision,
+  type ConceptMatchState,
+  type ConceptMergeInput,
+  type ConceptRelationInput,
+  type ConceptUpdate,
   type DocumentDetail,
   type DocumentSummary,
   type ExtractionStatus,
@@ -221,6 +229,28 @@ export const api = {
     return request<CardPage>(`/cards/page?${params}`);
   },
   bulkCards: (body: CardBulkInput) => request<void>("/cards/bulk", { method: "POST", body }),
+  concepts: (filter: { q?: string; moduleId?: string } = {}) => {
+    const query = new URLSearchParams();
+    if (filter.q) query.set("q", filter.q);
+    if (filter.moduleId) query.set("moduleId", filter.moduleId);
+    return request<ConceptListItem[]>(`/concepts?${query}`);
+  },
+  concept: (id: string) => request<ConceptDetail>(`/concepts/${encodeURIComponent(id)}`),
+  conceptGraph: () => request<ConceptGraph>("/concepts/graph"),
+  updateConcept: (id: string, body: ConceptUpdate) =>
+    request<ConceptDetail>(`/concepts/${id}`, { method: "PATCH", body }),
+  addRelation: (id: string, body: ConceptRelationInput) =>
+    request<ConceptDetail>(`/concepts/${id}/relations`, { method: "POST", body }),
+  removeRelation: (id: string, relationId: string) =>
+    request<ConceptDetail>(`/concepts/${id}/relations/${relationId}`, { method: "DELETE" }),
+  mergeConcept: (id: string, body: ConceptMergeInput) =>
+    request<ConceptDetail>(`/concepts/${id}/merge`, { method: "POST", body }),
+  splitConcept: (id: string, moduleId: string) =>
+    request<ConceptDetail>(`/concepts/${id}/split`, { method: "POST", body: { moduleId } }),
+  conceptMatches: () => request<ConceptMatchState>("/concepts/matches"),
+  checkConceptMatches: () => request<ConceptMatchState>("/concepts/matches/check", { method: "POST" }),
+  decideConceptMatch: (id: string, body: ConceptMatchDecision) =>
+    request<ConceptMatchState>(`/concepts/matches/${id}/decide`, { method: "POST", body }),
   cardOverview: () => request<CardOverview>("/cards/overview"),
   reviewQueue: (moduleId?: string) =>
     request<ReviewQueue>(`/cards/queue${moduleId ? `?moduleId=${encodeURIComponent(moduleId)}` : ""}`),

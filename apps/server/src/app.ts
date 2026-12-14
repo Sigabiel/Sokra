@@ -4,6 +4,7 @@ import type { AiContext } from "./ai/run.ts";
 import { ConceptExtractor } from "./concepts/extract.ts";
 import type { IngestQueue } from "./ingest/queue.ts";
 import { cardRoutes } from "./routes/cards.ts";
+import { conceptRoutes } from "./routes/concepts.ts";
 import { documentRoutes, searchRoutes, sectionRoutes } from "./routes/documents.ts";
 import { moduleRoutes } from "./routes/modules.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
@@ -23,6 +24,7 @@ export function createApp(ctx: AiContext, queue: IngestQueue, extractor = new Co
     .route("/search", searchRoutes(ctx))
     .route("/sessions", sessionRoutes(ctx))
     .route("/cards", cardRoutes(ctx))
+    .route("/concepts", conceptRoutes(ctx))
     .route("/settings", settingsRoutes(ctx))
     .route("/usage", usageRoutes(ctx));
 

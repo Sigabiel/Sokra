@@ -1,0 +1,253 @@
+import type { RelationType } from "@sokra/shared";
+import { RELATION_TYPES } from "@sokra/shared";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Maximize, Minus, Play, Plus, X } from "lucide-react";
+import { useMemo } from "react";
+import { Combobox } from "@/components/Combobox.tsx";
+import { MathText } from "@/components/MathText.tsx";
+import { Badge } from "@/components/ui/badge.tsx";
+import { Button } from "@/components/ui/button.tsx";
+import { useT } from "@/i18n/LocaleProvider.tsx";
+import { api } from "@/lib/api.ts";
+import { cn } from "@/lib/utils.ts";
+import { graphNodes } from "./ConceptDetail.tsx";
+import { ConceptsHeader, useConceptsSearch } from "./ConceptsView.tsx";
+import { ConceptGraphCanvas, EDGE_STYLE, moduleColor } from "./graph.tsx";
+
+const ALL = "all";
+const PANEL = 380;
+const OVERLAY = 290;
+
+/** The whole knowledge base as a graph; a click opens the concept in a panel that slides in from the right. */
+export function GraphTab() {
+  const t = useT();
+  const [search, setSearch] = useConceptsSearch();
+  const graph = useQuery({ queryKey: ["concepts", "graph"], queryFn: api.conceptGraph });
+  const selected = search.id ?? null;
+  const byId = useMemo(() => graphNodes(graph.data), [graph.data]);
+  const moduleIndex = graph.data?.modules.findIndex((m) => m.id === search.moduleId) ?? -1;
+  const nodes = useMemo(
+    () => [...byId.values()].filter((n) => moduleIndex < 0 || n.modules.includes(moduleIndex)),
+    [byId, moduleIndex],
+  );
+  const edges = useMemo(() => {
+    const visible = new Set(nodes.map((n) => n.id));
+    return (graph.data?.edges ?? []).filter((e) => visible.has(e.from) && visible.has(e.to));
+  }, [graph.data, nodes]);
+
+  return (
+    <main className="relative h-svh min-h-0 overflow-hidden bg-[radial-gradient(circle,var(--line)_1px,transparent_1px)] bg-[length:22px_22px]">
+      {graph.data && nodes.length > 0 && (
+        <ConceptGraphCanvas
+          title={t("concepts.tab.graph")}
+          nodes={nodes}
+          edges={edges}
+          selectedId={selected}
+          onSelect={(id) => setSearch({ id: id ?? undefined }, true)}
+          leftInset={OVERLAY}
+          rightInset={selected ? PANEL + 16 : 0}
+          controls={(zoomBy, fit) => (
+            <div className="absolute bottom-4 left-4 flex gap-1.5">
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={t("concepts.zoomOut")}
+                onClick={() => zoomBy(1 / 1.3)}
+              >
+                <Minus aria-hidden />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={t("concepts.zoomIn")}
+                onClick={() => zoomBy(1.3)}
+              >
+                <Plus aria-hidden />
+              </Button>
+              <Button variant="outline" onClick={fit}>
+                <Maximize aria-hidden />
+                {t("concepts.fit")}
+              </Button>
+            </div>
+          )}
+        />
+      )}
+
+      <div
+        className="absolute top-4 left-4 flex flex-col gap-2.5 rounded-lg border bg-card p-3 shadow-sm"
+        style={{ width: OVERLAY - 24 }}
+      >
+        <ConceptsHeader />
+        <Combobox
+          aria-label={t("concepts.findInGraph")}
+          value={null}
+          placeholder={t("concepts.findInGraph")}
+          searchPlaceholder={t("concepts.search")}
+          onChange={(id) => setSearch({ id })}
+          options={nodes.map((n) => ({ value: n.id, label: n.name }))}
+          className="w-full"
+        />
+        <Combobox
+          aria-label={t("sessions.module")}
+          value={search.moduleId ?? ALL}
+          onChange={(v) => setSearch({ moduleId: v === ALL ? undefined : v }, true)}
+          options={[
+            { value: ALL, label: t("editCards.allModules") },
+            ...(graph.data?.modules ?? []).map((m) => ({ value: m.id, label: m.name })),
+          ]}
+          className="w-full"
+        />
+        <Legend modules={graph.data?.modules ?? []} />
+        <p className="type-small text-muted-foreground">
+          {t("concepts.graphSummary", { concepts: nodes.length, relations: edges.length })}
+        </p>
+      </div>
+
+      {graph.isSuccess && nodes.length === 0 && (
+        <div className="absolute inset-0 flex items-center justify-center p-10 text-muted-foreground">
+          {t("concepts.none")}
+        </div>
+      )}
+
+      <aside
+        aria-label={t("concepts.panel")}
+        aria-hidden={!selected}
+        className={cn(
+          "absolute top-4 right-4 bottom-4 flex flex-col overflow-hidden rounded-lg border bg-card shadow-xl transition-transform duration-300 ease-out",
+          !selected && "pointer-events-none translate-x-[calc(100%+2rem)]",
+        )}
+        style={{ width: PANEL }}
+      >
+        {selected && <ConceptPeek id={selected} onClose={() => setSearch({ id: undefined }, true)} />}
+      </aside>
+    </main>
+  );
+}
+
+function Legend({ modules }: { modules: { id: string; name: string }[] }) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-1.5 px-1 type-small">
+      <span className="type-label text-muted-foreground uppercase">{t("concepts.relations")}</span>
+      {RELATION_TYPES.map((type: RelationType) => {
+        const style = EDGE_STYLE[type];
+        return (
+          <span key={type} className="flex items-center gap-2">
+            <svg width="34" height="10" aria-hidden>
+              <line
+                x1="0"
+                y1="5"
+                x2={style.arrow ? 27 : 34}
+                y2="5"
+                stroke={style.stroke}
+                strokeWidth={style.width}
+                strokeDasharray={style.dash}
+              />
+              {style.arrow && <path d="M26 1L34 5L26 9z" fill={style.stroke} />}
+            </svg>
+            {t(`concepts.relationType.${type}`)}
+          </span>
+        );
+      })}
+      {modules.length > 0 && (
+        <span className="mt-1 type-label text-muted-foreground uppercase">{t("nav.modules")}</span>
+      )}
+      {modules.map((m, i) => (
+        <span key={m.id} className="flex items-center gap-2">
+          <span className="size-2 rounded-full" style={{ background: moduleColor(i) }} />
+          {m.name}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** The side panel: definition per module, a few cards, and the way into the concept and its review. */
+function ConceptPeek({ id, onClose }: { id: string; onClose: () => void }) {
+  const t = useT();
+  const concept = useQuery({ queryKey: ["concept", id], queryFn: () => api.concept(id) });
+  const cards = useQuery({
+    queryKey: ["cards", "page", { conceptId: id, peek: true }],
+    queryFn: () => api.cardPage({ conceptId: id, limit: 3, sort: "due" }),
+  });
+  const c = concept.data;
+  if (!c) return null;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5" data-testid="concept-panel">
+      <div className="flex items-center justify-between">
+        <span className="type-label text-muted-foreground uppercase">
+          {t("concepts.modules", { count: c.contexts.length })}
+        </span>
+        <Button variant="ghost" size="icon" aria-label={t("concepts.close")} onClick={onClose}>
+          <X aria-hidden />
+        </Button>
+      </div>
+      <h2 className="type-title">{c.name}</h2>
+      {c.shortDefinition && <MathText text={c.shortDefinition} className="type-reading" />}
+      {c.aliases.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {c.aliases.map((a) => (
+            <Badge key={a} variant="secondary" className="font-normal">
+              {a}
+            </Badge>
+          ))}
+        </div>
+      )}
+      {c.contexts.length > 0 && (
+        <div className="flex flex-col gap-3 border-t pt-3">
+          {c.contexts.map((x) => (
+            <div key={x.id} className="flex flex-col gap-1">
+              <span className="flex items-center justify-between gap-2">
+                <span className="type-small font-semibold">{x.moduleName}</span>
+                {x.goal && <Badge variant="outline">{t(`goal.${x.goal}.label`)}</Badge>}
+              </span>
+              {x.definition && <MathText text={x.definition} className="type-small" />}
+              {x.notation && (
+                <MathText text={x.notation} className="self-start rounded-md bg-muted px-2 py-1 type-mono" />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-col gap-2 border-t pt-3">
+        <span className="type-label text-muted-foreground uppercase">
+          {c.retention === null
+            ? t("concepts.cards", { count: c.cards })
+            : t("concepts.cardsWithRetention", { count: c.cards, retention: Math.round(c.retention * 100) })}
+        </span>
+        {cards.data?.cards.map((card) => (
+          <MathText
+            key={card.id}
+            text={card.front}
+            className="block rounded-md border px-3 py-2 font-serif text-[15px] leading-5"
+          />
+        ))}
+        {c.cards > 0 && (
+          <Link
+            to="/flashcards/edit"
+            search={{ conceptId: c.id }}
+            className="type-small text-primary underline"
+          >
+            {t("concepts.allCards", { count: c.cards })}
+          </Link>
+        )}
+      </div>
+      <div className="mt-auto flex gap-2 pt-2">
+        <Button variant="outline" className="flex-1" asChild>
+          <Link to="/concepts" search={{ id: c.id }}>
+            {t("concepts.open")}
+          </Link>
+        </Button>
+        {c.due > 0 && (
+          <Button className="flex-1" asChild>
+            <Link to="/flashcards/review">
+              <Play aria-hidden />
+              {t("concepts.reviewDue", { count: c.due })}
+            </Link>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

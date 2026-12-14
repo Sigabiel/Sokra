@@ -467,3 +467,126 @@ export interface CardOverview {
   reviewsToday: number;
   modules: ModuleCardStats[];
 }
+
+// ---------- Concepts (knowledge base) ----------
+
+export const RELATION_TYPES = ["prerequisite", "is_a", "related", "distinct_from"] as const;
+export type RelationType = (typeof RELATION_TYPES)[number];
+
+export interface ConceptListItem {
+  id: string;
+  name: string;
+  aliases: string[];
+  modules: { id: string; name: string }[];
+  cards: number;
+}
+
+export interface ConceptSource {
+  sectionId: string;
+  documentId: string;
+  label: string;
+  page: number;
+}
+
+/** How a concept appears in one module. */
+export interface ConceptContextDto {
+  id: string;
+  moduleId: string;
+  moduleName: string;
+  definition: string;
+  notation: string | null;
+  examples: string[];
+  /** The longest-lasting goal of the concept's terms in this module. */
+  goal: LearningGoal | null;
+  /** Where the concept sits in the module outline. */
+  terms: { id: string; label: string; chapter: string }[];
+  sources: ConceptSource[];
+  cards: number;
+  /** Share of recalls in the last 30 days that were not "again"; null without reviews. */
+  retention: number | null;
+}
+
+export interface ConceptRelationDto {
+  id: string;
+  type: RelationType;
+  /** "out": this concept requires / is a / … the other one; "in": the other way round. */
+  direction: "out" | "in";
+  concept: { id: string; name: string };
+  createdAt: string;
+}
+
+export interface ConceptDetail {
+  id: string;
+  name: string;
+  aliases: string[];
+  shortDefinition: string;
+  updatedAt: string;
+  contexts: ConceptContextDto[];
+  relations: ConceptRelationDto[];
+  cards: number;
+  /** Cards of this concept that are due today and in rotation. */
+  due: number;
+  retention: number | null;
+}
+
+export interface ConceptUpdate {
+  name?: string;
+  shortDefinition?: string;
+  aliases?: string[];
+}
+
+/** A relation from the concept in the URL to `toId`. */
+export interface ConceptRelationInput {
+  toId: string;
+  type: RelationType;
+}
+
+export interface ConceptMergeInput {
+  /** The concept that is merged into this one and then removed. */
+  otherId: string;
+  /** Which name the merged concept keeps; the other becomes an alias. */
+  keepName: "this" | "other";
+}
+
+export interface ConceptGraph {
+  nodes: { id: string; name: string; moduleIds: string[]; cards: number }[];
+  edges: { id: string; from: string; to: string; type: RelationType }[];
+  modules: { id: string; name: string }[];
+}
+
+export type ConceptMatchKind = "same" | "prerequisite" | "is_a" | "related";
+
+export interface ConceptSummary {
+  id: string;
+  name: string;
+  aliases: string[];
+  shortDefinition: string;
+  contexts: { moduleName: string; definition: string; notation: string | null; chapter: string | null }[];
+  cards: number;
+}
+
+/** A suggestion from the match check. For prerequisite and is_a: "a requires b" / "a is a b". */
+export interface ConceptMatchDto {
+  id: string;
+  kind: ConceptMatchKind;
+  confidence: "high" | "medium" | "low";
+  reason: string;
+  a: ConceptSummary;
+  b: ConceptSummary;
+}
+
+export interface ConceptMatchState {
+  state: "idle" | "running" | "done" | "error";
+  error: string | null;
+  checkedAt: string | null;
+  /** Concepts compared in the last check. */
+  concepts: number;
+  /** Whether a text model is chosen for the check. */
+  available: boolean;
+  matches: ConceptMatchDto[];
+}
+
+export type ConceptMatchDecision =
+  | { action: "merge"; keep: "a" | "b" }
+  | { action: "link"; type: Exclude<RelationType, "distinct_from">; reversed?: boolean }
+  | { action: "reject" };
