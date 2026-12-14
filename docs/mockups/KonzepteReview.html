@@ -24,7 +24,7 @@ a{color:var(--accent)}
 .panel{background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-lg)}
 .list{flex:0 0 300px;box-sizing:border-box;border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
 .tabs{display:flex;gap:4px;padding:3px;border-radius:var(--radius-md);background:var(--surface-sunken)}
-.tabs a{flex:1;text-align:center;padding:5px 8px;border-radius:6px;font:var(--text-small);font-weight:500;color:var(--ink-muted);text-decoration:none}
+.tabs a{flex:1;white-space:nowrap;text-align:center;padding:5px 8px;border-radius:6px;font:var(--text-small);font-weight:500;color:var(--ink-muted);text-decoration:none}
 .tabs a.on{background:var(--surface-raised);color:var(--ink);box-shadow:var(--shadow-card)}
 .badge{display:inline-flex;min-width:18px;justify-content:center;padding:0 5px;border-radius:var(--radius-pill);background:var(--concept);color:var(--surface-raised);font-size:11px;line-height:16px;margin-left:4px}
 .search{display:flex;align-items:center;gap:6px;padding:0 10px;height:34px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface-raised);color:var(--ink-muted)}
@@ -63,7 +63,7 @@ dl.meta{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font:v
 </div>
 </nav>
 <div class="list" aria-label="Concepts">
-<div class="tabs"><a class="" href="Konzepte.html">All · 112</a><a class="on" href="KonzepteReview.html">To review<span class="badge">3</span></a></div>
+<div class="tabs"><a class="" href="KonzepteGraph.html">Graph</a><a class="" href="Konzepte.html">List</a><a class="on" href="KonzepteReview.html">To review<span class="badge">3</span></a></div>
 <p class="small muted" style="margin:4px 4px 0">The model compares concepts across your modules and suggests matches. Nothing changes until you decide.</p>
 <a class="item on" href="KonzepteReview.html"><span class="t"><span>Ableitung ↔ Derivative</span></span><span class="m" style="display:flex;align-items:center;gap:6px"><span class="dot"></span>Same concept? · high</span></a><a class="item" href="KonzepteReview.html"><span class="t"><span>Step size η ↔ Learning rate</span></span><span class="m" style="display:flex;align-items:center;gap:6px"><span class="dot"></span>Same concept? · high</span></a><a class="item" href="KonzepteReview.html"><span class="t"><span>Gradient field ↔ Vector field</span></span><span class="m" style="display:flex;align-items:center;gap:6px"><span class="dot"></span>Related? · medium</span></a>
 <div style="flex:1"></div>
