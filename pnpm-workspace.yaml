@@ -8,3 +8,8 @@ onlyBuiltDependencies:
   - better-sqlite3
   - prisma
   - "@prisma/engines"
+
+overrides:
+  # rehype-katex pins katex ^0.16, but the web app loads katex 0.19's CSS. Its HTML must come from the
+  # same version, or class names differ and formulas break (subscripts on a new line, \neq misdrawn).
+  rehype-katex>katex: ^0.19.1

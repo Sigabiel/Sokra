@@ -21,9 +21,11 @@ import {
 import {
   createContext,
   type KeyboardEvent,
+  memo,
   type PointerEvent,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -238,7 +240,14 @@ function ActionButton({
   );
 }
 
-function Message({ message, actions }: { message: ChatMessageDto; actions: MessageActions | null }) {
+/** Memoized: the chat re-renders on every keystroke in the input, the messages need not. */
+const Message = memo(function Message({
+  message,
+  actions,
+}: {
+  message: ChatMessageDto;
+  actions: MessageActions | null;
+}) {
   const t = useT();
   const mine = message.role === "user";
   const [editing, setEditing] = useState<string | null>(null);
@@ -325,7 +334,7 @@ function Message({ message, actions }: { message: ChatMessageDto; actions: Messa
       )}
     </li>
   );
-}
+});
 
 interface Pending {
   user: ChatMessageDto | null;
@@ -747,18 +756,27 @@ export function ChatPanel({
     return detail;
   };
 
-  const actions: MessageActions | null =
-    busy || !session.available || talking
-      ? null
-      : {
-          onEdit: (message, text) => {
-            void rewind(message, false)
-              .then(() => sendMain(text))
-              .catch((e) => showError(e));
-          },
-          onRewind: (message) => setRewindTo(message),
-          onFork: (message) => void fork(message.id),
-        };
+  // Stable across keystrokes so the memoized messages do not re-render; the handlers read the latest
+  // functions through a ref.
+  const latest = useRef({ rewind, sendMain, fork, showError });
+  latest.current = { rewind, sendMain, fork, showError };
+  const canAct = !busy && session.available && !talking;
+  const actions = useMemo<MessageActions | null>(
+    () =>
+      canAct
+        ? {
+            onEdit: (message, text) => {
+              const { rewind, sendMain, showError } = latest.current;
+              void rewind(message, false)
+                .then(() => sendMain(text))
+                .catch((e) => showError(e));
+            },
+            onRewind: (message) => setRewindTo(message),
+            onFork: (message) => void latest.current.fork(message.id),
+          }
+        : null,
+    [canAct],
+  );
 
   const typing = draft.startsWith("/") && !/\s/.test(draft) && !aside;
   const suggestions = typing ? COMMANDS.filter((c) => c.startsWith(draft.slice(1).toLowerCase())) : [];
