@@ -1,5 +1,5 @@
 import "katex/dist/katex.min.css";
-import { InputRule, mergeAttributes, Node } from "@tiptap/core";
+import { Extension, InputRule, mergeAttributes, Node } from "@tiptap/core";
 import Document from "@tiptap/extension-document";
 import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
@@ -187,6 +187,17 @@ const MathNode = Node.create({
   },
 });
 
+/**
+ * Shift+Enter starts a new line (a new paragraph, which the value stores as a line break), so chat
+ * input can hold several lines and paragraphs while plain Enter stays free to send.
+ */
+const ShiftEnterNewLine = Extension.create({
+  name: "shiftEnterNewLine",
+  addKeyboardShortcuts() {
+    return { "Shift-Enter": () => this.editor.commands.splitBlock() };
+  },
+});
+
 /** Turns pasted text with $…$ into formulas instead of plain dollars. */
 const pasteMath = (text: string) => toDoc(text).content ?? [];
 
@@ -237,6 +248,7 @@ export function MathEditor({
       Text,
       UndoRedo,
       MathNode,
+      ShiftEnterNewLine,
       Placeholder.configure({ placeholder: () => props.current.placeholder ?? "" }),
     ],
     content: toDoc(value),
