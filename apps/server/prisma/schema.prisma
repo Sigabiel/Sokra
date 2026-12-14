@@ -108,6 +108,8 @@ model Concept {
   /// Context-free one-line definition.
   shortDefinition String @default("")
   lang            String
+  /// Set when the concept was merged into another one (and soft-deleted); references follow it there.
+  mergedIntoId    String?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -120,6 +122,52 @@ model Concept {
   terms         ModuleTerm[]
   mentions      SectionMention[]
   cards         Card[]
+  matchesA      ConceptMatch[]    @relation("MatchA")
+  matchesB      ConceptMatch[]    @relation("MatchB")
+}
+
+enum ConceptMatchKind {
+  /// The two are probably the same concept (possibly named in different languages).
+  same
+  prerequisite
+  is_a
+  related
+}
+
+enum ConceptMatchStatus {
+  open
+  merged
+  /// A relation was added (or kept apart as related).
+  linked
+  /// The learner said they are different (a distinct_from relation for "same", nothing for relations).
+  rejected
+}
+
+/**
+ * A suggestion from the match check: two concepts that may be the same or related. The pair is
+ * stored with conceptAId < conceptBId, so a decided pair is never suggested again.
+ * For prerequisite and is_a the direction is "A requires B" / "A is a B", kept in `reversed`.
+ */
+model ConceptMatch {
+  id         String             @id @default(uuid(7))
+  conceptAId String
+  conceptBId String
+  kind       ConceptMatchKind
+  /// For directed kinds: true when B requires A / B is an A.
+  reversed   Boolean            @default(false)
+  confidence String
+  reason     String
+  status     ConceptMatchStatus @default(open)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  deviceId  String
+
+  conceptA Concept @relation("MatchA", fields: [conceptAId], references: [id])
+  conceptB Concept @relation("MatchB", fields: [conceptBId], references: [id])
+
+  @@unique([conceptAId, conceptBId])
 }
 
 /// How a concept appears in one module: definition, notation and examples in that context.
