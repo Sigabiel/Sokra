@@ -1,6 +1,5 @@
 import type { RelationType } from "@sokra/shared";
 import {
-  forceCenter,
   forceCollide,
   forceLink,
   forceManyBody,
@@ -11,8 +10,8 @@ import {
 } from "d3-force";
 import { select } from "d3-selection";
 import "d3-transition";
-import { type ZoomBehavior, zoom, zoomIdentity } from "d3-zoom";
-import { useEffect, useMemo, useRef } from "react";
+import { type ZoomBehavior, zoom, zoomIdentity, zoomTransform } from "d3-zoom";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils.ts";
 
 /** Module colors for the dots in a node, in the order modules were created. */
@@ -67,11 +66,15 @@ function NodePill({
   at,
   state,
   onClick,
+  ...pointer
 }: {
   node: GraphNodeData;
   at: Point;
   state: "selected" | "near" | "dim" | "normal";
   onClick?: () => void;
+  onPointerDown?: (event: React.PointerEvent) => void;
+  onPointerMove?: (event: React.PointerEvent) => void;
+  onPointerUp?: (event: React.PointerEvent) => void;
 }) {
   const w = nodeWidth(node);
   const selected = state === "selected";
@@ -83,9 +86,11 @@ function NodePill({
       aria-label={node.name}
       aria-pressed={selected}
       data-testid="graph-node"
+      data-graph-node=""
+      {...pointer}
       transform={`translate(${at.x},${at.y})`}
       opacity={state === "dim" ? 0.32 : 1}
-      className={cn(onClick && "cursor-pointer outline-none [&:focus-visible>rect]:stroke-[3]")}
+      className={cn(onClick && "cursor-pointer touch-none outline-none [&:focus-visible>rect]:stroke-[3]")}
       onClick={(e) => {
         e.stopPropagation();
         onClick?.();
@@ -196,15 +201,26 @@ function ArrowMarker({ id }: { id: string }) {
 }
 
 /** Positions for a whole graph, laid out once with a force simulation (same input, same layout). */
-export function useForceLayout(nodes: GraphNodeData[], edges: GraphEdgeData[]): Map<string, Point> {
-  return useMemo(() => {
-    type SimNode = SimulationNodeDatum & { id: string; w: number };
-    // A deterministic start (a spiral) so the layout does not jump between renders.
+type SimNode = SimulationNodeDatum & { id: string; w: number };
+type Simulation = ReturnType<typeof forceSimulation<SimNode>>;
+
+/**
+ * A live force simulation, like Obsidian's graph: concepts repel each other, relations pull like
+ * springs. It settles before the first paint; dragging a concept pins it under the pointer and
+ * reheats the simulation so its neighbours follow and the rest makes room. A new graph (a filter,
+ * a new relation) keeps the positions of concepts that were already there.
+ */
+export function useForceSimulation(nodes: GraphNodeData[], edges: GraphEdgeData[]) {
+  const [, setFrame] = useState(0);
+  const previous = useRef(new Map<string, SimNode>());
+  const simulation = useMemo<Simulation>(() => {
+    const old = previous.current;
+    // A deterministic start (a spiral) so the first layout is the same on every visit.
     const sim: SimNode[] = nodes.map((n, i) => ({
       id: n.id,
       w: nodeWidth(n),
-      x: Math.cos(i * 2.4) * 30 * Math.sqrt(i + 1),
-      y: Math.sin(i * 2.4) * 30 * Math.sqrt(i + 1),
+      x: old.get(n.id)?.x ?? Math.cos(i * 2.4) * 30 * Math.sqrt(i + 1),
+      y: old.get(n.id)?.y ?? Math.sin(i * 2.4) * 30 * Math.sqrt(i + 1),
     }));
     const links = edges.map((e) => ({ source: e.from, target: e.to }));
     const simulation = forceSimulation(sim)
@@ -222,11 +238,42 @@ export function useForceLayout(nodes: GraphNodeData[], edges: GraphEdgeData[]): 
       )
       .force("x", forceX(0).strength(0.04))
       .force("y", forceY(0).strength(0.06))
-      .force("center", forceCenter(0, 0))
       .stop();
-    simulation.tick(300);
-    return new Map(sim.map((n) => [n.id, { x: n.x ?? 0, y: n.y ?? 0 }]));
+    simulation.tick(old.size ? 60 : 300);
+    previous.current = new Map(sim.map((n) => [n.id, n]));
+    return simulation;
   }, [nodes, edges]);
+
+  useEffect(() => {
+    simulation.on("tick", () => setFrame((f) => f + 1));
+    return () => {
+      simulation.on("tick", null).stop();
+    };
+  }, [simulation]);
+
+  const positions = new Map<string, Point>(
+    simulation.nodes().map((n) => [n.id, { x: n.x ?? 0, y: n.y ?? 0 }]),
+  );
+  const find = (id: string) => simulation.nodes().find((n) => n.id === id);
+  return {
+    simulation,
+    positions,
+    drag: (id: string, at: Point) => {
+      const n = find(id);
+      if (!n) return;
+      n.fx = at.x;
+      n.fy = at.y;
+      simulation.alphaTarget(0.3).restart();
+    },
+    release: (id: string) => {
+      const n = find(id);
+      if (n) {
+        n.fx = null;
+        n.fy = null;
+      }
+      simulation.alphaTarget(0);
+    },
+  };
 }
 
 /**
@@ -255,7 +302,11 @@ export function ConceptGraphCanvas({
   const svg = useRef<SVGSVGElement>(null);
   const layer = useRef<SVGGElement>(null);
   const behavior = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
-  const positions = useForceLayout(nodes, edges);
+  const { simulation, positions, drag, release } = useForceSimulation(nodes, edges);
+  const latest = useRef(positions);
+  latest.current = positions;
+  // The concept being dragged, and whether the pointer moved far enough to not count as a click.
+  const dragging = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null);
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const neighbours = useMemo(() => {
     const set = new Set<string>();
@@ -269,6 +320,12 @@ export function ConceptGraphCanvas({
   useEffect(() => {
     if (!svg.current) return;
     const z = zoom<SVGSVGElement, unknown>()
+      // A press on a concept drags the concept, not the canvas; the wheel zooms everywhere.
+      .filter(
+        (event) =>
+          event.type === "wheel" ||
+          (!event.ctrlKey && !event.button && !(event.target as Element).closest?.("[data-graph-node]")),
+      )
       .scaleExtent([0.2, 2.5])
       .on("zoom", (event) => layer.current?.setAttribute("transform", event.transform.toString()));
     behavior.current = z;
@@ -277,9 +334,10 @@ export function ConceptGraphCanvas({
 
   const fit = () => {
     const el = svg.current;
-    if (!el || !behavior.current || positions.size === 0) return;
-    const xs = [...positions.values()].map((p) => p.x);
-    const ys = [...positions.values()].map((p) => p.y);
+    const all = latest.current;
+    if (!el || !behavior.current || all.size === 0) return;
+    const xs = [...all.values()].map((p) => p.x);
+    const ys = [...all.values()].map((p) => p.y);
     const [minX, maxX, minY, maxY] = [
       Math.min(...xs) - 90,
       Math.max(...xs) + 90,
@@ -296,14 +354,16 @@ export function ConceptGraphCanvas({
     select(el).transition().duration(300).call(behavior.current.transform, t);
   };
 
-  // Fit once the layout exists; afterwards, bring a selected concept into the free area.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: fit on a new layout only
+  // Fit once a new graph is laid out; afterwards, bring a selected concept into the free area. Both
+  // read the positions once: the camera does not follow concepts while they move.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fit on a new graph only
   useEffect(() => {
     if (!selectedId) fit();
-  }, [positions]);
+  }, [simulation]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-centre when the graph is rebuilt too
   useEffect(() => {
     const el = svg.current;
-    const p = selectedId ? positions.get(selectedId) : undefined;
+    const p = selectedId ? latest.current.get(selectedId) : undefined;
     if (!el || !behavior.current || !p) return;
     const width = el.clientWidth - leftInset - rightInset;
     const t = zoomIdentity
@@ -311,7 +371,36 @@ export function ConceptGraphCanvas({
       .scale(1)
       .translate(-p.x, -p.y);
     select(el).transition().duration(400).call(behavior.current.transform, t);
-  }, [selectedId, positions, leftInset, rightInset]);
+  }, [selectedId, simulation, leftInset, rightInset]);
+
+  const toGraph = (event: React.PointerEvent): Point => {
+    const el = svg.current;
+    if (!el) return { x: 0, y: 0 };
+    const box = el.getBoundingClientRect();
+    const [x, y] = zoomTransform(el).invert([event.clientX - box.left, event.clientY - box.top]);
+    return { x, y };
+  };
+  const dragHandlers = (id: string) => ({
+    onPointerDown: (event: React.PointerEvent) => {
+      if (event.button !== 0) return;
+      (event.currentTarget as Element).setPointerCapture(event.pointerId);
+      dragging.current = { id, x: event.clientX, y: event.clientY, moved: false };
+    },
+    onPointerMove: (event: React.PointerEvent) => {
+      const d = dragging.current;
+      if (!d || d.id !== id) return;
+      if (!d.moved && Math.hypot(event.clientX - d.x, event.clientY - d.y) < 4) return;
+      d.moved = true;
+      drag(id, toGraph(event));
+    },
+    onPointerUp: () => {
+      if (dragging.current?.moved) release(id);
+      // The click that follows a drag is swallowed in onClick below.
+      setTimeout(() => {
+        dragging.current = null;
+      });
+    },
+  });
 
   const zoomBy = (factor: number) => {
     if (svg.current && behavior.current)
@@ -322,7 +411,7 @@ export function ConceptGraphCanvas({
     <>
       <svg
         ref={svg}
-        className="absolute inset-0 size-full cursor-grab active:cursor-grabbing"
+        className="absolute inset-0 size-full cursor-grab select-none active:cursor-grabbing"
         onClick={() => onSelect(null)}
         onKeyDown={(e) => e.key === "Escape" && onSelect(null)}
       >
@@ -361,7 +450,16 @@ export function ConceptGraphCanvas({
                   ? "near"
                   : "dim";
             return (
-              <NodePill key={node.id} node={node} at={at} state={state} onClick={() => onSelect(node.id)} />
+              <NodePill
+                key={node.id}
+                node={node}
+                at={at}
+                state={state}
+                onClick={() => {
+                  if (!dragging.current?.moved) onSelect(node.id);
+                }}
+                {...dragHandlers(node.id)}
+              />
             );
           })}
         </g>
