@@ -380,6 +380,48 @@ export interface CardUpdate {
   conceptId?: string | null;
 }
 
+/** Filter of the card list: proposals, a learning phase, or retired until-exam cards. */
+export const CARD_FILTER_STATES = ["all", "proposed", "new", "learning", "review", "retired"] as const;
+export type CardFilterState = (typeof CARD_FILTER_STATES)[number];
+
+export const CARD_SORTS = ["due", "newest", "oldest", "alpha"] as const;
+export type CardSort = (typeof CARD_SORTS)[number];
+
+export interface CardPageQuery {
+  moduleId?: string;
+  conceptId?: string;
+  sessionId?: string;
+  state?: CardFilterState;
+  q?: string;
+  sort?: CardSort;
+  offset?: number;
+  limit?: number;
+}
+
+/** One page of the card list, with what the filters can offer for the current module and session. */
+export interface CardPage {
+  cards: CardDto[];
+  /** Cards matching all filters. */
+  total: number;
+  /** Proposed and active cards in the module (or everywhere), before the other filters. */
+  all: number;
+  facets: {
+    concepts: { id: string; name: string; count: number }[];
+    sessions: { id: string; title: string; count: number }[];
+  };
+}
+
+export type CardBulkAction = "accept" | "delete" | "setConcept" | "moveModule" | "resetSchedule";
+
+export interface CardBulkInput {
+  ids: string[];
+  action: CardBulkAction;
+  /** For setConcept; null removes the concept. */
+  conceptId?: string | null;
+  /** For moveModule. */
+  moduleId?: string;
+}
+
 /** Result of asking a model for cards from a session. */
 export interface CardProposalResult {
   proposed: number;

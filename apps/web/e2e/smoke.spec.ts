@@ -219,7 +219,12 @@ test("a card is written by hand, reviewed with FSRS and deleted", async ({ page 
 
   await page.goto(`/flashcards/edit?moduleId=${EXAMPLE_MODULE_ID}`);
   await expect(page.getByTestId("card-row")).toContainText(en["cards.state.review"]);
-  await page.getByRole("button", { name: en["editCards.delete"] }).click();
+  await page.getByTestId("card-row").getByRole("button").click();
+  await expect(page.getByTestId("card-editor")).toContainText(en["editCards.meta.history"]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("card-editor")).toHaveCount(0);
+  await page.getByTestId("card-row").getByRole("checkbox").click();
+  await page.getByRole("toolbar").getByRole("button", { name: "Delete 1" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: en["editCards.delete"] }).click();
   await expect(page.getByText(en["editCards.none"])).toBeVisible();
 });

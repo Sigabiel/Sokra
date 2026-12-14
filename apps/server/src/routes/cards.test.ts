@@ -1,6 +1,7 @@
 import type {
   CardDto,
   CardOverview,
+  CardPage,
   CardProposalResult,
   ModuleDetail,
   ReviewQueue,
@@ -245,5 +246,88 @@ describe("review", () => {
     const all = await json<CardDto[]>(await send("GET", "/cards"));
     expect(all.map((c) => c.id)).not.toContain(cardId);
     expect(await ctx.db.reviewEvent.count({ where: { cardId } })).toBe(1);
+  });
+});
+
+describe("card list", () => {
+  const ids: string[] = [];
+
+  beforeAll(async () => {
+    const concepts = await ctx.db.concept.findMany({ orderBy: { createdAt: "asc" } });
+    for (const [i, front] of ["Schrödinger equation", "Gradient direction", "Hessian test"].entries()) {
+      const card = await json<CardDto>(
+        await send("POST", "/cards", {
+          moduleId,
+          front,
+          back: `Answer ${i}`,
+          conceptId: concepts[0]?.id,
+        }),
+      );
+      ids.push(card.id);
+    }
+  });
+
+  it("searches, filters by state and concept, sorts and pages", async () => {
+    const found = await json<CardPage>(await send("GET", `/cards/page?moduleId=${moduleId}&q=schrodinger`));
+    expect(found.cards.map((c) => c.front)).toEqual(["Schrödinger equation"]);
+    expect(found.total).toBe(1);
+
+    const alpha = await json<CardPage>(
+      await send("GET", `/cards/page?moduleId=${moduleId}&state=new&sort=alpha&q=e&limit=2`),
+    );
+    expect(alpha.cards.map((c) => c.front)).toEqual(["Gradient direction", "Hessian test"]);
+    expect(alpha.total).toBeGreaterThanOrEqual(3);
+
+    const next = await json<CardPage>(
+      await send("GET", `/cards/page?moduleId=${moduleId}&state=new&sort=alpha&q=e&limit=2&offset=2`),
+    );
+    expect(next.cards[0]?.front).not.toBe("Hessian test");
+
+    const conceptId = alpha.cards[0]?.conceptId ?? "";
+    const facet = alpha.facets.concepts.find((c) => c.id === conceptId);
+    expect(facet?.count).toBeGreaterThanOrEqual(3);
+    const byConcept = await json<CardPage>(
+      await send("GET", `/cards/page?moduleId=${moduleId}&conceptId=${conceptId}`),
+    );
+    expect(byConcept.total).toBe(facet?.count);
+
+    expect((await send("GET", "/cards/page?state=nope")).status).toBe(400);
+  });
+
+  it("resets the schedule but keeps the review log", async () => {
+    const id = ids[1] ?? "";
+    await send("POST", `/cards/${id}/review`, { rating: "good" });
+    const reviewed = await json<CardPage>(
+      await send("GET", `/cards/page?moduleId=${moduleId}&q=gradient direction`),
+    );
+    expect(reviewed.cards[0]?.schedule.phase).not.toBe("new");
+    expect((await send("POST", "/cards/bulk", { action: "resetSchedule", ids: [id] })).status).toBe(204);
+    const reset = await json<CardPage>(
+      await send("GET", `/cards/page?moduleId=${moduleId}&q=gradient direction`),
+    );
+    expect(reset.cards[0]?.schedule.phase).toBe("new");
+    expect(await ctx.db.reviewEvent.count({ where: { cardId: id } })).toBe(1);
+  });
+
+  it("sets the concept, moves to another module and deletes in bulk", async () => {
+    const other = await json<ModuleDetail>(await send("POST", "/modules", { name: "Linear Algebra" }));
+    const target = ids.slice(0, 2);
+    expect(
+      (await send("POST", "/cards/bulk", { action: "setConcept", ids: target, conceptId: null })).status,
+    ).toBe(204);
+    expect(
+      (await send("POST", "/cards/bulk", { action: "moveModule", ids: target, moduleId: other.id })).status,
+    ).toBe(204);
+    const moved = await json<CardPage>(await send("GET", `/cards/page?moduleId=${other.id}`));
+    expect(moved.cards.map((c) => [c.moduleName, c.conceptId])).toEqual([
+      ["Linear Algebra", null],
+      ["Linear Algebra", null],
+    ]);
+    expect(
+      (await send("POST", "/cards/bulk", { action: "moveModule", ids: target, moduleId: "nope" })).status,
+    ).toBe(404);
+    expect((await send("POST", "/cards/bulk", { action: "delete", ids })).status).toBe(204);
+    expect((await json<CardPage>(await send("GET", `/cards/page?moduleId=${other.id}`))).total).toBe(0);
+    expect((await send("POST", "/cards/bulk", { action: "explode", ids })).status).toBe(400);
   });
 });

@@ -373,6 +373,8 @@ model Card {
   lang             String
   /// Set when an until-exam card passes its exam date. Retired cards are kept, not deleted.
   retiredAt        DateTime?
+  /// "Reset schedule": reviews before this time are kept in the log but no longer count for FSRS.
+  scheduleResetAt  DateTime?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
