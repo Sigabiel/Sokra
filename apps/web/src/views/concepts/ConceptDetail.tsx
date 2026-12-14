@@ -6,6 +6,7 @@ import { GitMerge, Network, Pencil, Plus, Split, X } from "lucide-react";
 import { useState } from "react";
 import { Combobox } from "@/components/Combobox.tsx";
 import { MathText } from "@/components/MathText.tsx";
+import { MathEditor } from "@/components/math-editor/MathEditor.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
@@ -13,7 +14,6 @@ import { Label } from "@/components/ui/label.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
@@ -201,12 +201,13 @@ function EditForm({ concept, onDone }: { concept: ConceptDetail; onDone: () => v
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="concept-definition">{t("concepts.definition")}</Label>
-        <Textarea
+        <MathEditor
           id="concept-definition"
+          label={t("concepts.definition")}
           value={definition}
-          onChange={(e) => setDefinition(e.target.value)}
-          rows={3}
-          className="type-reading"
+          onChange={setDefinition}
+          className="max-h-[400px] min-h-20"
+          reading
         />
       </div>
       <div className="flex gap-2">
