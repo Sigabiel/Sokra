@@ -590,3 +590,15 @@ export type ConceptMatchDecision =
   | { action: "merge"; keep: "a" | "b" }
   | { action: "link"; type: Exclude<RelationType, "distinct_from">; reversed?: boolean }
   | { action: "reject" };
+
+/** Local embeddings for semantic search (Settings). */
+export interface SemanticStatus {
+  enabled: boolean;
+  /** off: not enabled; downloading: first download (progress 0…1); loading: from disk. */
+  model: "off" | "downloading" | "loading" | "ready" | "error";
+  progress: number | null;
+  /** Passages (section chunks and concepts) with a vector, and those still waiting. */
+  indexed: number;
+  pending: number;
+  error: string | null;
+}

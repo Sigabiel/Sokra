@@ -652,5 +652,18 @@
   "outline.collapse": "Collapse {node}",
   "outline.expand": "Expand {node}",
   "outline.collapseAll": "Collapse all",
-  "outline.expandAll": "Expand all"
+  "outline.expandAll": "Expand all",
+  "settings.semantic.title": "Semantic search",
+  "settings.semantic.description": "Finds material and concepts by meaning, also across languages, next to the search by words. Runs on this computer with a local model; nothing is sent to a provider.",
+  "settings.semantic.off": "Off",
+  "settings.semantic.offHint": "Turning it on downloads the embedding model once (about 310 MB) into your Sokra data folder.",
+  "settings.semantic.enable": "Download and turn on",
+  "settings.semantic.disable": "Turn off",
+  "settings.semantic.download": "Model download",
+  "settings.semantic.downloading": "Downloading the model, {percent} %",
+  "settings.semantic.loading": "Loading the model",
+  "settings.semantic.failed": "The model could not be loaded",
+  "settings.semantic.error": "Error: {error}",
+  "settings.semantic.indexing": "Indexing, {pending, plural, one {# passage} other {# passages}} to go",
+  "settings.semantic.ready": "On, {count, plural, one {# passage} other {# passages}} indexed"
 }

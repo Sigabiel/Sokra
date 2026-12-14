@@ -181,6 +181,7 @@ export class IngestQueue {
       for (const [i, s] of built.entries()) await save(s, null, links[i] ?? null);
       await indexSections(db, documentId, created);
       await db.document.update({ where: { id: documentId }, data: { status: "ready" } });
+      this.ctx.semantic?.schedule();
     } finally {
       await pdf.cleanup();
       await pdf.loadingTask.destroy();

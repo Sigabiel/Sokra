@@ -13,7 +13,7 @@ import type { AiContext } from "../ai/run.ts";
 import { blobPath, pageImagePath, writeBlob } from "../ingest/blobs.ts";
 import { highlightOnPage } from "../ingest/highlight.ts";
 import type { IngestQueue } from "../ingest/queue.ts";
-import { searchSections } from "../ingest/search.ts";
+import { hybridSearch } from "../semantic/hybrid.ts";
 
 const MAX_UPLOAD = 300 * 1024 * 1024;
 const LIVE = { deletedAt: null } as const;
@@ -245,11 +245,12 @@ export function sectionRoutes({ db }: AiContext) {
   });
 }
 
-export function searchRoutes({ db }: AiContext) {
+export function searchRoutes(ctx: AiContext) {
+  const { db } = ctx;
   return new Hono().get("/", async (c) => {
     const q = (c.req.query("q") ?? "").slice(0, 200);
     const moduleId = c.req.query("moduleId");
-    const rows = await searchSections(db, q, 60);
+    const rows = await hybridSearch(ctx, ctx.semantic, q, { moduleId, limit: 60 });
     if (rows.length === 0) return c.json<SearchHit[]>([]);
     const sections = await db.section.findMany({
       where: { id: { in: rows.map((r) => r.sectionId) }, document: LIVE },

@@ -14,6 +14,8 @@ export interface DeviceSettings {
   providers: Partial<Record<ProviderId, { baseURL?: string }>>;
   budget: Budget;
   language: LanguageSettings;
+  /** Local embeddings for semantic search; off until the learner downloads the model. */
+  semantic: { enabled: boolean };
 }
 
 type Secrets = Partial<Record<ProviderId, string>>;
@@ -23,6 +25,7 @@ const DEFAULT_SETTINGS: DeviceSettings = {
   providers: {},
   budget: { monthlyLimitUsd: null, warnAtPercent: 80 },
   language: { app: "en", agent: "app" },
+  semantic: { enabled: false },
 };
 
 /**
@@ -70,6 +73,7 @@ export class SettingsStore {
       providers: { ...stored.providers },
       budget: { ...DEFAULT_SETTINGS.budget, ...stored.budget },
       language: { ...DEFAULT_SETTINGS.language, ...stored.language },
+      semantic: { ...DEFAULT_SETTINGS.semantic, ...stored.semantic },
     };
   }
 

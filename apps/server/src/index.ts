@@ -7,6 +7,9 @@ import { resolveDataDir } from "./config.ts";
 import { openData } from "./db.ts";
 import { IngestQueue } from "./ingest/queue.ts";
 import { ensureSearchIndex } from "./ingest/search.ts";
+import { LocalEmbedder } from "./semantic/embedder.ts";
+import { SemanticIndex } from "./semantic/index.ts";
+import { VectorStore } from "./semantic/vectors.ts";
 import { SettingsStore } from "./settings/store.ts";
 
 const port = Number(process.env.SOKRA_PORT ?? DEFAULT_SERVER_PORT);
@@ -15,6 +18,9 @@ const prices = new PriceCatalog(dataDir);
 const ctx = aiContext(openData(dataDir), new SettingsStore(dataDir), prices);
 void prices.refresh();
 await ensureSearchIndex(ctx.db);
+const embedder = new LocalEmbedder(dataDir);
+ctx.semantic = new SemanticIndex(ctx, embedder, new VectorStore(dataDir, embedder.model, embedder.dims));
+ctx.semantic.start();
 const queue = new IngestQueue(ctx);
 await queue.resume();
 

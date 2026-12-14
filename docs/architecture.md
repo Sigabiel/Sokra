@@ -178,6 +178,8 @@ Concepts from material in different languages (e.g. “Ableitung” in German no
 - Only the module’s table of contents, the current section and that section’s concept list stay in the context permanently (a few hundred tokens).
 - Tool responses are short and have a hard upper limit.
 - Search is hybrid (full text + vectors), because pure vector search often misses on technical terms and notation.
+
+**Current state (semantic search):** Off by default; Settings → Semantic search downloads the model once (about 310 MB) into `<data>/models`. The model is EmbeddingGemma 300M (`onnx-community/embeddinggemma-300m-ONNX`, 8-bit, 768 dimensions, 100+ languages), run in the server process through `@huggingface/transformers` (ONNX Runtime), with its retrieval prompts for queries and documents. Vectors live in `<data>/vectors.db` (better-sqlite3 + sqlite-vec, a `vec0` table partitioned by module): a file of its own because it is derived data and Prisma never sees it; a different model or size drops it on open. Indexing is a reconcile, not a set of hooks: content sections of ready documents (chunks of about 1,200 characters at paragraph or sentence ends, title in front) and live concepts (name, aliases, short definition, up to three context definitions) are hashed and compared with what is stored; only missing or changed passages are embedded, gone ones dropped. It runs on start, after a document is indexed and, debounced, after any API change. Search (Material view and the tutor's `search_material`) fuses FTS5 and vector ranks by reciprocal rank fusion (k = 60; the any-word FTS fallback counts half), so exact notation still wins and meaning or another language finds the rest. The concept match check gets pairs close in meaning (three nearest per concept, similarity ≥ 0.62, at most 150) as extra hints. The Python worker is not needed for this.
 - Prefetch: when a section is opened, the core preloads the contexts of its concepts. With voice this saves a tool round trip mid-sentence.
 
 ## Code mode and background agent
@@ -323,6 +325,6 @@ Sync comes later. These rules cost nothing today and make it easy then.
 - How many modules are typical, and how many pages of raw material per module? The effort for ingestion and entity resolution depends on it.
 - Which subjects come first (math/engineering vs. text)? That decides how important formulas and simulations are compared with text.
 - A component catalog of our own or A2UI for the declarative app UI?
-- Which local embedding model (multilinguality, size)?
+- ~~Which local embedding model (multilinguality, size)?~~ Decided: EmbeddingGemma 300M, see Current state (semantic search).
 
 **Order:** see [implementation-plan.md](implementation-plan.md) for the stack decisions and the milestone sequence.
