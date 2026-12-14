@@ -4,6 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { GitBranch, MessageSquare, Play } from "lucide-react";
 import { useState } from "react";
 import { useIntl } from "react-intl";
+import { Combobox } from "@/components/Combobox.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Label } from "@/components/ui/label.tsx";
@@ -75,19 +76,17 @@ function NewSession() {
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="session-chapter">{t("sessions.chapter")}</Label>
-          <Select value={chapter} onValueChange={setChapter}>
-            <SelectTrigger id="session-chapter" className="w-80">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={WHOLE}>{t("sessions.wholeModule")}</SelectItem>
-              {chapters.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Combobox
+            id="session-chapter"
+            value={chapter}
+            onChange={setChapter}
+            options={[
+              { value: WHOLE, label: t("sessions.wholeModule") },
+              ...chapters.map((c) => ({ value: c.id, label: c.label })),
+            ]}
+            searchPlaceholder={t("combobox.searchChapter")}
+            className="w-80"
+          />
         </div>
         <Button
           disabled={!chosen || start.isPending}

@@ -7,16 +7,8 @@ import {
   type ProviderStatus,
 } from "@sokra/shared";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Combobox } from "@/components/Combobox.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
@@ -99,40 +91,31 @@ function ModelRow({
         {t(`purpose.${purpose}.label` as MessageKey)}
       </th>
       <td className="py-2 pr-4">
-        <Select value={value ?? ""} onValueChange={(spec) => save.mutate(spec)} disabled={lists.length === 0}>
-          {/* The price is listed in the menu only, so the chosen model name keeps the full width. */}
-          <SelectTrigger
-            className="w-full [&_[data-price]]:hidden"
-            aria-label={t(`purpose.${purpose}.label` as MessageKey)}
-          >
-            <SelectValue
-              placeholder={lists.length === 0 ? t("settings.models.noProvider") : t("settings.models.choose")}
-            />
-          </SelectTrigger>
-          <SelectContent>
-            {value && !known && <SelectItem value={value}>{value}</SelectItem>}
-            {lists.map(({ provider, query }) =>
-              query.data?.length ? (
-                <SelectGroup key={provider}>
-                  <SelectLabel>{providerName(t, provider)}</SelectLabel>
-                  {query.data.map((m) => (
-                    <SelectItem key={m.spec} value={m.spec}>
-                      {m.label}
-                      {m.price && (
-                        <span data-price className="type-mono text-muted-foreground">
-                          {t("settings.models.price", {
-                            input: fmt.usd(m.price.inputPerMTok),
-                            output: fmt.usd(m.price.outputPerMTok),
-                          })}
-                        </span>
-                      )}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ) : null,
-            )}
-          </SelectContent>
-        </Select>
+        <Combobox
+          value={value}
+          onChange={(spec) => save.mutate(spec)}
+          disabled={lists.length === 0}
+          aria-label={t(`purpose.${purpose}.label` as MessageKey)}
+          placeholder={lists.length === 0 ? t("settings.models.noProvider") : t("settings.models.choose")}
+          searchPlaceholder={t("combobox.searchModel")}
+          className="w-full"
+          options={[
+            ...(value && !known ? [{ value, label: value }] : []),
+            ...lists.flatMap(({ provider, query }) =>
+              (query.data ?? []).map((m) => ({
+                value: m.spec,
+                label: m.label,
+                group: providerName(t, provider),
+                hint: m.price
+                  ? t("settings.models.price", {
+                      input: fmt.usd(m.price.inputPerMTok),
+                      output: fmt.usd(m.price.outputPerMTok),
+                    })
+                  : undefined,
+              })),
+            ),
+          ]}
+        />
         {errors.map(({ provider, query }) => (
           <p key={provider} className="mt-1 type-small text-rate-again">
             {t("settings.models.loadError", {

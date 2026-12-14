@@ -1,3 +1,4 @@
+import { CARD_FILTER_STATES, CARD_SORTS, type CardFilterState, type CardSort } from "@sokra/shared";
 import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
 import { AppSidebar } from "@/components/AppSidebar.tsx";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar.tsx";
@@ -27,6 +28,17 @@ const rootRoute = createRootRoute({
 const parent = { getParentRoute: () => rootRoute };
 
 const optional = (value: unknown) => (typeof value === "string" && value ? value : undefined);
+const oneOf = <T extends string>(values: readonly T[], value: unknown): T | undefined =>
+  values.find((v) => v === value);
+
+export interface EditCardsSearch {
+  sessionId?: string;
+  moduleId?: string;
+  conceptId?: string;
+  state?: CardFilterState;
+  sort?: CardSort;
+  q?: string;
+}
 
 /** One route per view in docs/mockups (see flow.html for how they connect). */
 const routeTree = rootRoute.addChildren([
@@ -34,15 +46,25 @@ const routeTree = rootRoute.addChildren([
   createRoute({ ...parent, path: "/modules", component: ModulesView }),
   createRoute({ ...parent, path: "/modules/$moduleId", component: ModuleView }),
   createRoute({ ...parent, path: "/sessions", component: SessionsView }),
-  createRoute({ ...parent, path: "/sessions/$sessionId", component: SessionView }),
+  createRoute({
+    ...parent,
+    path: "/sessions/$sessionId",
+    component: SessionView,
+    // `ask` pre-fills the chat input, e.g. with a question about a card from the review.
+    validateSearch: (s: Record<string, unknown>): { ask?: string } => ({ ask: optional(s.ask) }),
+  }),
   createRoute({ ...parent, path: "/flashcards", component: FlashcardsView }),
   createRoute({
     ...parent,
     path: "/flashcards/edit",
     component: EditCardsView,
-    validateSearch: (s: Record<string, unknown>): { sessionId?: string; moduleId?: string } => ({
+    validateSearch: (s: Record<string, unknown>): EditCardsSearch => ({
       sessionId: optional(s.sessionId),
       moduleId: optional(s.moduleId),
+      conceptId: optional(s.conceptId),
+      state: oneOf(CARD_FILTER_STATES, s.state),
+      sort: oneOf(CARD_SORTS, s.sort),
+      q: optional(s.q),
     }),
   }),
   createRoute({

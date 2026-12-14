@@ -66,7 +66,10 @@ export async function loadCards(ctx: DataContext, where: Prisma.CardWhereInput):
   });
   const [goalMap, sourceMap] = await Promise.all([goals(ctx, rows), sources(ctx, rows)]);
   return rows.map((row) => {
-    const replayed = replay(row.createdAt, row.reviews);
+    // "Reset schedule" keeps the log but starts FSRS over from the reset.
+    const since = row.scheduleResetAt ?? row.createdAt;
+    const reviews = row.scheduleResetAt ? row.reviews.filter((r) => r.reviewedAt >= since) : row.reviews;
+    const replayed = replay(since, reviews);
     const dto: CardDto = {
       id: row.id,
       status: row.status,

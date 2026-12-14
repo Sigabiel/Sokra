@@ -1,402 +1,658 @@
-import type { CardDto, ModuleDetail, OutlineNodeDto } from "@sokra/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  CARD_FILTER_STATES,
+  CARD_SORTS,
+  type CardBulkInput,
+  type CardDto,
+  type CardFilterState,
+  type CardSort,
+} from "@sokra/shared";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { Check, LoaderCircle, Plus, Sparkles, Trash2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ChevronDown, ChevronUp, LoaderCircle, Play, Plus, Search, Sparkles } from "lucide-react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
-import { Markdown } from "@/components/Markdown.tsx";
+import { Combobox } from "@/components/Combobox.tsx";
 import { MathText } from "@/components/MathText.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { Label } from "@/components/ui/label.tsx";
+import { Checkbox } from "@/components/ui/checkbox.tsx";
+import { Input } from "@/components/ui/input.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
-import { Textarea } from "@/components/ui/textarea.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
-import { CardStateBadge, ConceptChip, proposeErrorText, useProposeCards } from "./shared.tsx";
+import type { EditCardsSearch } from "@/router.tsx";
+import { CardEditor, moduleConcepts } from "./CardEditor.tsx";
+import { ConfirmDialog } from "./ConfirmDialog.tsx";
+import { CardStateBadge, ConceptChip, formatInterval, proposeErrorText, useProposeCards } from "./shared.tsx";
 
 const ALL = "all";
 const NONE = "none";
-/** Placeholder id for a card that is being written by hand and not saved yet. */
+const PAGE = 50;
+/** Open-row id of a card that is being written and not saved yet. */
 const NEW = "new";
 
-/** Concepts of a module's terms, for binding a card to one. */
-function moduleConcepts(module: ModuleDetail | undefined): { id: string; label: string }[] {
-  const seen = new Map<string, string>();
-  const walk = (nodes: OutlineNodeDto[]) => {
-    for (const node of nodes) {
-      for (const term of node.terms)
-        if (term.conceptId && term.goal !== "reference" && !seen.has(term.conceptId))
-          seen.set(term.conceptId, term.label);
-      walk(node.children);
-    }
-  };
-  if (module) walk(module.outline);
-  return [...seen].map(([id, label]) => ({ id, label }));
-}
+const GRID = "grid grid-cols-[2rem_minmax(0,1fr)_13rem_7rem_7.5rem_1.5rem] items-center gap-x-3";
 
-/** Review and edit cards: proposals from a session, or all cards of a module. Nothing is saved without the learner. */
+/**
+ * All cards as a compact list: search and filters on top, one line per card, a card opens in place
+ * for editing, and selected cards can be changed together.
+ */
 export function EditCardsView() {
   const t = useT();
-  const { sessionId, moduleId } = useSearch({ from: "/flashcards/edit" });
+  const search = useSearch({ from: "/flashcards/edit" });
+  const { sessionId, moduleId, conceptId, q } = search;
+  const state: CardFilterState = search.state ?? "all";
+  const sort: CardSort = search.sort ?? "due";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const setSearch = (patch: Partial<EditCardsSearch>) =>
+    navigate({ to: "/flashcards/edit", search: { ...search, ...patch }, replace: true });
+
+  const [text, setText] = useState(q ?? "");
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if ((q ?? "") !== text) void setSearch({ q: text || undefined });
+    }, 250);
+    return () => clearTimeout(timer);
+  });
+
+  const modules = useQuery({ queryKey: ["modules"], queryFn: api.modules });
   const session = useQuery({
     queryKey: ["session", sessionId],
     queryFn: () => api.session(sessionId ?? ""),
     enabled: Boolean(sessionId),
   });
-  const modules = useQuery({ queryKey: ["modules"], queryFn: api.modules });
-  const cards = useQuery({
-    queryKey: ["cards", "list", sessionId ?? null, moduleId ?? null],
-    queryFn: () => api.cards({ sessionId, moduleId }),
+  const filters = { moduleId, conceptId, sessionId, state, sort, q };
+  const pages = useInfiniteQuery({
+    queryKey: ["cards", "page", filters],
+    queryFn: ({ pageParam }) => api.cardPage({ ...filters, offset: pageParam, limit: PAGE }),
+    initialPageParam: 0,
+    getNextPageParam: (last, all) => {
+      const loaded = all.reduce((n, p) => n + p.cards.length, 0);
+      return loaded < last.total ? loaded : undefined;
+    },
+    placeholderData: (previous) => previous,
   });
-  const [selected, setSelected] = useState<string | null>(null);
-  const list = cards.data ?? [];
-  const proposals = list.filter((c) => c.status === "proposed");
-  // Proposals first, in the order they were written; then the learner's cards.
-  const ordered = [...proposals, ...list.filter((c) => c.status !== "proposed")];
-  const current = selected === NEW ? null : (ordered.find((c) => c.id === selected) ?? ordered[0] ?? null);
-  const newModuleId = moduleId ?? session.data?.moduleId ?? modules.data?.find((m) => !m.archivedAt)?.id;
-  const propose = useProposeCards();
+  const first = pages.data?.pages[0];
+  const cards = useMemo(() => pages.data?.pages.flatMap((p) => p.cards) ?? [], [pages.data]);
+  const total = first?.total ?? 0;
+  const proposals = useQuery({
+    queryKey: ["cards", "list", "proposed", moduleId ?? null, sessionId ?? null],
+    queryFn: () => api.cards({ moduleId, sessionId, status: ["proposed"] }),
+  });
+
+  const [open, setOpen] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Map<string, CardDto>>(new Map());
+  const [cursor, setCursor] = useState(0);
+  const rows = useRef<(HTMLButtonElement | null)[]>([]);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const filterKey = JSON.stringify(filters);
+  // A new filter starts a new selection; cards that are no longer shown should not be changed by accident.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on filter change only
+  useEffect(() => {
+    setSelected(new Map());
+    setCursor(0);
+  }, [filterKey]);
+
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = pages;
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["cards"] });
+  const propose = useProposeCards();
   const acceptAll = useMutation({
-    mutationFn: () => api.acceptCards(proposals.map((c) => c.id)),
+    mutationFn: () => api.acceptCards((proposals.data ?? []).map((c) => c.id)),
     onSuccess: refresh,
   });
 
+  const newModuleId =
+    moduleId ?? session.data?.moduleId ?? modules.data?.find((m) => !m.archivedAt)?.id ?? null;
+  const allSelected = cards.length > 0 && cards.every((c) => selected.has(c.id));
+  const someSelected = cards.some((c) => selected.has(c.id));
+
+  function toggle(card: CardDto) {
+    setSelected((current) => {
+      const next = new Map(current);
+      if (next.has(card.id)) next.delete(card.id);
+      else next.set(card.id, card);
+      return next;
+    });
+  }
+
+  function focusRow(index: number) {
+    const i = Math.max(0, Math.min(cards.length - 1, index));
+    setCursor(i);
+    rows.current[i]?.focus();
+  }
+
+  const [confirmDeleteIds, setConfirmDeleteIds] = useState<string[] | null>(null);
+  const deleteMany = useMutation({
+    mutationFn: (ids: string[]) => api.bulkCards({ action: "delete", ids }),
+    onSuccess: () => {
+      setSelected(new Map());
+      setOpen(null);
+      void refresh();
+    },
+  });
+
+  function onRowKey(e: KeyboardEvent, card: CardDto, index: number) {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === "ArrowDown") focusRow(index + 1);
+    else if (e.key === "ArrowUp") focusRow(index - 1);
+    else if (e.key === "Enter") setOpen(open === card.id ? null : card.id);
+    else if (e.key === " ") toggle(card);
+    else if (e.key === "Escape" && open === card.id) setOpen(null);
+    else if (e.key === "Delete" || e.key === "Backspace")
+      setConfirmDeleteIds(selected.size > 0 ? [...selected.keys()] : [card.id]);
+    else return;
+    e.preventDefault();
+  }
+
+  const moduleOptions = (modules.data ?? [])
+    .filter((m) => !m.archivedAt)
+    .map((m) => ({ value: m.id, label: m.name }));
   const title = sessionId
     ? t("editCards.fromSession", { title: session.data?.title ?? "" })
     : t("view.editCards.title");
+  const filtered = Boolean(conceptId || q || state !== "all");
+  const proposalCount = proposals.data?.length ?? 0;
 
   return (
     <Page
       title={title}
-      description={t("view.editCards.description")}
+      description={t("editCards.summary", { count: first?.all ?? 0 })}
       actions={
         <div className="flex gap-2">
-          {newModuleId && (
-            <Button variant="outline" onClick={() => setSelected(NEW)}>
-              <Plus aria-hidden />
-              {t("editCards.new")}
+          {sessionId && (
+            <Button variant="outline" onClick={() => propose.mutate(sessionId)} disabled={propose.isPending}>
+              {propose.isPending ? (
+                <LoaderCircle aria-hidden className="animate-spin" />
+              ) : (
+                <Sparkles aria-hidden />
+              )}
+              {propose.isPending ? t("cards.proposing") : t("cards.proposeMore")}
             </Button>
           )}
-          {proposals.length > 0 && (
-            <Button onClick={() => acceptAll.mutate()} disabled={acceptAll.isPending}>
-              <Check aria-hidden />
-              {t("editCards.acceptAll", { count: proposals.length })}
-            </Button>
-          )}
+          <Button variant="outline" onClick={() => setOpen(NEW)} disabled={!newModuleId}>
+            <Plus aria-hidden />
+            {t("editCards.new")}
+          </Button>
+          <Button asChild>
+            <Link to="/flashcards/review" search={moduleId ? { moduleId } : {}}>
+              <Play aria-hidden />
+              {t("editCards.startReview")}
+            </Link>
+          </Button>
         </div>
       }
     >
-      {!sessionId && (
-        <div className="flex items-center gap-2">
-          <Label htmlFor="cards-module">{t("sessions.module")}</Label>
+      <div className="-mt-4 flex flex-col gap-4">
+        {propose.isError && <p className="text-destructive">{proposeErrorText(propose.error, t)}</p>}
+        {proposalCount > 0 && state !== "proposed" && (
+          <ProposalBanner
+            proposals={proposals.data ?? []}
+            onShow={() => setSearch({ state: "proposed" })}
+            onAcceptAll={() => acceptAll.mutate()}
+            busy={acceptAll.isPending}
+          />
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex min-w-48 flex-1 items-center">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground"
+            />
+            <Input
+              type="search"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={t("editCards.search")}
+              aria-label={t("editCards.search")}
+              className="pl-8"
+            />
+          </div>
+          {!sessionId && (
+            <Combobox
+              aria-label={t("sessions.module")}
+              value={moduleId ?? ALL}
+              onChange={(v) => setSearch({ moduleId: v === ALL ? undefined : v, conceptId: undefined })}
+              options={[{ value: ALL, label: t("editCards.allModules") }, ...moduleOptions]}
+              className={cn("w-40", moduleId && "border-primary/50")}
+            />
+          )}
+          <Combobox
+            aria-label={t("cards.concept")}
+            value={conceptId ?? ALL}
+            onChange={(v) => setSearch({ conceptId: v === ALL ? undefined : v })}
+            options={[
+              { value: ALL, label: t("editCards.allConcepts") },
+              ...(first?.facets.concepts ?? []).map((c) => ({
+                value: c.id,
+                label: c.name,
+                hint: t("editCards.count", { count: c.count }),
+              })),
+            ]}
+            searchPlaceholder={t("cards.searchConcept")}
+            className={cn("w-40", conceptId && "border-primary/50")}
+          />
           <Select
-            value={moduleId ?? ALL}
-            onValueChange={(v) =>
-              navigate({ to: "/flashcards/edit", search: v === ALL ? {} : { moduleId: v } })
-            }
+            value={state}
+            onValueChange={(v) => setSearch({ state: v === ALL ? undefined : (v as CardFilterState) })}
           >
-            <SelectTrigger id="cards-module" className="w-64">
+            <SelectTrigger
+              aria-label={t("editCards.state")}
+              className={cn("w-36", state !== "all" && "border-primary/50")}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>{t("editCards.allModules")}</SelectItem>
-              {modules.data?.map((m) => (
-                <SelectItem key={m.id} value={m.id}>
-                  {m.name}
+              {CARD_FILTER_STATES.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {t(`editCards.filterState.${s}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {!sessionId && (first?.facets.sessions.length ?? 0) > 0 && (
+            <Combobox
+              aria-label={t("editCards.meta.session")}
+              value={ALL}
+              onChange={(v) =>
+                v !== ALL && navigate({ to: "/flashcards/edit", search: { ...search, sessionId: v } })
+              }
+              options={[
+                { value: ALL, label: t("editCards.allSessions") },
+                ...(first?.facets.sessions ?? []).map((s) => ({
+                  value: s.id,
+                  label: s.title,
+                  hint: t("editCards.count", { count: s.count }),
+                })),
+              ]}
+              className="w-40"
+            />
+          )}
+          {sessionId && (
+            <Button variant="outline" onClick={() => setSearch({ sessionId: undefined })}>
+              {t("editCards.allSessions")}
+            </Button>
+          )}
+          <Select
+            value={sort}
+            onValueChange={(v) => setSearch({ sort: v === "due" ? undefined : (v as CardSort) })}
+          >
+            <SelectTrigger aria-label={t("editCards.sort")} className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CARD_SORTS.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {t(`editCards.sortBy.${s}`)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-      )}
 
-      {cards.isSuccess && list.length === 0 && selected !== NEW && (
-        <Placeholder>
-          <div className="flex flex-col items-center gap-3">
-            <p>{sessionId ? t("editCards.noneFromSession") : t("editCards.none")}</p>
-            {sessionId && (
-              <Button onClick={() => propose.mutate(sessionId)} disabled={propose.isPending}>
-                {propose.isPending ? (
-                  <LoaderCircle aria-hidden className="animate-spin" />
-                ) : (
-                  <Sparkles aria-hidden />
-                )}
-                {propose.isPending ? t("cards.proposing") : t("cards.propose")}
-              </Button>
-            )}
-            {propose.isError && <p className="text-destructive">{proposeErrorText(propose.error, t)}</p>}
-          </div>
-        </Placeholder>
-      )}
+        {selected.size > 0 && (
+          <BulkBar
+            selected={[...selected.values()]}
+            moduleOptions={moduleOptions}
+            onClear={() => setSelected(new Map())}
+            onDelete={() => setConfirmDeleteIds([...selected.keys()])}
+            onDone={() => {
+              setSelected(new Map());
+              void refresh();
+            }}
+          />
+        )}
 
-      {(list.length > 0 || selected === NEW) && (
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-6">
-          <section className="flex flex-col rounded-lg border bg-card" aria-label={t("editCards.list")}>
-            <header className="flex items-center justify-between border-b px-4 py-2.5">
-              <span className="type-label text-muted-foreground">
-                {t("editCards.count", { count: list.length })}
-              </span>
-              {sessionId && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => propose.mutate(sessionId)}
-                  disabled={propose.isPending}
-                >
+        {pages.isSuccess && total === 0 && open !== NEW ? (
+          <Placeholder>
+            <div className="flex flex-col items-center gap-3">
+              <p>
+                {filtered
+                  ? t("editCards.noMatch")
+                  : sessionId
+                    ? t("editCards.noneFromSession")
+                    : t("editCards.none")}
+              </p>
+              {sessionId && !filtered && (
+                <Button onClick={() => propose.mutate(sessionId)} disabled={propose.isPending}>
                   {propose.isPending ? (
                     <LoaderCircle aria-hidden className="animate-spin" />
                   ) : (
                     <Sparkles aria-hidden />
                   )}
-                  {propose.isPending ? t("cards.proposing") : t("cards.proposeMore")}
+                  {propose.isPending ? t("cards.proposing") : t("cards.propose")}
                 </Button>
               )}
-            </header>
-            <ul className="flex flex-col divide-y">
-              {ordered.map((card) => (
-                <li key={card.id}>
-                  <button
-                    type="button"
-                    data-testid="card-row"
-                    onClick={() => setSelected(card.id)}
-                    className={cn(
-                      "flex w-full flex-col gap-1.5 px-4 py-3 text-left hover:bg-muted",
-                      current?.id === card.id && "bg-accent hover:bg-accent",
-                    )}
-                  >
-                    <span className="flex items-start gap-3">
-                      <MathText text={card.front} className="type-reading flex-1" />
-                      <CardStateBadge card={card} />
-                    </span>
-                    {(card.conceptName || (!moduleId && card.moduleName && !sessionId)) && (
-                      <span className="flex items-center gap-2 type-small text-muted-foreground">
-                        {card.conceptName && <ConceptChip name={card.conceptName} />}
-                        {!moduleId && !sessionId && card.moduleName}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-          <div className="sticky top-6 flex flex-col gap-3">
-            <div className="flex items-baseline justify-between">
-              <h2 className="type-heading">
-                {selected === NEW
-                  ? t("editCards.new")
-                  : current?.status === "proposed"
-                    ? t("editCards.proposal")
-                    : t("editCards.card")}
-              </h2>
-              <span className="type-small text-muted-foreground">{t("editCards.nothingSaved")}</span>
             </div>
-            {selected === NEW && newModuleId ? (
+          </Placeholder>
+        ) : (
+          <section aria-label={t("editCards.list")} className="overflow-hidden rounded-lg border bg-card">
+            <div className={cn(GRID, "border-b bg-muted/60 px-4 py-2 type-label text-muted-foreground")}>
+              <span className="flex">
+                <Checkbox
+                  checked={allSelected ? true : someSelected ? "indeterminate" : false}
+                  onCheckedChange={() =>
+                    setSelected(allSelected ? new Map() : new Map(cards.map((c) => [c.id, c])))
+                  }
+                  aria-label={t("editCards.selectAll", { count: cards.length })}
+                />
+              </span>
+              <span>{t("editCards.col.question")}</span>
+              <span>{t("cards.concept")}</span>
+              <span>{t("editCards.state")}</span>
+              <span>{t("editCards.col.due")}</span>
+              <span />
+            </div>
+            {open === NEW && (
               <CardEditor
                 key={NEW}
                 card={null}
                 moduleId={newModuleId}
-                onDone={(id) => {
+                onClose={() => setOpen(null)}
+                onSaved={() => {
+                  setOpen(null);
                   void refresh();
-                  setSelected(id);
                 }}
               />
-            ) : (
-              current && (
-                <CardEditor
-                  key={current.id}
-                  card={current}
-                  moduleId={current.moduleId}
-                  onDone={(id) => {
-                    void refresh();
-                    setSelected(id);
-                  }}
-                />
-              )
             )}
-          </div>
-        </div>
-      )}
+            {cards.map((card, i) => (
+              <div key={card.id} className="contents">
+                <CardRow
+                  card={card}
+                  ref={(el) => {
+                    rows.current[i] = el;
+                  }}
+                  open={open === card.id}
+                  selected={selected.has(card.id)}
+                  focusable={i === cursor}
+                  showModule={!moduleId && !sessionId && moduleOptions.length > 1}
+                  onToggleOpen={() => {
+                    setCursor(i);
+                    setOpen(open === card.id ? null : card.id);
+                  }}
+                  onToggleSelect={() => toggle(card)}
+                  onKeyDown={(e) => onRowKey(e, card, i)}
+                />
+                {open === card.id && (
+                  <CardEditor
+                    key={`${card.id}:${card.front}:${card.back}:${card.conceptId}`}
+                    card={card}
+                    moduleId={card.moduleId}
+                    onClose={() => {
+                      setOpen(null);
+                      rows.current[i]?.focus();
+                    }}
+                    onSaved={() => {
+                      setOpen(null);
+                      void refresh();
+                    }}
+                  />
+                )}
+              </div>
+            ))}
+            <div
+              ref={sentinel}
+              className="flex items-center gap-3 border-t bg-muted/40 px-4 py-2.5 type-small"
+            >
+              <span className="text-muted-foreground">
+                {isFetchingNextPage ? (
+                  <LoaderCircle aria-hidden className="inline size-4 animate-spin" />
+                ) : (
+                  t("editCards.matching", { count: total, all: first?.all ?? 0 })
+                )}
+              </span>
+              <span className="ml-auto text-muted-foreground">{t("editCards.keys")}</span>
+            </div>
+          </section>
+        )}
+      </div>
+      <ConfirmDialog
+        open={confirmDeleteIds !== null}
+        onOpenChange={(o) => !o && setConfirmDeleteIds(null)}
+        title={t("editCards.deleteManyTitle", { count: confirmDeleteIds?.length ?? 0 })}
+        body={t("editCards.deleteBody")}
+        action={t("editCards.delete")}
+        onConfirm={() => confirmDeleteIds && deleteMany.mutate(confirmDeleteIds)}
+      />
     </Page>
   );
 }
 
-/** Front and back with a rendered preview, the concept, and the actions that fit the card's state. */
-function CardEditor({
-  card,
-  moduleId,
-  onDone,
+function ProposalBanner({
+  proposals,
+  onShow,
+  onAcceptAll,
+  busy,
 }: {
-  card: CardDto | null;
-  moduleId: string | null;
-  onDone: (nextId: string | null) => void;
+  proposals: CardDto[];
+  onShow: () => void;
+  onAcceptAll: () => void;
+  busy: boolean;
 }) {
   const t = useT();
   const intl = useIntl();
-  const [front, setFront] = useState(card?.front ?? "");
-  const [back, setBack] = useState(card?.back ?? "");
-  const [conceptId, setConceptId] = useState(card?.conceptId ?? null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const module = useQuery({
-    queryKey: ["module", moduleId],
-    queryFn: () => api.module(moduleId ?? ""),
-    enabled: Boolean(moduleId),
-  });
-  const concepts = moduleConcepts(module.data);
-  if (card?.conceptId && card.conceptName && !concepts.some((c) => c.id === card.conceptId))
-    concepts.unshift({ id: card.conceptId, label: card.conceptName });
-
-  useEffect(() => {
-    setFront(card?.front ?? "");
-    setBack(card?.back ?? "");
-    setConceptId(card?.conceptId ?? null);
-  }, [card?.front, card?.back, card?.conceptId]);
-
-  const changed = !card || front !== card.front || back !== card.back || conceptId !== card.conceptId;
-  const valid = front.trim().length > 0 && back.trim().length > 0;
-
-  const save = useMutation({
-    mutationFn: async (accept: boolean) => {
-      if (!card) {
-        const created = await api.createCard({ moduleId: moduleId ?? "", front, back, conceptId });
-        return created.id;
-      }
-      if (changed) await api.updateCard(card.id, { front, back, conceptId });
-      if (accept) await api.acceptCard(card.id);
-      return card.id;
-    },
-    onSuccess: (id) => onDone(id),
-  });
-  const dismiss = useMutation({
-    mutationFn: () => api.dismissCard(card?.id ?? ""),
-    onSuccess: () => onDone(null),
-  });
-  const remove = useMutation({
-    mutationFn: () => api.deleteCard(card?.id ?? ""),
-    onSuccess: () => onDone(null),
-  });
-  const busy = save.isPending || dismiss.isPending || remove.isPending;
-
+  const bySession = new Map<string, number>();
+  for (const card of proposals) {
+    const key = card.sessionTitle ?? t("editCards.noSession");
+    bySession.set(key, (bySession.get(key) ?? 0) + 1);
+  }
+  const sessions = intl.formatList(
+    [...bySession.entries()]
+      .slice(0, 3)
+      .map(([title, count]) => t("editCards.proposalSource", { title, count })),
+    { type: "conjunction" },
+  );
   return (
     <section
-      className="flex flex-col overflow-hidden rounded-lg border bg-card"
-      aria-label={t("editCards.editor")}
+      aria-label={t("editCards.proposalsLabel")}
+      className="flex flex-wrap items-center gap-3 rounded-lg border border-l-4 border-l-concept bg-concept-soft/40 px-4 py-2.5"
     >
-      <div className="flex flex-col gap-4 p-4">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="card-front">{t("cards.front")}</Label>
-          <Textarea id="card-front" value={front} onChange={(e) => setFront(e.target.value)} rows={2} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="card-back">{t("cards.back")}</Label>
-          <Textarea id="card-back" value={back} onChange={(e) => setBack(e.target.value)} rows={4} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="card-concept">{t("cards.concept")}</Label>
-          <Select value={conceptId ?? NONE} onValueChange={(v) => setConceptId(v === NONE ? null : v)}>
-            <SelectTrigger id="card-concept" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>{t("cards.noConcept")}</SelectItem>
-              {concepts.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex flex-col gap-2 rounded-md bg-muted px-4 py-3">
-          <span className="type-label text-muted-foreground">{t("editCards.preview")}</span>
-          <div className="type-reading">
-            <Markdown text={front || "…"} />
-          </div>
-          <hr />
-          <div className="type-reading">
-            <Markdown text={back || "…"} />
-          </div>
-        </div>
-        {card && (
-          <p className="type-small text-muted-foreground">
-            {card.sessionId && card.sessionTitle && (
-              <Link to="/sessions/$sessionId" params={{ sessionId: card.sessionId }} className="underline">
-                {t("cards.fromSession", { title: card.sessionTitle })}
-              </Link>
-            )}
-            {card.source && (
-              <span>
-                {card.sessionId && " · "}
-                {t("cards.source", { document: card.source.label, page: card.source.page })}
-              </span>
-            )}
-            {card.status === "active" && card.schedule.reps > 0 && (
-              <span>
-                {(card.sessionId || card.source) && " · "}
-                {t("editCards.dueOn", { date: intl.formatDate(card.schedule.due, { dateStyle: "medium" }) })}
-              </span>
-            )}
-          </p>
-        )}
-      </div>
-      <footer className="flex items-center justify-end gap-2 border-t bg-muted/60 px-4 py-2.5">
-        {save.isError && <span className="mr-auto text-destructive">{save.error.message}</span>}
-        {card?.status === "proposed" && (
-          <>
-            <Button variant="ghost" onClick={() => dismiss.mutate()} disabled={busy}>
-              <X aria-hidden />
-              {t("editCards.discard")}
-            </Button>
-            <Button onClick={() => save.mutate(true)} disabled={busy || !valid}>
-              <Check aria-hidden />
-              {t("editCards.accept")}
-            </Button>
-          </>
-        )}
-        {card?.status === "active" && (
-          <>
-            <Button variant="ghost" onClick={() => setConfirmDelete(true)} disabled={busy}>
-              <Trash2 aria-hidden />
-              {t("editCards.delete")}
-            </Button>
-            <Button onClick={() => save.mutate(false)} disabled={busy || !changed || !valid}>
-              {t("editCards.save")}
-            </Button>
-          </>
-        )}
-        {!card && (
-          <Button onClick={() => save.mutate(false)} disabled={busy || !valid}>
-            {t("editCards.create")}
-          </Button>
-        )}
-      </footer>
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("editCards.deleteTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("editCards.deleteBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => remove.mutate()}>{t("editCards.delete")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <span className="flex-1">{t("editCards.proposalsBanner", { count: proposals.length, sessions })}</span>
+      <Button variant="ghost" size="sm" onClick={onShow}>
+        {t("editCards.showProposals")}
+      </Button>
+      <Button size="sm" onClick={onAcceptAll} disabled={busy}>
+        {t("editCards.acceptAll", { count: proposals.length })}
+      </Button>
     </section>
+  );
+}
+
+function CardRow({
+  card,
+  ref,
+  open,
+  selected,
+  focusable,
+  showModule,
+  onToggleOpen,
+  onToggleSelect,
+  onKeyDown,
+}: {
+  card: CardDto;
+  ref: (el: HTMLButtonElement | null) => void;
+  open: boolean;
+  selected: boolean;
+  focusable: boolean;
+  showModule: boolean;
+  onToggleOpen: () => void;
+  onToggleSelect: () => void;
+  onKeyDown: (e: KeyboardEvent) => void;
+}) {
+  const t = useT();
+  const intl = useIntl();
+  const now = new Date();
+  const due =
+    card.status !== "active" || card.retiredAt
+      ? "–"
+      : new Date(card.schedule.due) <= now
+        ? t("editCards.dueNow")
+        : t("editCards.dueIn", { interval: formatInterval(intl, now, card.schedule.due) });
+  return (
+    <div
+      data-testid="card-row"
+      className={cn(
+        GRID,
+        "border-b px-4 last:border-b-0 hover:bg-muted/60 has-[button:focus-visible]:bg-muted",
+        selected && "bg-accent/60 hover:bg-accent/70",
+        open && "bg-muted",
+      )}
+    >
+      <span className="flex">
+        <Checkbox
+          checked={selected}
+          onCheckedChange={onToggleSelect}
+          aria-label={t("editCards.select")}
+          tabIndex={-1}
+        />
+      </span>
+      <button
+        ref={ref}
+        type="button"
+        tabIndex={focusable ? 0 : -1}
+        aria-expanded={open}
+        onClick={onToggleOpen}
+        onKeyDown={onKeyDown}
+        className="col-span-5 grid cursor-pointer grid-cols-subgrid items-center py-2 text-left outline-none"
+      >
+        <span className="flex min-w-0 items-baseline gap-2">
+          <MathText
+            text={card.front.replace(/\s*\n\s*/g, " ")}
+            className="min-w-0 truncate type-reading [&_.katex-display]:my-0 [&_.katex-display]:inline"
+          />
+          {showModule && card.moduleName && (
+            <span className="shrink-0 type-small text-muted-foreground">{card.moduleName}</span>
+          )}
+        </span>
+        <span className="min-w-0 truncate">
+          {card.conceptName && <ConceptChip name={card.conceptName} />}
+        </span>
+        <span>
+          <CardStateBadge card={card} />
+        </span>
+        <span className="type-small text-muted-foreground tabular-nums">{due}</span>
+        <span className="text-muted-foreground">
+          {open ? (
+            <ChevronUp aria-hidden className="size-4" />
+          ) : (
+            <ChevronDown aria-hidden className="size-4" />
+          )}
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/** What can be done with several cards at once. Concepts only when all of them are in one module. */
+function BulkBar({
+  selected,
+  moduleOptions,
+  onClear,
+  onDelete,
+  onDone,
+}: {
+  selected: CardDto[];
+  moduleOptions: { value: string; label: string }[];
+  onClear: () => void;
+  onDelete: () => void;
+  onDone: () => void;
+}) {
+  const t = useT();
+  const ids = selected.map((c) => c.id);
+  const moduleIds = [...new Set(selected.map((c) => c.moduleId))];
+  const sharedModule = moduleIds.length === 1 ? moduleIds[0] : null;
+  const module = useQuery({
+    queryKey: ["module", sharedModule],
+    queryFn: () => api.module(sharedModule ?? ""),
+    enabled: Boolean(sharedModule),
+  });
+  const [confirmReset, setConfirmReset] = useState(false);
+  const run = useMutation({ mutationFn: (body: CardBulkInput) => api.bulkCards(body), onSuccess: onDone });
+  const proposed = selected.filter((c) => c.status === "proposed").length;
+  const active = selected.length - proposed;
+  const dark =
+    "border-background/25 bg-transparent text-background hover:bg-background/10 hover:text-background";
+
+  return (
+    <div
+      role="toolbar"
+      aria-label={t("editCards.bulk.label")}
+      className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-lg bg-foreground px-4 py-2 text-background shadow-md"
+    >
+      <span className="mr-2 font-medium">{t("editCards.bulk.selected", { count: selected.length })}</span>
+      {proposed > 0 && (
+        <Button
+          size="sm"
+          variant="outline"
+          className={dark}
+          disabled={run.isPending}
+          onClick={() => run.mutate({ action: "accept", ids })}
+        >
+          {t("editCards.bulk.accept", { count: proposed })}
+        </Button>
+      )}
+      {sharedModule && (
+        <Combobox
+          value={null}
+          placeholder={t("editCards.bulk.setConcept")}
+          onChange={(v) => run.mutate({ action: "setConcept", ids, conceptId: v === NONE ? null : v })}
+          options={[{ value: NONE, label: t("cards.noConcept") }, ...moduleConcepts(module.data)]}
+          searchPlaceholder={t("cards.searchConcept")}
+          className={cn(dark, "h-8 w-auto text-background")}
+          disabled={run.isPending}
+        />
+      )}
+      <Combobox
+        value={null}
+        placeholder={t("editCards.bulk.moveModule")}
+        onChange={(v) => run.mutate({ action: "moveModule", ids, moduleId: v })}
+        options={moduleOptions}
+        className={cn(dark, "h-8 w-auto text-background")}
+        disabled={run.isPending}
+      />
+      {active > 0 && (
+        <Button
+          size="sm"
+          variant="outline"
+          className={dark}
+          disabled={run.isPending}
+          onClick={() => setConfirmReset(true)}
+        >
+          {t("editCards.bulk.reset")}
+        </Button>
+      )}
+      <Button size="sm" variant="destructive" disabled={run.isPending} onClick={onDelete}>
+        {t("editCards.bulk.delete", { count: selected.length })}
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="ml-auto text-background hover:bg-background/10 hover:text-background"
+        onClick={onClear}
+      >
+        {t("editCards.bulk.clear")}
+      </Button>
+      {run.isError && <span className="w-full text-destructive-foreground">{run.error.message}</span>}
+      <ConfirmDialog
+        open={confirmReset}
+        onOpenChange={setConfirmReset}
+        title={t("editCards.bulk.resetTitle", { count: active })}
+        body={t("editCards.bulk.resetBody")}
+        action={t("editCards.bulk.reset")}
+        onConfirm={() => run.mutate({ action: "resetSchedule", ids })}
+      />
+    </div>
   );
 }

@@ -2,18 +2,19 @@ import type {
   ApiError,
   CardDto,
   CardOverview,
+  CardPage,
   CardProposalResult,
   ReviewCard,
   ReviewQueue,
 } from "@sokra/shared";
-import { RATINGS } from "@sokra/shared";
+import { CARD_FILTER_STATES, CARD_SORTS, RATINGS } from "@sokra/shared";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { ProviderError } from "../ai/providers.ts";
 import type { AiContext } from "../ai/run.ts";
 import { NothingToPropose, proposeCards, UnreadableAnswer } from "../cards/propose.ts";
 import { endOfDay, preview } from "../cards/schedule.ts";
-import { inRotation, loadCard, loadCards, overview, retireExpired } from "../cards/store.ts";
+import { inRotation, type LoadedCard, loadCard, loadCards, overview, retireExpired } from "../cards/store.ts";
 import { agentLanguage } from "../settings/store.ts";
 
 const LIVE = { deletedAt: null } as const;
@@ -42,6 +43,71 @@ const reviewInput = z.object({
 });
 const acceptInput = z.object({ ids: z.array(z.string()).min(1).max(500) });
 const proposeInput = z.object({ sessionId: z.string() });
+const pageQuery = z.object({
+  moduleId: z.string().optional(),
+  conceptId: z.string().optional(),
+  sessionId: z.string().optional(),
+  state: z.enum(CARD_FILTER_STATES).default("all"),
+  q: z.string().trim().max(200).optional(),
+  sort: z.enum(CARD_SORTS).default("due"),
+  offset: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(5000).default(50),
+});
+const bulkInput = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("accept"), ids: z.array(z.string()).min(1).max(5000) }),
+  z.object({ action: z.literal("delete"), ids: z.array(z.string()).min(1).max(5000) }),
+  z.object({ action: z.literal("resetSchedule"), ids: z.array(z.string()).min(1).max(5000) }),
+  z.object({
+    action: z.literal("setConcept"),
+    ids: z.array(z.string()).min(1).max(5000),
+    conceptId: z.string().nullable(),
+  }),
+  z.object({
+    action: z.literal("moveModule"),
+    ids: z.array(z.string()).min(1).max(5000),
+    moduleId: z.string(),
+  }),
+]);
+
+/** Lowercase without accents, so "schrodinger" finds "Schrödinger". */
+function fold(value: string): string {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+function matchesState(card: LoadedCard, state: (typeof CARD_FILTER_STATES)[number]): boolean {
+  const { status, retiredAt, schedule } = card.dto;
+  switch (state) {
+    case "all":
+      return true;
+    case "proposed":
+      return status === "proposed";
+    case "retired":
+      return status === "active" && Boolean(retiredAt);
+    case "learning":
+      return (
+        status === "active" &&
+        !retiredAt &&
+        (schedule.phase === "learning" || schedule.phase === "relearning")
+      );
+    default:
+      return status === "active" && !retiredAt && schedule.phase === state;
+  }
+}
+
+function compare(sort: (typeof CARD_SORTS)[number]) {
+  return (a: LoadedCard, b: LoadedCard): number => {
+    if (sort === "alpha") return a.dto.front.localeCompare(b.dto.front);
+    if (sort === "newest") return b.dto.createdAt.localeCompare(a.dto.createdAt);
+    if (sort === "oldest") return a.dto.createdAt.localeCompare(b.dto.createdAt);
+    // Due first; proposals and retired cards have no due date that matters, so they go last.
+    const rank = (c: LoadedCard) => (c.dto.status === "proposed" ? 2 : c.dto.retiredAt ? 1 : 0);
+    return (
+      rank(a) - rank(b) ||
+      a.replayed.card.due.getTime() - b.replayed.card.due.getTime() ||
+      a.dto.createdAt.localeCompare(b.dto.createdAt)
+    );
+  };
+}
 
 class NotFound extends Error {}
 
@@ -100,6 +166,109 @@ export function cardRoutes(ctx: AiContext) {
         ...(sessionId ? { sessionId } : {}),
       });
       return c.json<CardDto[]>(cards.map((card) => card.dto));
+    })
+    .get("/page", async (c) => {
+      try {
+        const query = pageQuery.parse(c.req.query());
+        await retireExpired(ctx);
+        const base = await loadCards(ctx, {
+          status: { in: ["proposed", "active"] },
+          ...(query.moduleId ? { moduleId: query.moduleId } : {}),
+        });
+        const concepts = new Map<string, { id: string; name: string; count: number }>();
+        const sessions = new Map<string, { id: string; title: string; count: number }>();
+        for (const card of base) {
+          const { conceptId, conceptName, sessionId, sessionTitle } = card.dto;
+          if (conceptId) {
+            const entry = concepts.get(conceptId) ?? { id: conceptId, name: conceptName ?? "", count: 0 };
+            entry.count++;
+            concepts.set(conceptId, entry);
+          }
+          if (sessionId) {
+            const entry = sessions.get(sessionId) ?? { id: sessionId, title: sessionTitle ?? "", count: 0 };
+            entry.count++;
+            sessions.set(sessionId, entry);
+          }
+        }
+        const needle = query.q ? fold(query.q) : "";
+        const matching = base
+          .filter(
+            (card) =>
+              (!query.conceptId || card.dto.conceptId === query.conceptId) &&
+              (!query.sessionId || card.dto.sessionId === query.sessionId) &&
+              matchesState(card, query.state) &&
+              (!needle || fold(`${card.dto.front}\n${card.dto.back}`).includes(needle)),
+          )
+          .sort(compare(query.sort));
+        return c.json<CardPage>({
+          cards: matching.slice(query.offset, query.offset + query.limit).map((card) => card.dto),
+          total: matching.length,
+          all: base.length,
+          facets: {
+            concepts: [...concepts.values()].sort((a, b) => a.name.localeCompare(b.name)),
+            sessions: [...sessions.values()].sort((a, b) => a.title.localeCompare(b.title)),
+          },
+        });
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
+    .post("/bulk", async (c) => {
+      try {
+        const body = bulkInput.parse(await c.req.json());
+        const where = { id: { in: body.ids }, ...LIVE };
+        switch (body.action) {
+          case "accept":
+            await db.card.updateMany({
+              where: { ...where, status: "proposed" },
+              data: { status: "active", deviceId },
+            });
+            break;
+          case "delete":
+            await db.card.updateMany({ where, data: { deletedAt: new Date(), deviceId } });
+            break;
+          case "resetSchedule":
+            await db.card.updateMany({
+              where: { ...where, status: "active" },
+              data: { scheduleResetAt: new Date(), deviceId },
+            });
+            break;
+          case "setConcept": {
+            await checkConcept(body.conceptId);
+            const rows = await db.card.findMany({ where, select: { id: true, moduleId: true } });
+            for (const row of rows) {
+              await db.card.update({
+                where: { id: row.id },
+                data: {
+                  conceptId: body.conceptId,
+                  conceptContextId: await contextFor(row.moduleId, body.conceptId),
+                  deviceId,
+                },
+              });
+            }
+            break;
+          }
+          case "moveModule": {
+            const module = await db.module.findFirst({ where: { id: body.moduleId, ...LIVE } });
+            if (!module) throw new NotFound("module_not_found");
+            const rows = await db.card.findMany({ where, select: { id: true, conceptId: true } });
+            for (const row of rows) {
+              await db.card.update({
+                where: { id: row.id },
+                data: {
+                  moduleId: module.id,
+                  conceptContextId: await contextFor(module.id, row.conceptId),
+                  deviceId,
+                },
+              });
+            }
+            break;
+          }
+        }
+        return c.body(null, 204);
+      } catch (error) {
+        return fail(c, error);
+      }
     })
     .get("/overview", async (c) => c.json<CardOverview>(await overview(ctx)))
     .get("/queue", async (c) => {

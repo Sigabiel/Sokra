@@ -2,9 +2,12 @@ import {
   API_PREFIX,
   type AsideInput,
   type Budget,
+  type CardBulkInput,
   type CardDto,
   type CardInput,
   type CardOverview,
+  type CardPage,
+  type CardPageQuery,
   type CardProposalResult,
   type CardStatus,
   type CardUpdate,
@@ -211,6 +214,13 @@ export const api = {
     if (filter.status) query.set("status", filter.status.join(","));
     return request<CardDto[]>(`/cards?${query}`);
   },
+  cardPage: (query: CardPageQuery) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query))
+      if (value !== undefined && value !== "") params.set(key, String(value));
+    return request<CardPage>(`/cards/page?${params}`);
+  },
+  bulkCards: (body: CardBulkInput) => request<void>("/cards/bulk", { method: "POST", body }),
   cardOverview: () => request<CardOverview>("/cards/overview"),
   reviewQueue: (moduleId?: string) =>
     request<ReviewQueue>(`/cards/queue${moduleId ? `?moduleId=${encodeURIComponent(moduleId)}` : ""}`),

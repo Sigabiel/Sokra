@@ -1,7 +1,7 @@
 import { RATINGS, type Rating, type ReviewCard } from "@sokra/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useSearch } from "@tanstack/react-router";
-import { Check, RotateCw } from "lucide-react";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { Check, MessageSquareText, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { Markdown } from "@/components/Markdown.tsx";
@@ -108,6 +108,7 @@ export function ReviewView() {
             </span>
           )}
           <span className="flex-1" />
+          {card && <TalkAboutCard card={card} />}
           <Button asChild variant="ghost" size="sm">
             <Link to="/flashcards/edit" search={moduleId ? { moduleId } : {}}>
               {t("view.flashcards.edit")}
@@ -279,5 +280,37 @@ function Finished({
         </div>
       </div>
     </Placeholder>
+  );
+}
+
+/**
+ * Back to the session the card came from (or a new session in its module, for cards written by
+ * hand), with a question about the card waiting in the chat input.
+ */
+function TalkAboutCard({ card }: { card: ReviewCard }) {
+  const t = useT();
+  const navigate = useNavigate();
+  const ask = t("review.askAboutCard", { front: card.front, back: card.back });
+  const start = useMutation({
+    mutationFn: async () => {
+      if (card.sessionId) return card.sessionId;
+      const created = await api.createSession({ moduleId: card.moduleId ?? "" });
+      return created.id;
+    },
+    onSuccess: (sessionId) =>
+      navigate({ to: "/sessions/$sessionId", params: { sessionId }, search: { ask } }),
+  });
+  if (!card.sessionId && !card.moduleId) return null;
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={start.isPending}
+      onClick={() => start.mutate()}
+      title={card.sessionTitle ? t("cards.fromSession", { title: card.sessionTitle }) : undefined}
+    >
+      <MessageSquareText aria-hidden />
+      {card.sessionId ? t("review.toSession") : t("review.talkAbout")}
+    </Button>
   );
 }
