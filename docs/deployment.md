@@ -21,6 +21,7 @@ Then, in a new terminal:
 
 ```bash
 sokra            # start; opens http://localhost:8787 in the browser on a desktop
+sokra -p 9000    # start on another port (also --port 9000, or SOKRA_PORT)
 sokra update     # install the latest release
 sokra version
 sokra uninstall  # removes Sokra, keeps ~/.sokra

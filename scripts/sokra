@@ -6,14 +6,40 @@ REPO="Sigabiel/Sokra"
 SOKRA_HOME="${SOKRA_HOME:-$HOME/.local/share/sokra}"
 SOKRA_BIN_DIR="${SOKRA_BIN_DIR:-$HOME/.local/bin}"
 APP="$SOKRA_HOME/current"
-PORT="${SOKRA_PORT:-8787}"
-URL="http://localhost:$PORT"
 
 say() { printf '\033[1msokra:\033[0m %s\n' "$*"; }
 fail() {
   printf '\033[1;31msokra:\033[0m %s\n' "$*" >&2
   exit 1
 }
+
+# Options may come before or after the command: `sokra -p 9000`, `sokra start --port=9000`.
+command=""
+PORT="${SOKRA_PORT:-8787}"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -p | --port)
+      [ $# -ge 2 ] || fail "$1 needs a port number."
+      PORT="$2"
+      shift 2
+      ;;
+    --port=*)
+      PORT="${1#--port=}"
+      shift
+      ;;
+    *)
+      [ -z "$command" ] || fail "Unexpected argument \"$1\". Run sokra help."
+      command="$1"
+      shift
+      ;;
+  esac
+done
+case "$PORT" in
+  '' | *[!0-9]*) fail "Port must be a number, got \"$PORT\"." ;;
+esac
+[ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || fail "Port must be between 1 and 65535, got $PORT."
+export SOKRA_PORT="$PORT"
+URL="http://localhost:$PORT"
 
 [ -d "$APP" ] || fail "Sokra is not installed in $SOKRA_HOME. Install it with: curl -fsSL https://raw.githubusercontent.com/$REPO/main/scripts/install.sh | bash"
 export PATH="$SOKRA_HOME/node/bin:$APP/apps/server/node_modules/.bin:$PATH"
@@ -71,23 +97,26 @@ uninstall() {
   say "Sokra removed. Your learning data stays in ${SOKRA_DATA_DIR:-$HOME/.sokra}; delete that folder to remove it too."
 }
 
-case "${1:-start}" in
+case "${command:-start}" in
   start) start ;;
   update) update ;;
   version | --version | -v) version ;;
   uninstall) uninstall ;;
   help | --help | -h)
     cat << EOF
-Usage: sokra [command]
+Usage: sokra [command] [options]
 
   start       start Sokra on $URL (default)
   update      install the latest release
   version     print the installed version
   uninstall   remove Sokra (keeps your learning data in ~/.sokra)
 
+Options:
+  -p, --port <port>   port for the app (default 8787, or SOKRA_PORT)
+
 Environment: SOKRA_PORT (default 8787), SOKRA_DATA_DIR (default ~/.sokra),
 SOKRA_NO_BROWSER=1 (do not open the browser).
 EOF
     ;;
-  *) fail "Unknown command \"$1\". Run sokra help." ;;
+  *) fail "Unknown command \"$command\". Run sokra help." ;;
 esac
