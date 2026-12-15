@@ -74,6 +74,10 @@ docs/                      architecture, design system, mockups, this plan
 
 **M9 – Flashcards and FSRS.** (PR 13) After a session a text model proposes cards bound to concepts; proposals appear as before/after and are saved only after confirmation. Bearbeiten view, classic Quiz without AI (ts-fsrs, append-only ReviewEvent log), due counts in the Learning Hub, learning goals respected (until-exam cards retire after the exam date). Done when Ben reviews yesterday's cards the next morning.
 
+**Deployment.** Decided 2026-12-15: one Docker image on Docker Hub (single container, data in a `/data` volume, embedding model downloaded into it) and a one-line install script with a `sokra` command (start, update, uninstall). The version lives in the root `package.json`; a merge that raises it tags a release and publishes the image. See [deployment.md](deployment.md).
+
+**Login and users.** Next after deployment: own login with password and OIDC, several users per instance with an admin role, registration open to everyone or by invite codes that admins create and read in the UI. Until then Sokra only answers on localhost.
+
 **Afterwards (order agreed when we get there):** AI quiz and editing by text and voice; concept extraction, matching across modules, review queue and Konzepte view; local embeddings with `sqlite-vec`; code mode and `ask_knowledge`; Python worker with Marker and formula checks; pre-generated visuals with manifest and Playwright review; more voice adapters (OpenAI Realtime, local cascade); Tauri shell; sync.
 
 ## Open

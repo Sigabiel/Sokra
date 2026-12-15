@@ -84,7 +84,21 @@ Connect Anthropic, Google Gemini, OpenAI, Ollama (local or cloud) or any OpenAI-
 - **Local semantic search** with on-device embeddings, for concepts and material (in review).
 - A desktop shell and sync between devices; the data model is already prepared for it.
 
-## Quick start
+## Install
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Sigabiel/Sokra/main/scripts/install.sh | bash
+```
+
+Then run `sokra` in a new terminal and open <http://localhost:8787>; `sokra update` installs new releases. Or with Docker:
+
+```bash
+docker run -d --name sokra -p 127.0.0.1:8787:8787 -v sokra-data:/data sigabiel/sokra
+```
+
+Your data stays on your device (`~/.sokra`, or the `/data` volume). Details, updates and servers: [docs/deployment.md](docs/deployment.md).
+
+## Development
 
 You need Node 22 or newer and pnpm (`corepack enable` installs the pinned version).
 

@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { HealthResponse, ModuleDetail, ModuleSummary } from "@sokra/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp, VERSION } from "./app.ts";
@@ -100,5 +103,38 @@ describe("data rules", () => {
 
   it("keeps the same device ID across restarts", () => {
     expect(loadDeviceId(data.dataDir)).toBe(data.deviceId);
+  });
+});
+
+describe("serving the built web app", () => {
+  let web: ReturnType<typeof createApp>;
+
+  beforeAll(() => {
+    const dir = mkdtempSync(join(tmpdir(), "sokra-web-"));
+    mkdirSync(join(dir, "assets"));
+    writeFileSync(join(dir, "index.html"), "<!doctype html><title>Sokra</title>");
+    writeFileSync(join(dir, "assets", "app.js"), "console.log(1)");
+    web = createApp(data, new IngestQueue(data), undefined, { webDir: dir });
+  });
+
+  it("serves index.html at the root and for client-side routes", async () => {
+    for (const path of ["/", "/modules/abc"]) {
+      const res = await web.request(path);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain("<title>Sokra</title>");
+    }
+  });
+
+  it("serves built assets", async () => {
+    const res = await web.request("/assets/app.js");
+    expect(await res.text()).toBe("console.log(1)");
+  });
+
+  it("keeps API 404s as 404s", async () => {
+    expect((await web.request("/api/nope")).status).toBe(404);
+  });
+
+  it("does not serve the app without a build", async () => {
+    expect((await app.request("/")).status).toBe(404);
   });
 });

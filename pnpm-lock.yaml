@@ -68,12 +68,18 @@ importers:
       pdfjs-dist:
         specifier: ^6.5.438
         version: 6.5.438
+      prisma:
+        specifier: 7.10.1
+        version: 7.10.1(@types/node@22.20.7)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(better-sqlite3@12.11.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
       sqlite-vec:
         specifier: ^0.1.9
         version: 0.1.9
       ts-fsrs:
         specifier: ^6.0.1
         version: 6.0.1
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
       uuidv7:
         specifier: ^1.2.1
         version: 1.2.1
@@ -90,12 +96,6 @@ importers:
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.7
-      prisma:
-        specifier: 7.10.1
-        version: 7.10.1(@types/node@22.20.7)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(better-sqlite3@12.11.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2)
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
 
   apps/web:
     dependencies:

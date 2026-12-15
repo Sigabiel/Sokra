@@ -46,7 +46,7 @@ The core is the hub: it serves the interface, hands ingestion jobs to the worker
 
 | Part | Technology | Rationale |
 | --- | --- | --- |
-| Shell and interface | Local web app first (`pnpm dev`, React + Vite, shadcn/ui), Tauri shell later; no Electron | Fastest path to a usable app; the same UI and Node server can be wrapped by Tauri later |
+| Shell and interface | Local web app first (React + Vite, shadcn/ui), Tauri shell later; no Electron. Installed with a one-line script (`sokra` command) or as one Docker image; the server serves the built app and the API on one port, see [deployment.md](deployment.md) | Fastest path to a usable app; the same setup on laptops and servers; the same UI and Node server can be wrapped by Tauri later |
 | Core | TypeScript, Node server (Hono) | One language for providers, tools, sandbox and interface; keeps API keys out of the browser |
 | Worker | Python sidecar | Parsers like Marker and ML tooling exist mainly in Python |
 | Storage | SQLite via Prisma, FTS5 and sqlite-vec through raw SQL, blob folder | One file, no server; hybrid search (full text + vectors) built in |

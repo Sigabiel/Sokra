@@ -92,6 +92,26 @@ test("the sidebar lists modules from the database", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Analysis II");
 });
 
+test("a newer release shows an update notice in the sidebar", async ({ page }) => {
+  await expect(page.getByTestId("update-notice")).toHaveCount(0);
+  await page.route("**/api/updates", (route) =>
+    route.fulfill({
+      json: {
+        current: "0.1.0",
+        latest: "0.2.0",
+        available: true,
+        url: "https://github.com/Sigabiel/Sokra/releases/tag/v0.2.0",
+        install: "script",
+      },
+    }),
+  );
+  await page.goto("/");
+  const notice = page.getByTestId("update-notice");
+  await expect(notice).toContainText("0.2.0");
+  await expect(notice).toContainText("sokra update");
+  await expect(notice.getByRole("link")).toHaveAttribute("href", /releases\/tag\/v0\.2\.0$/);
+});
+
 test("an unknown module shows a not-found message", async ({ page }) => {
   await page.goto("/modules/019b0000-0000-7000-8000-00000000dead");
   await expect(page.getByText(en["view.module.notFound"])).toBeVisible();

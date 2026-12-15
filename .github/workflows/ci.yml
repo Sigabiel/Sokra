@@ -22,3 +22,26 @@ jobs:
       - run: pnpm build
       - run: pnpm --filter @sokra/web exec playwright install --with-deps chromium
       - run: pnpm e2e
+
+  # The install script and the `sokra` command, and the Docker image (built, not pushed).
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: shellcheck scripts/install.sh scripts/sokra
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: sokra:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start the image and check API and web app
+        run: |
+          docker run -d --name sokra -p 127.0.0.1:8787:8787 sokra:ci
+          for i in $(seq 1 60); do curl -fs http://localhost:8787/api/health && break; sleep 1; done
+          curl -fs http://localhost:8787/ | grep -q "<title>Sokra</title>"
+          curl -fs http://localhost:8787/modules | grep -q "<title>Sokra</title>"
+      - if: failure()
+        run: docker logs sokra
