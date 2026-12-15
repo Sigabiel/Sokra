@@ -2,7 +2,7 @@ import { serve } from "@hono/node-server";
 import { DEFAULT_SERVER_PORT } from "@sokra/shared";
 import { PriceCatalog } from "./ai/catalog.ts";
 import { aiContext } from "./ai/run.ts";
-import { createApp } from "./app.ts";
+import { createApp, VERSION } from "./app.ts";
 import { resolveDataDir, resolveWebDir } from "./config.ts";
 import { openData } from "./db.ts";
 import { IngestQueue } from "./ingest/queue.ts";
@@ -11,6 +11,7 @@ import { LocalEmbedder } from "./semantic/embedder.ts";
 import { SemanticIndex } from "./semantic/index.ts";
 import { VectorStore } from "./semantic/vectors.ts";
 import { SettingsStore } from "./settings/store.ts";
+import { installKind, UpdateChecker } from "./updates.ts";
 
 // A long-running server: a stray rejected promise (e.g. a failed model download inside a library)
 // is logged instead of taking the whole app down, which under Docker would mean a restart loop.
@@ -32,7 +33,13 @@ const queue = new IngestQueue(ctx);
 await queue.resume();
 
 const webDir = resolveWebDir();
-const app = createApp(ctx, queue, undefined, { webDir });
+const install = installKind();
+const updates = new UpdateChecker(
+  VERSION,
+  install,
+  install !== "dev" && process.env.SOKRA_UPDATE_CHECK !== "0",
+);
+const app = createApp(ctx, queue, undefined, { webDir, updates });
 
 // The server holds API keys and learning data and has no login yet: it must not be reachable from the
 // network. The host guard in security.ts only lets localhost through.

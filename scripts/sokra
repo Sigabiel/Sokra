@@ -48,7 +48,7 @@ start() {
   fi
   say "Starting Sokra $(version) at $URL (Ctrl+C stops it)"
   cd "$APP/apps/server"
-  export SOKRA_WEB_DIR="$APP/apps/web/dist" NODE_ENV=production CHECKPOINT_DISABLE=1
+  export SOKRA_WEB_DIR="$APP/apps/web/dist" SOKRA_INSTALL=script NODE_ENV=production CHECKPOINT_DISABLE=1
   # Apply pending migrations to ~/.sokra (or SOKRA_DATA_DIR) first, as after every update.
   local log
   log=$(mktemp)

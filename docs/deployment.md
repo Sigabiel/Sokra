@@ -58,6 +58,8 @@ Environment variables of the image: `SOKRA_DATA_DIR=/data`, `SOKRA_HOST=0.0.0.0`
 
 The version lives in the root `package.json`. To release, raise it in a PR; when that is merged to main, `.github/workflows/release.yml` sees a version without a tag, creates the tag `vX.Y.Z` and a GitHub release with generated notes, and publishes the Docker image. `sokra update` installs the latest GitHub release; before the first release it falls back to main. `/api/health` reports the running version.
 
+Installed copies (`sokra` and Docker, not dev checkouts) ask GitHub for the latest release at most every six hours (`/api/updates`, unauthenticated, nothing about the learner is sent). When it is newer than the running version, the sidebar footer shows "Update available" with the command for this install (`sokra update` or `docker pull`) and a link to the release notes. `SOKRA_UPDATE_CHECK=0` turns the check off. The launcher sets `SOKRA_INSTALL=script`, the image `SOKRA_INSTALL=docker`.
+
 Docker Hub needs two repository settings under Settings → Secrets and variables → Actions:
 
 - variable `DOCKERHUB_USERNAME`: the Docker Hub account; images go to `<DOCKERHUB_USERNAME>/sokra`

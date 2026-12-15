@@ -51,6 +51,7 @@ import {
   type SessionSummary,
   type TermInput,
   type TermUpdate,
+  type UpdateStatus,
   type UsageRange,
   type UsageSummary,
   type VoiceSetup,
@@ -120,6 +121,7 @@ async function streamEvents(
 
 export const api = {
   health: () => request<HealthResponse>("/health"),
+  updates: () => request<UpdateStatus>("/updates"),
   modules: () => request<ModuleSummary[]>("/modules"),
   module: (id: string) => request<ModuleDetail>(`/modules/${encodeURIComponent(id)}`),
   createModule: (body: ModuleInput) => request<ModuleDetail>("/modules", { method: "POST", body }),

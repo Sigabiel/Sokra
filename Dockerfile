@@ -33,7 +33,8 @@ ENV NODE_ENV=production \
   SOKRA_DATA_DIR=/data \
   SOKRA_HOST=0.0.0.0 \
   SOKRA_PORT=8787 \
-  SOKRA_WEB_DIR=/app/apps/web/dist
+  SOKRA_WEB_DIR=/app/apps/web/dist \
+  SOKRA_INSTALL=docker
 VOLUME /data
 EXPOSE 8787
 USER node

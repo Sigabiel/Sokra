@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { API_PREFIX, type HealthResponse } from "@sokra/shared";
+import { API_PREFIX, type HealthResponse, type UpdateStatus } from "@sokra/shared";
 import { Hono } from "hono";
 import type { AiContext } from "./ai/run.ts";
 import { ConceptExtractor } from "./concepts/extract.ts";
@@ -14,6 +14,7 @@ import { semanticRoutes } from "./routes/semantic.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
 import { settingsRoutes, usageRoutes } from "./routes/settings.ts";
 import { localOnly } from "./security.ts";
+import { installKind, UpdateChecker } from "./updates.ts";
 
 /** The release version, kept in the root package.json; bump it there to publish a release. */
 export const VERSION: string = JSON.parse(
@@ -23,6 +24,8 @@ export const VERSION: string = JSON.parse(
 export interface AppOptions {
   /** Folder of the built web app (`apps/web/dist`). When set, the server also serves the app. */
   webDir?: string;
+  /** Checks GitHub for newer releases; by default off, as in tests and dev checkouts. */
+  updates?: UpdateChecker;
 }
 
 /** The API as a Hono app, separate from the Node listener so tests can call it directly. */
@@ -32,6 +35,7 @@ export function createApp(
   extractor = new ConceptExtractor(ctx),
   options: AppOptions = {},
 ) {
+  const updates = options.updates ?? new UpdateChecker(VERSION, installKind(), false);
   const api = new Hono()
     .use(localOnly)
     // Any change may touch material or concepts: let semantic search catch up (debounced, cheap
@@ -41,6 +45,7 @@ export function createApp(
       if (c.req.method !== "GET") ctx.semantic?.schedule();
     })
     .get("/health", (c) => c.json<HealthResponse>({ status: "ok", version: VERSION }))
+    .get("/updates", async (c) => c.json<UpdateStatus>(await updates.status()))
     .route("/modules", moduleRoutes(ctx, extractor))
     .route("/documents", documentRoutes(ctx, queue))
     .route("/sections", sectionRoutes(ctx))
