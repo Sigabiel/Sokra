@@ -1,5 +1,5 @@
 import { CARD_FILTER_STATES, CARD_SORTS, type CardFilterState, type CardSort } from "@sokra/shared";
-import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, Outlet, useMatches } from "@tanstack/react-router";
 import { AppSidebar } from "@/components/AppSidebar.tsx";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar.tsx";
 import { ConceptsView } from "@/views/concepts/ConceptsView.tsx";
@@ -19,11 +19,21 @@ const rootRoute = createRootRoute({
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset className="min-w-0">
-        <Outlet />
+        <ViewFade />
       </SidebarInset>
     </SidebarProvider>
   ),
 });
+
+/** A short fade when the view changes. Search params (tabs, selection) stay in the same view and do not fade. */
+function ViewFade() {
+  const routeId = useMatches({ select: (matches) => matches.at(-1)?.routeId as string | undefined });
+  return (
+    <div key={routeId} className="flex min-h-0 min-w-0 flex-1 animate-fade-in flex-col">
+      <Outlet />
+    </div>
+  );
+}
 
 const parent = { getParentRoute: () => rootRoute };
 

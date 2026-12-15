@@ -12,6 +12,7 @@ import { select } from "d3-selection";
 import "d3-transition";
 import { type ZoomBehavior, zoom, zoomIdentity, zoomTransform } from "d3-zoom";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { motionMs, staggerIndex } from "@/lib/motion.ts";
 import { cn } from "@/lib/utils.ts";
 
 /** Module colors for the dots in a node, in the order modules were created. */
@@ -65,12 +66,15 @@ function NodePill({
   node,
   at,
   state,
+  order = 0,
   onClick,
   ...pointer
 }: {
   node: GraphNodeData;
   at: Point;
   state: "selected" | "near" | "dim" | "normal";
+  /** Place in the entrance: pills pop in one after another when the graph first appears. */
+  order?: number;
   onClick?: () => void;
   onPointerDown?: (event: React.PointerEvent) => void;
   onPointerMove?: (event: React.PointerEvent) => void;
@@ -90,7 +94,10 @@ function NodePill({
       {...pointer}
       transform={`translate(${at.x},${at.y})`}
       opacity={state === "dim" ? 0.32 : 1}
-      className={cn(onClick && "cursor-pointer touch-none outline-none [&:focus-visible>rect]:stroke-[3]")}
+      className={cn(
+        "transition-opacity duration-(--duration-base) ease-(--ease-out)",
+        onClick && "cursor-pointer touch-none outline-none [&:focus-visible_rect]:stroke-[3]",
+      )}
       onClick={(e) => {
         e.stopPropagation();
         onClick?.();
@@ -102,36 +109,61 @@ function NodePill({
         }
       }}
     >
-      <rect
-        x={-w / 2}
-        y={-HEIGHT / 2}
-        width={w}
-        height={HEIGHT}
-        rx={HEIGHT / 2}
-        fill={selected ? "var(--accent)" : state === "near" ? "var(--accent-soft)" : "var(--surface-raised)"}
-        stroke={selected || state === "near" ? "var(--accent)" : "var(--line-strong)"}
-        strokeWidth={selected || state === "near" ? 1.6 : 1}
-      />
-      {node.modules.map((m, i) => (
-        <circle
-          key={m}
-          cx={-w / 2 + 12 + i * 7}
-          cy={0}
-          r={2.7}
-          fill={selected ? "var(--on-accent)" : moduleColor(m)}
-        />
-      ))}
-      <text
-        x={node.modules.length * 3.5}
-        y={FONT * 0.36}
-        textAnchor="middle"
-        fontSize={FONT}
-        fontWeight={selected ? 600 : 500}
-        fill={selected ? "var(--on-accent)" : "var(--ink)"}
-        style={{ fontFamily: "var(--font-sans)" }}
+      <g
+        className="origin-center animate-pop [transform-box:fill-box] [animation-delay:calc(min(var(--i),24)*18ms)]"
+        style={staggerIndex(order)}
       >
-        {node.name}
-      </text>
+        {selected && (
+          // A single ring that widens and fades: the eye finds the concept that was just picked.
+          <rect
+            key={node.id}
+            x={-w / 2}
+            y={-HEIGHT / 2}
+            width={w}
+            height={HEIGHT}
+            rx={HEIGHT / 2}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth={2}
+            className="pointer-events-none origin-center animate-ping-once [transform-box:fill-box]"
+          />
+        )}
+        <rect
+          className="transition-[fill,stroke,stroke-width] duration-(--duration-base) ease-(--ease-out)"
+          x={-w / 2}
+          y={-HEIGHT / 2}
+          width={w}
+          height={HEIGHT}
+          rx={HEIGHT / 2}
+          fill={
+            selected ? "var(--accent)" : state === "near" ? "var(--accent-soft)" : "var(--surface-raised)"
+          }
+          stroke={selected || state === "near" ? "var(--accent)" : "var(--line-strong)"}
+          strokeWidth={selected || state === "near" ? 1.6 : 1}
+        />
+        {node.modules.map((m, i) => (
+          <circle
+            key={m}
+            cx={-w / 2 + 12 + i * 7}
+            cy={0}
+            r={2.7}
+            fill={selected ? "var(--on-accent)" : moduleColor(m)}
+            className="transition-[fill] duration-(--duration-base)"
+          />
+        ))}
+        <text
+          x={node.modules.length * 3.5}
+          y={FONT * 0.36}
+          textAnchor="middle"
+          fontSize={FONT}
+          fontWeight={selected ? 600 : 500}
+          fill={selected ? "var(--on-accent)" : "var(--ink)"}
+          style={{ fontFamily: "var(--font-sans)" }}
+          className="transition-[fill] duration-(--duration-base)"
+        >
+          {node.name}
+        </text>
+      </g>
     </g>
   );
 }
@@ -178,6 +210,7 @@ function EdgeLine({
       strokeDasharray={style.dash}
       markerEnd={style.arrow ? `url(#${marker})` : undefined}
       opacity={dim ? 0.22 : 1}
+      className="transition-[stroke,stroke-width,opacity] duration-(--duration-base) ease-(--ease-out) [animation:fade-in_var(--duration-slow)_var(--ease-out)_200ms_backwards]"
     />
   );
 }
@@ -351,7 +384,7 @@ export function ConceptGraphCanvas({
       .translate(leftInset + width / 2, height / 2)
       .scale(k)
       .translate(-(minX + maxX) / 2, -(minY + maxY) / 2);
-    select(el).transition().duration(300).call(behavior.current.transform, t);
+    select(el).transition().duration(motionMs(300)).call(behavior.current.transform, t);
   };
 
   // Fit once a new graph is laid out; afterwards, bring a selected concept into the free area. Both
@@ -370,7 +403,7 @@ export function ConceptGraphCanvas({
       .translate(leftInset + width / 2, el.clientHeight / 2)
       .scale(1)
       .translate(-p.x, -p.y);
-    select(el).transition().duration(400).call(behavior.current.transform, t);
+    select(el).transition().duration(motionMs(420)).call(behavior.current.transform, t);
   }, [selectedId, simulation, leftInset, rightInset]);
 
   const toGraph = (event: React.PointerEvent): Point => {
@@ -404,7 +437,7 @@ export function ConceptGraphCanvas({
 
   const zoomBy = (factor: number) => {
     if (svg.current && behavior.current)
-      select(svg.current).transition().duration(200).call(behavior.current.scaleBy, factor);
+      select(svg.current).transition().duration(motionMs(200)).call(behavior.current.scaleBy, factor);
   };
 
   return (
@@ -439,7 +472,7 @@ export function ConceptGraphCanvas({
               />
             );
           })}
-          {nodes.map((node) => {
+          {nodes.map((node, order) => {
             const at = positions.get(node.id);
             if (!at) return null;
             const state = !selectedId
@@ -455,6 +488,7 @@ export function ConceptGraphCanvas({
                 node={node}
                 at={at}
                 state={state}
+                order={order}
                 onClick={() => {
                   if (!dragging.current?.moved) onSelect(node.id);
                 }}

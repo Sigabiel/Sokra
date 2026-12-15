@@ -2,7 +2,7 @@ import type { SessionDetail, SessionVisual, SourceView } from "@sokra/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, LoaderCircle, SquareStack } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MathText } from "@/components/MathText.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
@@ -11,9 +11,117 @@ import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
+import { staggerIndex } from "@/lib/motion.ts";
+import { cn } from "@/lib/utils.ts";
 import { proposeErrorText, useProposeCards } from "../flashcards/shared.tsx";
 import { ChatPanel, OpenVisual } from "./ChatPanel.tsx";
 import { VisualPanel } from "./VisualPanel.tsx";
+
+type Rect = { x: number; y: number; w: number; h: number };
+
+interface ShownPage {
+  key: string;
+  documentId: string;
+  documentTitle: string;
+  page: number;
+  /** How it arrives: paging moves sideways in the direction of the step, a new place fades up. */
+  enter: "next" | "previous" | "jump";
+}
+
+const ENTER = {
+  next: "animate-slide-from-end",
+  previous: "animate-slide-from-start",
+  jump: "animate-fade-up",
+} as const;
+const LEAVE = {
+  next: "animate-slide-to-start",
+  previous: "animate-slide-to-end",
+  jump: "animate-fade-out",
+} as const;
+
+/**
+ * The source page, crossfaded: a new page is loaded in the background and only then replaces the
+ * old one, which moves out as the new one moves in. Highlights are drawn on once the page is there.
+ */
+function PageFlip({ source, rects }: { source: SourceView; rects: Rect[] }) {
+  const t = useT();
+  const key = `${source.documentId}:${source.page}`;
+  const [shown, setShown] = useState<ShownPage | null>(null);
+  const [leaving, setLeaving] = useState<ShownPage | null>(null);
+
+  useEffect(() => {
+    if (shown?.key === key) return;
+    let cancelled = false;
+    const next: ShownPage = {
+      key,
+      documentId: source.documentId,
+      documentTitle: source.documentTitle,
+      page: source.page,
+      enter:
+        shown?.documentId === source.documentId && Math.abs(shown.page - source.page) === 1
+          ? source.page > shown.page
+            ? "next"
+            : "previous"
+          : "jump",
+    };
+    const swap = () => {
+      if (cancelled) return;
+      setLeaving(shown);
+      setShown(next);
+    };
+    // Preload, so the old page stays until the new one can take its place. A failed load swaps too.
+    const img = new Image();
+    img.onload = swap;
+    img.onerror = swap;
+    img.src = api.pageImageUrl(source.documentId, source.page);
+    return () => {
+      cancelled = true;
+    };
+  }, [key, shown, source.documentId, source.documentTitle, source.page]);
+
+  if (!shown) return <div className="mx-auto aspect-[4/3] w-full max-w-3xl rounded-md shimmer bg-card" />;
+  const current = shown.key === key;
+  return (
+    <div className="mx-auto grid w-full max-w-3xl">
+      {leaving && (
+        <img
+          key={`leave-${leaving.key}`}
+          src={api.pageImageUrl(leaving.documentId, leaving.page)}
+          alt=""
+          aria-hidden
+          className={cn(
+            "pointer-events-none w-full self-start rounded-md border bg-white shadow-sm [grid-area:1/1]",
+            LEAVE[shown.enter],
+          )}
+          onAnimationEnd={() => setLeaving(null)}
+        />
+      )}
+      <div key={shown.key} className={cn("relative self-start [grid-area:1/1]", ENTER[shown.enter])}>
+        <img
+          src={api.pageImageUrl(shown.documentId, shown.page)}
+          alt={t("material.page.alt", { document: shown.documentTitle, page: shown.page })}
+          className="w-full rounded-md border bg-white shadow-sm"
+        />
+        {current &&
+          rects.map((r, i) => (
+            <span
+              key={`${r.x}-${r.y}`}
+              aria-hidden
+              data-testid="highlight"
+              className="pointer-events-none absolute origin-left animate-marker rounded-sm bg-concept-soft/70 ring-2 ring-concept/60 mix-blend-multiply [animation-delay:calc(250ms+min(var(--i),8)*90ms)]"
+              style={{
+                ...staggerIndex(i),
+                left: `${r.x * 100}%`,
+                top: `${r.y * 100}%`,
+                width: `${r.w * 100}%`,
+                height: `${r.h * 100}%`,
+              }}
+            />
+          ))}
+      </div>
+    </div>
+  );
+}
 
 /** The page the tutor shows, with the quoted passage highlighted where the text layer allows. */
 function SourcePanel({ source, onPage }: { source: SourceView | null; onPage: (page: number) => void }) {
@@ -73,31 +181,11 @@ function SourcePanel({ source, onPage }: { source: SourceView | null; onPage: (p
           {t("session.source.open")}
         </a>
       </header>
-      <div className="min-h-0 flex-1 overflow-auto">
-        <div className="relative mx-auto w-full max-w-3xl">
-          <img
-            src={api.pageImageUrl(source.documentId, source.page)}
-            alt={t("material.page.alt", { document: source.documentTitle, page: source.page })}
-            className="w-full rounded-md border bg-white shadow-sm"
-          />
-          {rects.map((r) => (
-            <span
-              key={`${r.x}-${r.y}`}
-              aria-hidden
-              data-testid="highlight"
-              className="pointer-events-none absolute rounded-sm bg-concept-soft/70 ring-2 ring-concept/60 mix-blend-multiply"
-              style={{
-                left: `${r.x * 100}%`,
-                top: `${r.y * 100}%`,
-                width: `${r.w * 100}%`,
-                height: `${r.h * 100}%`,
-              }}
-            />
-          ))}
-        </div>
+      <div className="min-h-0 flex-1 overflow-auto overflow-x-hidden">
+        <PageFlip source={source} rects={rects} />
       </div>
       {quote && highlight.isSuccess && rects.length === 0 && (
-        <p className="rounded-md border-l-4 border-primary bg-card px-3 py-2 type-small">
+        <p className="animate-fade-up rounded-md border-l-4 border-primary bg-card px-3 py-2 type-small">
           <span className="text-muted-foreground">{t("session.source.quote")} </span>
           <MathText text={quote} />
         </p>
@@ -210,17 +298,22 @@ function SessionContent({ session }: { session: SessionDetail }) {
               {t("session.view.visual")}
               {drawing && <LoaderCircle aria-hidden className="size-3.5 animate-spin text-primary" />}
               {!drawing && visuals.length > 0 && (
-                <span className="type-small text-muted-foreground tabular-nums">{visuals.length}</span>
+                <span
+                  key={visuals.length}
+                  className="inline-block animate-pop type-small text-muted-foreground tabular-nums"
+                >
+                  {visuals.length}
+                </span>
               )}
             </TabsTrigger>
           </TabsList>
-          <TabsContent value="source" className="flex min-h-0 flex-col">
+          <TabsContent value="source" className="flex min-h-0 animate-fade-in flex-col">
             <SourcePanel
               source={source}
               onPage={(page) => source && setSource({ ...source, page, quote: null })}
             />
           </TabsContent>
-          <TabsContent value="visual" className="flex min-h-0 flex-col">
+          <TabsContent value="visual" className="flex min-h-0 animate-fade-in flex-col">
             <VisualPanel
               visuals={visuals}
               index={shown}

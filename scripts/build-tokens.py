@@ -28,7 +28,7 @@ def main() -> None:
             common.append(
                 f"  --text-{n}: {s['fontWeight']} {s['fontSize']}/{s['lineHeight']} var(--font-{group['family']});"
             )
-    for section in ("spacing", "radius", "shadow"):
+    for section in ("spacing", "radius", "shadow", "motion"):
         for t in d[section]["tokens"]:
             common.append(f"  --{t['name']}: {t['value']};")
 
