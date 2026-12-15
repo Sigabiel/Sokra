@@ -56,6 +56,17 @@ At most one filled `accent` area per view. The rating colors also differ in ligh
 - Corners: `radius-md` for controls, `radius-lg` for flashcards and visuals, `radius-pill` only for the voice bar.
 - Shadows appear only twice in the system: the active flashcard and the floating voice bar (`shadow-card`).
 
+## Motion
+
+Motion explains where something came from; it never decorates. Tokens: `duration-fast`, `duration-base`, `duration-slow`, `ease-out`, `ease-in-out`, `ease-panel`, `stagger`.
+
+- Things arrive with `ease-out`: a short fade with a few pixels of travel (messages, sources, panel content). Nothing bounces, nothing loops except progress indicators.
+- Side panels slide in from the edge they belong to with `ease-panel` and `duration-slow`, and slide out the same way with their content still in place.
+- Something that replaces something else in place (a new page of the source, the next visual) crossfades; paging moves in the direction of the step.
+- Highlights in the source are drawn like a marker, left to right, once the page is visible.
+- Groups that appear together are staggered by `stagger`, capped so the last item waits at most about 300 ms.
+- `prefers-reduced-motion: reduce` turns every animation and transition into an instant change; spinners keep turning slowly so progress stays visible.
+
 ## Logo
 
 The mark is a single accent-colored stroke with three loops, each one different and further from the last: going back to something is how it sticks, and the gaps grow like review intervals. No background tile. The wordmark “Sokra” sits to its right in IBM Plex Sans 600. Rules, sizes and files: `components/Logo/README.md` and `logo/`.
