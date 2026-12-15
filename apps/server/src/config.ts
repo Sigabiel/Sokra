@@ -16,3 +16,11 @@ export function databaseUrl(dataDir: string): string {
 export function blobDir(dataDir: string): string {
   return join(dataDir, "blobs");
 }
+
+/**
+ * The built web app (`apps/web/dist`) that the server serves next to the API: set by the `sokra`
+ * launcher and the Docker image. Unset in development, where Vite serves the app.
+ */
+export function resolveWebDir(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  return env.SOKRA_WEB_DIR ? resolve(env.SOKRA_WEB_DIR) : undefined;
+}

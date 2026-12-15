@@ -20,6 +20,7 @@ Learning harness: understand study material with an AI (voice or text), then con
 - Before pushing, run `pnpm run ci` (Biome, typecheck, Vitest, build, Playwright smoke tests). Format with `pnpm format`.
 - Data: Prisma on SQLite, schema in `apps/server/prisma/schema.prisma` (sync rules in its header comment). Data lives in `~/.sokra` (override `SOKRA_DATA_DIR`). After a schema change run `pnpm --filter @sokra/server db:migrate <name>`; it creates the migration against a scratch database in `apps/server/.data`, never against real data. `pnpm dev` applies pending migrations on start. `pnpm --filter @sokra/server db:seed` adds the example module.
 - One milestone of `docs/implementation-plan.md` per PR.
+- Deployment: `Dockerfile` (one image), `scripts/install.sh` and the `scripts/sokra` command; details in `docs/deployment.md`. The release version is `version` in the root `package.json`; raising it on main tags a release and publishes the image.
 
 ## Design: where things live
 

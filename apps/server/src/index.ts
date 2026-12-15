@@ -3,7 +3,7 @@ import { DEFAULT_SERVER_PORT } from "@sokra/shared";
 import { PriceCatalog } from "./ai/catalog.ts";
 import { aiContext } from "./ai/run.ts";
 import { createApp } from "./app.ts";
-import { resolveDataDir } from "./config.ts";
+import { resolveDataDir, resolveWebDir } from "./config.ts";
 import { openData } from "./db.ts";
 import { IngestQueue } from "./ingest/queue.ts";
 import { ensureSearchIndex } from "./ingest/search.ts";
@@ -12,7 +12,14 @@ import { SemanticIndex } from "./semantic/index.ts";
 import { VectorStore } from "./semantic/vectors.ts";
 import { SettingsStore } from "./settings/store.ts";
 
+// A long-running server: a stray rejected promise (e.g. a failed model download inside a library)
+// is logged instead of taking the whole app down, which under Docker would mean a restart loop.
+process.on("unhandledRejection", (reason) => console.error("Unhandled rejection:", reason));
+
 const port = Number(process.env.SOKRA_PORT ?? DEFAULT_SERVER_PORT);
+// 127.0.0.1 unless told otherwise. Docker sets 0.0.0.0 inside the container and publishes the port to
+// the host's 127.0.0.1 only.
+const hostname = process.env.SOKRA_HOST ?? "127.0.0.1";
 const dataDir = resolveDataDir();
 const prices = new PriceCatalog(dataDir);
 const ctx = aiContext(openData(dataDir), new SettingsStore(dataDir), prices);
@@ -24,7 +31,13 @@ ctx.semantic.start();
 const queue = new IngestQueue(ctx);
 await queue.resume();
 
-// Bind to localhost only: the server holds API keys and learning data and must not be reachable from the network.
-serve({ fetch: createApp(ctx, queue).fetch, port, hostname: "127.0.0.1" }, (info) => {
-  console.log(`Sokra server listening on http://127.0.0.1:${info.port} (data: ${dataDir})`);
+const webDir = resolveWebDir();
+const app = createApp(ctx, queue, undefined, { webDir });
+
+// The server holds API keys and learning data and has no login yet: it must not be reachable from the
+// network. The host guard in security.ts only lets localhost through.
+serve({ fetch: app.fetch, port, hostname }, (info) => {
+  const url = `http://localhost:${info.port}`;
+  console.log(`Sokra server listening on ${hostname}:${info.port} (data: ${dataDir})`);
+  if (webDir) console.log(`Open Sokra at ${url}`);
 });

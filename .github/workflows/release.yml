@@ -1,0 +1,93 @@
+name: Release
+
+# The version lives in the root package.json. When a push to main carries a version that has no tag
+# yet, this tags it (vX.Y.Z), creates the GitHub release and publishes the Docker image.
+# `sokra update` installs the latest release; Docker users pull the new image.
+#
+# Docker Hub needs two repository settings (Settings → Secrets and variables → Actions):
+#   secret   DOCKERHUB_TOKEN     a Docker Hub access token with read/write access
+#   variable DOCKERHUB_USERNAME  the Docker Hub account; the image is <DOCKERHUB_USERNAME>/sokra
+# Without them the release is still created, only the image is skipped.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      created: ${{ steps.tag.outputs.created }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: version
+        run: echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "v$VERSION already released."
+            echo "created=false" >> "$GITHUB_OUTPUT"
+          else
+            gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Sokra $VERSION" --generate-notes
+            echo "created=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  docker:
+    needs: release
+    # A new release, or a manual run to (re)publish the image of the current version.
+    if: needs.release.outputs.created == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+      HAS_TOKEN: ${{ secrets.DOCKERHUB_TOKEN != '' }}
+    steps:
+      - name: Check Docker Hub settings
+        id: hub
+        run: |
+          if [ -n "$DOCKERHUB_USERNAME" ] && [ "$HAS_TOKEN" = "true" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::DOCKERHUB_USERNAME (variable) or DOCKERHUB_TOKEN (secret) is not set; skipping the image."
+          fi
+      - if: steps.hub.outputs.ready == 'true'
+        uses: actions/checkout@v5
+      - if: steps.hub.outputs.ready == 'true'
+        uses: docker/setup-qemu-action@v3
+      - if: steps.hub.outputs.ready == 'true'
+        uses: docker/setup-buildx-action@v3
+      - if: steps.hub.outputs.ready == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - if: steps.hub.outputs.ready == 'true'
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ vars.DOCKERHUB_USERNAME }}/sokra
+          tags: |
+            type=semver,pattern={{version}},value=v${{ needs.release.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ needs.release.outputs.version }}
+            type=raw,value=latest
+      - if: steps.hub.outputs.ready == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

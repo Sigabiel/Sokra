@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# The `sokra` command, installed by scripts/install.sh. Run `sokra help` for the commands.
+set -euo pipefail
+
+REPO="Sigabiel/Sokra"
+SOKRA_HOME="${SOKRA_HOME:-$HOME/.local/share/sokra}"
+SOKRA_BIN_DIR="${SOKRA_BIN_DIR:-$HOME/.local/bin}"
+APP="$SOKRA_HOME/current"
+PORT="${SOKRA_PORT:-8787}"
+URL="http://localhost:$PORT"
+
+say() { printf '\033[1msokra:\033[0m %s\n' "$*"; }
+fail() {
+  printf '\033[1;31msokra:\033[0m %s\n' "$*" >&2
+  exit 1
+}
+
+[ -d "$APP" ] || fail "Sokra is not installed in $SOKRA_HOME. Install it with: curl -fsSL https://raw.githubusercontent.com/$REPO/main/scripts/install.sh | bash"
+export PATH="$SOKRA_HOME/node/bin:$APP/apps/server/node_modules/.bin:$PATH"
+
+version() { node -p 'require(process.argv[1]).version' "$APP/package.json"; }
+
+# Opens the browser once the server answers, on a desktop only (not over SSH or on a server).
+open_browser() {
+  [ -z "${SOKRA_NO_BROWSER:-}" ] && [ -z "${SSH_CONNECTION:-}" ] || return 0
+  local opener=""
+  if [ "$(uname -s)" = Darwin ]; then
+    opener=open
+  elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open > /dev/null 2>&1; then
+    opener=xdg-open
+  fi
+  [ -n "$opener" ] || return 0
+  (
+    for _ in $(seq 1 120); do
+      if curl -fs "$URL/api/health" > /dev/null 2>&1; then
+        "$opener" "$URL" > /dev/null 2>&1
+        exit 0
+      fi
+      sleep 0.5
+    done
+  ) &
+}
+
+start() {
+  if curl -fs "$URL/api/health" > /dev/null 2>&1; then
+    say "Sokra is already running at $URL"
+    exit 0
+  fi
+  say "Starting Sokra $(version) at $URL (Ctrl+C stops it)"
+  cd "$APP/apps/server"
+  export SOKRA_WEB_DIR="$APP/apps/web/dist" NODE_ENV=production CHECKPOINT_DISABLE=1
+  # Apply pending migrations to ~/.sokra (or SOKRA_DATA_DIR) first, as after every update.
+  local log
+  log=$(mktemp)
+  tsx scripts/db.ts deploy > "$log" 2>&1 || {
+    cat "$log" >&2
+    fail "Could not prepare the database."
+  }
+  rm -f "$log"
+  open_browser
+  exec tsx src/index.ts
+}
+
+update() {
+  curl -fsSL "https://raw.githubusercontent.com/$REPO/main/scripts/install.sh" | bash
+}
+
+uninstall() {
+  rm -rf "$SOKRA_HOME"
+  rm -f "$SOKRA_BIN_DIR/sokra"
+  say "Sokra removed. Your learning data stays in ${SOKRA_DATA_DIR:-$HOME/.sokra}; delete that folder to remove it too."
+}
+
+case "${1:-start}" in
+  start) start ;;
+  update) update ;;
+  version | --version | -v) version ;;
+  uninstall) uninstall ;;
+  help | --help | -h)
+    cat << EOF
+Usage: sokra [command]
+
+  start       start Sokra on $URL (default)
+  update      install the latest release
+  version     print the installed version
+  uninstall   remove Sokra (keeps your learning data in ~/.sokra)
+
+Environment: SOKRA_PORT (default 8787), SOKRA_DATA_DIR (default ~/.sokra),
+SOKRA_NO_BROWSER=1 (do not open the browser).
+EOF
+    ;;
+  *) fail "Unknown command \"$1\". Run sokra help." ;;
+esac

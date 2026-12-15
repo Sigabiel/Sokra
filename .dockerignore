@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/.data
+**/test-results
+**/playwright-report
+apps/server/src/generated
+.git
+.github
+# The web app imports the design tokens and logo from docs/design-system.
+docs/*
+!docs/design-system
+*.md
+.env
