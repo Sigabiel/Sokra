@@ -90,7 +90,7 @@ Connect Anthropic, Google Gemini, OpenAI, Ollama (local or cloud) or any OpenAI-
 curl -fsSL https://raw.githubusercontent.com/Sigabiel/Sokra/main/scripts/install.sh | bash
 ```
 
-Then run `sokra` in a new terminal and open <http://localhost:8787>; `sokra update` installs new releases. Or with Docker:
+Then run `sokra` in a new terminal: it starts Sokra in the background on <http://localhost:8787> (`sokra stop` ends it, `sokra update` installs new releases). Or with Docker:
 
 ```bash
 docker run -d --name sokra -p 127.0.0.1:8787:8787 -v sokra-data:/data sigabiel/sokra

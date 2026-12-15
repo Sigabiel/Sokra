@@ -13,3 +13,7 @@ overrides:
   # rehype-katex pins katex ^0.16, but the web app loads katex 0.19's CSS. Its HTML must come from the
   # same version, or class names differ and formulas break (subscripts on a new line, \neq misdrawn).
   rehype-katex>katex: ^0.19.1
+  # KaTeX below 0.18.2 can be tricked by existing prototype pollution (GHSA-238p-pmpm-9mq7).
+  micromark-extension-math>katex: ^0.19.1
+  # Prisma's config loader pins effect 3.20.0, which has a ReDoS (GHSA-7589-6fvf-x4pw).
+  "@prisma/config>effect": ^3.22.1
