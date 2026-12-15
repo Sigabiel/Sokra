@@ -42,7 +42,13 @@ export SOKRA_PORT="$PORT"
 URL="http://localhost:$PORT"
 
 [ -d "$APP" ] || fail "Sokra is not installed in $SOKRA_HOME. Install it with: curl -fsSL https://raw.githubusercontent.com/$REPO/main/scripts/install.sh | bash"
-export PATH="$SOKRA_HOME/node/bin:$APP/apps/server/node_modules/.bin:$PATH"
+# Which Node.js and pnpm the installer chose (the system's or Sokra's own).
+NODE_DIR="$SOKRA_HOME/node/bin"
+PNPM_DIR=""
+# shellcheck source=/dev/null
+[ ! -f "$SOKRA_HOME/env" ] || . "$SOKRA_HOME/env"
+export PATH="$NODE_DIR:${PNPM_DIR:+$PNPM_DIR:}$APP/apps/server/node_modules/.bin:$PATH"
+command -v node > /dev/null 2>&1 || fail "Node.js not found in $NODE_DIR (removed or moved?). Reinstall with: sokra update"
 
 version() { node -p 'require(process.argv[1]).version' "$APP/package.json"; }
 
@@ -67,11 +73,25 @@ open_browser() {
   ) &
 }
 
+# Native modules (SQLite) are built for one Node.js ABI. If the system's Node.js got a new major
+# version since the install, rebuild them before starting.
+check_native_modules() {
+  local built now
+  built=$(cat "$APP/.sokra-abi" 2> /dev/null || true)
+  now=$(node -p 'process.versions.modules')
+  [ -n "$built" ] && [ "$built" != "$now" ] || return 0
+  say "Node.js changed to $(node --version) since the install; rebuilding native modules"
+  command -v pnpm > /dev/null 2>&1 || fail "pnpm not found. Reinstall with: SOKRA_FORCE=1 sokra update"
+  (cd "$APP" && pnpm rebuild > /dev/null 2>&1) || fail "Rebuild failed. Reinstall with Sokra's own Node.js: SOKRA_OWN_NODE=1 SOKRA_FORCE=1 sokra update"
+  echo "$now" > "$APP/.sokra-abi"
+}
+
 start() {
   if curl -fs "$URL/api/health" > /dev/null 2>&1; then
     say "Sokra is already running at $URL"
     exit 0
   fi
+  check_native_modules
   say "Starting Sokra $(version) at $URL (Ctrl+C stops it)"
   cd "$APP/apps/server"
   export SOKRA_WEB_DIR="$APP/apps/web/dist" SOKRA_INSTALL=script NODE_ENV=production CHECKPOINT_DISABLE=1
