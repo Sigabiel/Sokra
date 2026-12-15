@@ -14,3 +14,14 @@ describe("normalizeMath", () => {
     expect(normalizeMath("```\n\\[x\\]\n```")).toBe("```\n\\[x\\]\n```");
   });
 });
+
+describe("normalizeMath in tables", () => {
+  it("keeps display math inline inside a table row", () => {
+    expect(normalizeMath("| a | \\[x^2\\] |\n|---|---|")).toBe("| a | $x^2$ |\n|---|---|");
+  });
+
+  it("escapes pipes in math inside table rows only", () => {
+    expect(normalizeMath("| $|x|$ | $\\|v\\|$ |")).toBe("| $\\vert x\\vert $ | $\\Vert v\\Vert $ |");
+    expect(normalizeMath("$|x|$ outside")).toBe("$|x|$ outside");
+  });
+});

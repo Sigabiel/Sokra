@@ -1,5 +1,6 @@
 import "katex/dist/katex.min.css";
 import katex from "katex";
+import { memo } from "react";
 
 /** Splits text into plain parts and LaTeX parts ($…$ inline, $$…$$ display), without a regex over user text. */
 export function mathParts(text: string): { math: boolean; display: boolean; value: string }[] {
@@ -20,8 +21,11 @@ export function mathParts(text: string): { math: boolean; display: boolean; valu
   return parts;
 }
 
-/** Text with formulas rendered by KaTeX. Formulas that fail to parse show as their source. */
-export function MathText({ text, className }: { text: string; className?: string }) {
+/**
+ * Text with formulas rendered by KaTeX. Formulas that fail to parse show as their source. Memoized, so
+ * a parent re-rendering (e.g. on each keystroke in the chat input) does not run KaTeX again.
+ */
+export const MathText = memo(function MathText({ text, className }: { text: string; className?: string }) {
   return (
     <span className={className}>
       {mathParts(text).map((part, i) =>
@@ -46,4 +50,4 @@ export function MathText({ text, className }: { text: string; className?: string
       )}
     </span>
   );
-}
+});
