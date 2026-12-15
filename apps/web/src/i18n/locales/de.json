@@ -652,5 +652,18 @@
   "outline.collapse": "{node} einklappen",
   "outline.expand": "{node} ausklappen",
   "outline.collapseAll": "Alle einklappen",
-  "outline.expandAll": "Alle ausklappen"
+  "outline.expandAll": "Alle ausklappen",
+  "settings.semantic.title": "Semantische Suche",
+  "settings.semantic.description": "Findet Material und Konzepte nach Bedeutung, auch über Sprachen hinweg, zusätzlich zur Suche nach Wörtern. Läuft mit einem lokalen Modell auf diesem Computer; nichts geht an einen Anbieter.",
+  "settings.semantic.off": "Aus",
+  "settings.semantic.offHint": "Beim Einschalten wird das Embedding-Modell einmalig heruntergeladen (etwa 310 MB) und in deinem Sokra-Datenordner gespeichert.",
+  "settings.semantic.enable": "Herunterladen und einschalten",
+  "settings.semantic.disable": "Ausschalten",
+  "settings.semantic.download": "Modell-Download",
+  "settings.semantic.downloading": "Modell wird heruntergeladen, {percent} %",
+  "settings.semantic.loading": "Modell wird geladen",
+  "settings.semantic.failed": "Das Modell konnte nicht geladen werden",
+  "settings.semantic.error": "Fehler: {error}",
+  "settings.semantic.indexing": "Wird indexiert, noch {pending, plural, one {# Abschnitt} other {# Abschnitte}}",
+  "settings.semantic.ready": "An, {count, plural, one {# Abschnitt} other {# Abschnitte}} indexiert"
 }

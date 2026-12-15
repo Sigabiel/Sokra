@@ -1,8 +1,8 @@
 /**
  * Match check: finds concepts across the knowledge base that are probably the same (often named in
  * different languages, "Ableitung" and "Derivative") or related (prerequisite, is a, related).
- * Until local embeddings exist, a text model reads the whole list of concepts with their short
- * definitions and modules, with name overlaps found here as hints. Its suggestions go into a queue;
+ * A text model reads the whole list of concepts with their short definitions and modules, with
+ * name overlaps and (with semantic search on) pairs close in meaning found here as hints. Its suggestions go into a queue;
  * nothing changes until the learner decides. Decided pairs are never suggested again.
  */
 import type {
@@ -25,6 +25,10 @@ import {
 } from "./store.ts";
 
 const LIVE = { deletedAt: null } as const;
+/** Embedding hints: nearest concepts per concept, the similarity they need, and how many in all. */
+const SIMILAR_PER_CONCEPT = 3;
+const SIMILAR_FLOOR = 0.62;
+const MAX_SIMILAR = 150;
 /** How many concepts one check reads; beyond that the list is cut (embeddings will take over). */
 export const MAX_CONCEPTS = 400;
 const MAX_MATCHES = 40;
@@ -89,6 +93,7 @@ export function matchPrompt(
   hints: [number, number][],
   decided: [number, number][],
   language: string,
+  similar: [number, number][] = [],
 ): string {
   const lines = entries.map((e, i) => {
     const also = e.aliases.length ? ` (also: ${e.aliases.join(", ")})` : "";
@@ -102,6 +107,9 @@ export function matchPrompt(
     `Language for "reason": ${language}`,
     `Concepts:\n${lines.join("\n")}`,
     `Names that overlap (check these, they are not necessarily matches): ${pairs(hints)}`,
+    ...(similar.length
+      ? [`Close in meaning by embeddings (check these too, not necessarily matches): ${pairs(similar)}`]
+      : []),
     `Already decided: ${pairs(decided)}`,
   ].join("\n\n");
 }
@@ -210,6 +218,8 @@ export class ConceptMatcher {
       ([i, j]) => !known.has(pairKey(entries[i]?.id ?? "", entries[j]?.id ?? "")),
     );
 
+    const similar = this.similarPairs(entries, known, hints);
+
     const settings = this.ctx.settings.get();
     const result = await generateFor(this.ctx, purpose, "ingestion", {
       maxOutputTokens: 6000,
@@ -218,6 +228,7 @@ export class ConceptMatcher {
         hints,
         decided,
         agentLanguage(settings)?.name ?? "the language most entries are written in",
+        similar,
       ),
     });
     const suggestions = parseMatches(result.text, entries.length);
@@ -279,6 +290,36 @@ export class ConceptMatcher {
           Number(x.kind !== "same") - Number(y.kind !== "same") ||
           (rank[x.confidence] ?? 1) - (rank[y.confidence] ?? 1),
       );
+  }
+
+  /**
+   * Pairs whose vectors are close (local embeddings), as extra hints: the nearest few per concept
+   * above a similarity floor, best first. Empty without semantic search.
+   */
+  private similarPairs(
+    entries: MatchEntry[],
+    known: Set<string>,
+    hints: [number, number][],
+  ): [number, number][] {
+    const semantic = this.ctx.semantic;
+    if (!semantic?.ready) return [];
+    const index = new Map(entries.map((e, i) => [e.id, i]));
+    const seen = new Set(hints.map(([i, j]) => `${Math.min(i, j)}:${Math.max(i, j)}`));
+    const found: { pair: [number, number]; similarity: number }[] = [];
+    entries.forEach((entry, i) => {
+      for (const hit of semantic.similarConcepts(entry.id, SIMILAR_PER_CONCEPT)) {
+        const j = index.get(hit.refId);
+        if (j === undefined || hit.similarity < SIMILAR_FLOOR) continue;
+        const key = `${Math.min(i, j)}:${Math.max(i, j)}`;
+        if (seen.has(key) || known.has([entry.id, hit.refId].sort().join(":"))) continue;
+        seen.add(key);
+        found.push({ pair: [Math.min(i, j), Math.max(i, j)], similarity: hit.similarity });
+      }
+    });
+    return found
+      .sort((a, b) => b.similarity - a.similarity)
+      .slice(0, MAX_SIMILAR)
+      .map((f) => f.pair);
   }
 
   async decide(id: string, decision: ConceptMatchDecision): Promise<void> {

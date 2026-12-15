@@ -2,6 +2,7 @@ import type { ModelPurpose, ModelSpec, ModelTestResult } from "@sokra/shared";
 import { type CallSettings, generateText, type LanguageModel, type ModelMessage } from "ai";
 import type { DataContext } from "../db.ts";
 import type { UsagePurpose } from "../generated/prisma/enums.ts";
+import type { SemanticIndex } from "../semantic/index.ts";
 import type { SettingsStore } from "../settings/store.ts";
 import type { PriceCatalog } from "./catalog.ts";
 import { createLiveToken, type LiveTokenFactory } from "./live.ts";
@@ -15,6 +16,8 @@ export interface AiContext extends DataContext {
   model: (spec: ModelSpec) => LanguageModel;
   /** Short-lived tokens for realtime voice in the browser (swapped in tests). */
   liveToken: LiveTokenFactory;
+  /** Local embeddings; absent in tests that do not need them. */
+  semantic?: SemanticIndex;
 }
 
 export function aiContext(data: DataContext, settings: SettingsStore, prices: PriceCatalog): AiContext {

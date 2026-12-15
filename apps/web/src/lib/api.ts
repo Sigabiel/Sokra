@@ -45,6 +45,7 @@ import {
   type RewindInput,
   type SearchHit,
   type SectionUpdate,
+  type SemanticStatus,
   type SessionDetail,
   type SessionInput,
   type SessionSummary,
@@ -154,6 +155,9 @@ export const api = {
   setLanguage: (change: Partial<LanguageSettings>) =>
     request<LanguageSettings>("/settings/language", { method: "PUT", body: change }),
   budget: () => request<Budget>("/settings/budget"),
+  semantic: () => request<SemanticStatus>("/semantic"),
+  enableSemantic: () => request<SemanticStatus>("/semantic/enable", { method: "POST" }),
+  disableSemantic: () => request<SemanticStatus>("/semantic/disable", { method: "POST" }),
   setBudget: (budget: Budget) => request<Budget>("/settings/budget", { method: "PUT", body: budget }),
   documents: (moduleId?: string) =>
     request<DocumentSummary[]>(`/documents${moduleId ? `?moduleId=${encodeURIComponent(moduleId)}` : ""}`),

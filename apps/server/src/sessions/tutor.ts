@@ -10,7 +10,8 @@ import { z } from "zod";
 import { outputLanguage } from "../ai/language.ts";
 import { type AiContext, chosenModel } from "../ai/run.ts";
 import { recordUsage } from "../ai/usage.ts";
-import { HIT_END, HIT_START, searchSections } from "../ingest/search.ts";
+import { HIT_END, HIT_START } from "../ingest/search.ts";
+import { hybridSearch } from "../semantic/hybrid.ts";
 import { agentLanguage } from "../settings/store.ts";
 import { generateVisual, visualPurpose } from "./visuals.ts";
 
@@ -237,13 +238,15 @@ export function createTutorTools(
   const allTools = {
     search_material: tool({
       description:
-        "Full-text search over the course material (all documents of this course). Returns sections with page and a snippet.",
+        "Search over the course material (all documents of this course), by words and, when available, by meaning (also across languages). Returns sections with page and a snippet.",
       inputSchema: z.object({
         query: z.string().min(1).describe("Words to look for, in the language of the material"),
       }),
       execute: inOrder(async ({ query }) => {
-        let rows = await searchSections(db, query, 40);
-        if (rows.length === 0) rows = await searchSections(db, query, 40, true);
+        const rows = await hybridSearch(ctx, ctx.semantic, query, {
+          moduleId: input.context.moduleId,
+          limit: 40,
+        });
         const sections = await db.section.findMany({
           where: {
             id: { in: rows.map((r) => r.sectionId) },
