@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
+import { staggerIndex, useLastPresent } from "@/lib/motion.ts";
 import { cn } from "@/lib/utils.ts";
 import { graphNodes } from "./ConceptDetail.tsx";
 import { ConceptsHeader, useConceptsSearch } from "./ConceptsView.tsx";
@@ -25,6 +26,8 @@ export function GraphTab() {
   const [search, setSearch] = useConceptsSearch();
   const graph = useQuery({ queryKey: ["concepts", "graph"], queryFn: api.conceptGraph });
   const selected = search.id ?? null;
+  // While the panel slides out it keeps the concept it showed.
+  const shown = useLastPresent(selected);
   const byId = useMemo(() => graphNodes(graph.data), [graph.data]);
   const moduleIndex = graph.data?.modules.findIndex((m) => m.id === search.moduleId) ?? -1;
   const nodes = useMemo(
@@ -113,13 +116,17 @@ export function GraphTab() {
       <aside
         aria-label={t("concepts.panel")}
         aria-hidden={!selected}
+        inert={!selected}
         className={cn(
-          "absolute top-4 right-4 bottom-4 flex flex-col overflow-hidden rounded-lg border bg-card shadow-xl transition-transform duration-300 ease-out",
-          !selected && "pointer-events-none translate-x-[calc(100%+2rem)]",
+          "absolute top-4 right-4 bottom-4 flex flex-col overflow-hidden rounded-lg border bg-card shadow-xl",
+          "transition-[translate,opacity] duration-(--duration-slow) ease-(--ease-panel)",
+          !selected && "pointer-events-none translate-x-[calc(100%+2rem)] opacity-0",
         )}
         style={{ width: PANEL }}
+        data-state={selected ? "open" : "closed"}
+        data-testid="concept-aside"
       >
-        {selected && <ConceptPeek id={selected} onClose={() => setSearch({ id: undefined }, true)} />}
+        {shown && <ConceptPeek id={shown} onClose={() => setSearch({ id: undefined }, true)} />}
       </aside>
     </main>
   );
@@ -166,15 +173,30 @@ function Legend({ modules }: { modules: { id: string; name: string }[] }) {
 /** The side panel: definition per module, a few cards, and the way into the concept and its review. */
 function ConceptPeek({ id, onClose }: { id: string; onClose: () => void }) {
   const t = useT();
-  const concept = useQuery({ queryKey: ["concept", id], queryFn: () => api.concept(id) });
+  // Switching concepts keeps the old one in place until the new one is there, then fades it in.
+  const concept = useQuery({
+    queryKey: ["concept", id],
+    queryFn: () => api.concept(id),
+    placeholderData: (previous) => previous,
+  });
   const cards = useQuery({
     queryKey: ["cards", "page", { conceptId: id, peek: true }],
     queryFn: () => api.cardPage({ conceptId: id, limit: 3, sort: "due" }),
+    placeholderData: (previous) => previous,
   });
   const c = concept.data;
-  if (!c) return null;
+  if (!c) return <PeekSkeleton />;
+  // The sections arrive one after another, top to bottom.
+  const appear = (i: number, className?: string) => ({
+    className: cn("animate-fade-up stagger", className),
+    style: staggerIndex(i),
+  });
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5" data-testid="concept-panel">
+    <div
+      key={c.id}
+      className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5"
+      data-testid="concept-panel"
+    >
       <div className="flex items-center justify-between">
         <span className="type-label text-muted-foreground uppercase">
           {t("concepts.modules", { count: c.contexts.length })}
@@ -183,10 +205,14 @@ function ConceptPeek({ id, onClose }: { id: string; onClose: () => void }) {
           <X aria-hidden />
         </Button>
       </div>
-      <h2 className="type-title">{c.name}</h2>
-      {c.shortDefinition && <MathText text={c.shortDefinition} className="type-reading" />}
+      <h2 {...appear(0, "type-title")}>{c.name}</h2>
+      {c.shortDefinition && (
+        <div {...appear(1)}>
+          <MathText text={c.shortDefinition} className="type-reading" />
+        </div>
+      )}
       {c.aliases.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div {...appear(2, "flex flex-wrap gap-1.5")}>
           {c.aliases.map((a) => (
             <Badge key={a} variant="secondary" className="font-normal">
               {a}
@@ -195,7 +221,7 @@ function ConceptPeek({ id, onClose }: { id: string; onClose: () => void }) {
         </div>
       )}
       {c.contexts.length > 0 && (
-        <div className="flex flex-col gap-3 border-t pt-3">
+        <div {...appear(3, "flex flex-col gap-3 border-t pt-3")}>
           {c.contexts.map((x) => (
             <div key={x.id} className="flex flex-col gap-1">
               <span className="flex items-center justify-between gap-2">
@@ -210,7 +236,7 @@ function ConceptPeek({ id, onClose }: { id: string; onClose: () => void }) {
           ))}
         </div>
       )}
-      <div className="flex flex-col gap-2 border-t pt-3">
+      <div {...appear(4, "flex flex-col gap-2 border-t pt-3")}>
         <span className="type-label text-muted-foreground uppercase">
           {c.retention === null
             ? t("concepts.cards", { count: c.cards })
@@ -233,7 +259,7 @@ function ConceptPeek({ id, onClose }: { id: string; onClose: () => void }) {
           </Link>
         )}
       </div>
-      <div className="mt-auto flex gap-2 pt-2">
+      <div {...appear(5, "mt-auto flex gap-2 pt-2")}>
         <Button variant="outline" className="flex-1" asChild>
           <Link to="/concepts" search={{ id: c.id }}>
             {t("concepts.open")}
@@ -248,6 +274,21 @@ function ConceptPeek({ id, onClose }: { id: string; onClose: () => void }) {
           </Button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Shown in the panel while a concept loads for the first time. */
+function PeekSkeleton() {
+  return (
+    <div className="flex flex-1 flex-col gap-4 px-5 py-5" aria-hidden>
+      <div className="h-4 w-24 rounded bg-muted" />
+      <div className="h-7 w-3/5 rounded bg-muted" />
+      <div className="flex flex-col gap-2">
+        <div className="h-4 w-full rounded bg-muted" />
+        <div className="h-4 w-4/5 rounded bg-muted" />
+      </div>
+      <div className="h-24 rounded-md shimmer bg-muted/60" />
     </div>
   );
 }

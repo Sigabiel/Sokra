@@ -46,6 +46,7 @@ import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
+import { staggerIndex } from "@/lib/motion.ts";
 import { cn } from "@/lib/utils.ts";
 import { useVoice, type VoiceStatus } from "@/voice/useVoice.ts";
 
@@ -124,14 +125,26 @@ function ResizeHandle({ width, onWidth }: { width: number; onWidth: (w: number) 
   );
 }
 
-function VisualLine({ activity }: { activity: Extract<ToolActivity, { tool: "visualize" }> }) {
+function VisualLine({
+  activity,
+  appear,
+}: {
+  activity: Extract<ToolActivity, { tool: "visualize" }>;
+  appear: boolean;
+}) {
   const t = useT();
   const open = useContext(OpenVisual);
   const { visual } = activity;
   return (
-    <li className="flex items-start gap-2 type-small text-muted-foreground" data-testid="activity">
+    <li
+      className={cn("flex items-start gap-2 type-small text-muted-foreground", appear && "animate-fade-up")}
+      data-testid="activity"
+    >
       {visual ? (
-        <Shapes aria-hidden className="mt-0.5 size-3.5 shrink-0 text-primary" />
+        <Shapes
+          aria-hidden
+          className={cn("mt-0.5 size-3.5 shrink-0 text-primary", appear && "animate-pop")}
+        />
       ) : activity.failed ? (
         <Shapes aria-hidden className="mt-0.5 size-3.5 shrink-0" />
       ) : (
@@ -159,9 +172,9 @@ function VisualLine({ activity }: { activity: Extract<ToolActivity, { tool: "vis
   );
 }
 
-function ActivityLine({ activity }: { activity: ToolActivity }) {
+function ActivityLine({ activity, appear }: { activity: ToolActivity; appear: boolean }) {
   const t = useT();
-  if (activity.tool === "visualize") return <VisualLine activity={activity} />;
+  if (activity.tool === "visualize") return <VisualLine activity={activity} appear={appear} />;
   const [icon, text] =
     activity.tool === "search_material"
       ? [Search, t("session.activity.search", { query: activity.query, hits: activity.hits })]
@@ -178,20 +191,24 @@ function ActivityLine({ activity }: { activity: ToolActivity }) {
           : [Highlighter, t("session.activity.highlight", { quote: activity.source.quote ?? "" })];
   const Icon = icon;
   return (
-    <li className="flex items-start gap-2 type-small text-muted-foreground" data-testid="activity">
+    <li
+      className={cn("flex items-start gap-2 type-small text-muted-foreground", appear && "animate-fade-up")}
+      data-testid="activity"
+    >
       <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
       <MathText text={text} className="line-clamp-2" />
     </li>
   );
 }
 
-function Activity({ activity }: { activity: ToolActivity[] }) {
+/** `appear`: lines fade in as they arrive, while an answer streams; stored answers just stand there. */
+function Activity({ activity, appear = false }: { activity: ToolActivity[]; appear?: boolean }) {
   if (activity.length === 0) return null;
   return (
     <ul className="flex flex-col gap-1 py-0.5">
       {activity.map((a, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: activity of one message never reorders
-        <ActivityLine key={i} activity={a} />
+        <ActivityLine key={i} activity={a} appear={appear} />
       ))}
     </ul>
   );
@@ -244,9 +261,12 @@ function ActionButton({
 const Message = memo(function Message({
   message,
   actions,
+  appear = false,
 }: {
   message: ChatMessageDto;
   actions: MessageActions | null;
+  /** Fade up on arrival. Only for the message just sent: the stored copy that replaces it must not flash. */
+  appear?: boolean;
 }) {
   const t = useT();
   const mine = message.role === "user";
@@ -254,7 +274,10 @@ const Message = memo(function Message({
 
   if (mine) {
     return (
-      <li className="group flex flex-col items-end gap-1" data-testid="message-user">
+      <li
+        className={cn("group flex flex-col items-end gap-1", appear && "animate-fade-up")}
+        data-testid="message-user"
+      >
         <span className="sr-only">{t("session.you")}</span>
         {editing === null ? (
           <div className="flex max-w-[90%] items-center gap-1">
@@ -345,9 +368,13 @@ interface Pending {
 function PendingAnswer({ pending }: { pending: Pending }) {
   const t = useT();
   return (
-    <li className="flex flex-col gap-1" data-testid="message-pending">
+    <li
+      className="flex animate-fade-up flex-col gap-1 stagger"
+      style={staggerIndex(2)}
+      data-testid="message-pending"
+    >
       <span className="type-label text-primary">{t("session.tutor")}</span>
-      <Activity activity={pending.activity} />
+      <Activity activity={pending.activity} appear />
       {pending.text ? (
         <Markdown text={pending.text} />
       ) : (
@@ -401,7 +428,7 @@ function AsidePanel({
   return (
     <section
       ref={panel}
-      className="absolute right-3 bottom-3 left-3 z-20 flex min-h-0 flex-col rounded-lg border border-primary/30 bg-card shadow-xl"
+      className="absolute right-3 bottom-3 left-3 z-20 flex min-h-0 animate-rise flex-col rounded-lg border border-primary/30 bg-card shadow-xl"
       style={height ? { height, maxHeight: "calc(100% - 1rem)" } : { maxHeight: "60%" }}
       aria-label={t("session.btw.title")}
       data-testid="aside-panel"
@@ -467,13 +494,17 @@ function AsidePanel({
             ),
           )}
           {pending?.user && (
-            <li className="flex flex-col">
+            <li className="flex animate-fade-up flex-col">
               <UserBubble text={pending.user.text} className="max-w-[90%]" />
             </li>
           )}
           {pending && (
-            <li className="flex flex-col gap-1" data-testid="aside-pending">
-              <Activity activity={pending.activity} />
+            <li
+              className="flex animate-fade-up flex-col gap-1 stagger"
+              style={staggerIndex(2)}
+              data-testid="aside-pending"
+            >
+              <Activity activity={pending.activity} appear />
               {pending.text ? (
                 <Markdown text={pending.text} />
               ) : (
@@ -869,7 +900,7 @@ export function ChatPanel({
             {session.messages.map((m) => (
               <Message key={m.id} message={m} actions={actions} />
             ))}
-            {pending?.user && <Message message={pending.user} actions={null} />}
+            {pending?.user && <Message message={pending.user} actions={null} appear />}
             {pending && <PendingAnswer pending={pending} />}
             {voice.turns.map((turn, i) => (
               <Message

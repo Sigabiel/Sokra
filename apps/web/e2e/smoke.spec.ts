@@ -242,7 +242,8 @@ test("concepts: list with relations, graph with side panel, aliases edited", asy
   await page.getByTestId("graph-node").filter({ hasText: "Gradient" }).click();
   await expect(page.getByTestId("concept-panel")).toContainText("Gradient");
   await page.getByRole("button", { name: en["concepts.close"] }).click();
-  await expect(page.getByTestId("concept-panel")).toHaveCount(0);
+  // The panel slides out with its content still in place, then stays closed.
+  await expect(page.getByTestId("concept-aside")).toHaveAttribute("data-state", "closed");
 
   await page
     .getByRole("navigation", { name: en["concepts.tabs"] })

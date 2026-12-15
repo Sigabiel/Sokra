@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button.tsx";
 import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
+import { staggerIndex } from "@/lib/motion.ts";
 import { cn } from "@/lib/utils.ts";
 import { ConceptChip, formatInterval, RATING_STYLE } from "./shared.tsx";
 
@@ -135,7 +136,7 @@ export function ReviewView() {
       )}
       {card && (
         <>
-          <ReviewCardView card={card} revealed={revealed} />
+          <ReviewCardView key={card.id} card={card} revealed={revealed} />
           {revealed ? (
             <RatingButtons card={card} onRate={rate} disabled={review.isPending} />
           ) : (
@@ -162,7 +163,10 @@ function ReviewCardView({ card, revealed }: { card: ReviewCard; revealed: boolea
   const intl = useIntl();
   const last = card.schedule.lastReviewedAt;
   return (
-    <article className="flex flex-col gap-5 rounded-xl border bg-card p-8 shadow-sm" aria-live="polite">
+    <article
+      className="flex animate-fade-up flex-col gap-5 rounded-xl border bg-card p-8 shadow-sm"
+      aria-live="polite"
+    >
       <div className="flex items-center gap-2 type-small text-muted-foreground">
         {card.conceptName && <ConceptChip name={card.conceptName} />}
         {card.moduleName && <span>{card.moduleName}</span>}
@@ -185,8 +189,8 @@ function ReviewCardView({ card, revealed }: { card: ReviewCard; revealed: boolea
       </div>
       {revealed && (
         <>
-          <hr />
-          <div className="flex flex-col gap-2">
+          <hr className="origin-left animate-marker" />
+          <div className="flex animate-fade-up flex-col gap-2">
             <span className="type-label text-muted-foreground">{t("cards.back")}</span>
             <div className="type-reading" data-testid="card-back">
               <div className="text-lg">
@@ -231,7 +235,8 @@ function RatingButtons({
           type="button"
           disabled={disabled}
           onClick={() => onRate(rating)}
-          className="flex flex-col items-center gap-1 rounded-lg border bg-card px-3 py-3 transition-colors hover:border-line-strong hover:bg-muted disabled:opacity-50"
+          className="flex animate-fade-up flex-col items-center gap-1 rounded-lg border bg-card px-3 py-3 transition-[color,background-color,border-color,scale] stagger hover:border-line-strong hover:bg-muted active:scale-[0.97] disabled:opacity-50"
+          style={staggerIndex(i)}
         >
           <span className={cn("font-semibold", RATING_STYLE[rating])}>{t(`cards.rating.${rating}`)}</span>
           <span className="type-small text-muted-foreground">
@@ -260,7 +265,7 @@ function Finished({
   return (
     <Placeholder>
       <div className="flex flex-col items-center gap-3">
-        <Check aria-hidden className="size-6 text-primary" />
+        <Check aria-hidden className="size-6 animate-pop text-primary" />
         <p className="type-heading text-foreground">
           {reviewed > 0 ? t("review.doneCount", { count: reviewed }) : t("review.nothingDue")}
         </p>
