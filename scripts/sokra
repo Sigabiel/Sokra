@@ -1,30 +1,62 @@
 #!/usr/bin/env bash
 # The `sokra` command, installed by scripts/install.sh. Run `sokra help` for the commands.
+#
+# `sokra` starts the server in the background and returns: it keeps running when the terminal is
+# closed. Its output goes to a log; `sokra stop` ends it. `sokra start --foreground` keeps it in the
+# terminal instead, for process managers such as systemd.
 set -euo pipefail
 
 REPO="Sigabiel/Sokra"
 SOKRA_HOME="${SOKRA_HOME:-$HOME/.local/share/sokra}"
 SOKRA_BIN_DIR="${SOKRA_BIN_DIR:-$HOME/.local/bin}"
 APP="$SOKRA_HOME/current"
+RUN_DIR="$SOKRA_HOME/run"
+PID_FILE="$RUN_DIR/sokra.pid" # "<pid> <port>" of the running server
+LOG_DIR="$SOKRA_HOME/logs"
+LOG="$LOG_DIR/sokra.log"
+DATA_DIR="${SOKRA_DATA_DIR:-$HOME/.sokra}"
 
-say() { printf '\033[1msokra:\033[0m %s\n' "$*"; }
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
+  tty=1
+  bold=$'\033[1m' dim=$'\033[2m' green=$'\033[32m' red=$'\033[31m' teal=$'\033[36m' reset=$'\033[0m'
+else
+  tty=""
+  bold="" dim="" green="" red="" teal="" reset=""
+fi
+
+say() { printf '%s\n' "$*"; }
 fail() {
-  printf '\033[1;31msokra:\033[0m %s\n' "$*" >&2
+  printf '%s✗ %s%s\n' "$red$bold" "$*" "$reset" >&2
   exit 1
 }
+home_path() { printf '%s' "${1/#$HOME/\~}"; }
 
-# Options may come before or after the command: `sokra -p 9000`, `sokra start --port=9000`.
+# --- Arguments: options may come before or after the command ------------------------------------
+
 command=""
+foreground=""
+follow=""
 PORT="${SOKRA_PORT:-8787}"
+port_given=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -p | --port)
       [ $# -ge 2 ] || fail "$1 needs a port number."
       PORT="$2"
+      port_given=1
       shift 2
       ;;
     --port=*)
       PORT="${1#--port=}"
+      port_given=1
+      shift
+      ;;
+    -f | --foreground)
+      foreground=1
+      shift
+      ;;
+    --follow)
+      follow=1
       shift
       ;;
     *)
@@ -38,8 +70,6 @@ case "$PORT" in
   '' | *[!0-9]*) fail "Port must be a number, got \"$PORT\"." ;;
 esac
 [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ] || fail "Port must be between 1 and 65535, got $PORT."
-export SOKRA_PORT="$PORT"
-URL="http://localhost:$PORT"
 
 [ -d "$APP" ] || fail "Sokra is not installed in $SOKRA_HOME. Install it with: curl -fsSL https://raw.githubusercontent.com/$REPO/main/scripts/install.sh | bash"
 # Which Node.js and pnpm the installer chose (the system's or Sokra's own).
@@ -47,30 +77,34 @@ NODE_DIR="$SOKRA_HOME/node/bin"
 PNPM_DIR=""
 # shellcheck source=/dev/null
 [ ! -f "$SOKRA_HOME/env" ] || . "$SOKRA_HOME/env"
-export PATH="$NODE_DIR:${PNPM_DIR:+$PNPM_DIR:}$APP/apps/server/node_modules/.bin:$PATH"
+export PATH="$NODE_DIR:${PNPM_DIR:+$PNPM_DIR:}$PATH"
 command -v node > /dev/null 2>&1 || fail "Node.js not found in $NODE_DIR (removed or moved?). Reinstall with: sokra update"
 
 version() { node -p 'require(process.argv[1]).version' "$APP/package.json"; }
 
-# Opens the browser once the server answers, on a desktop only (not over SSH or on a server).
+# --- The running server -------------------------------------------------------------------------
+
+# Sets RUNNING_PID and RUNNING_PORT if the server from the PID file is alive; removes a stale file.
+running() {
+  RUNNING_PID="" RUNNING_PORT=""
+  [ -f "$PID_FILE" ] || return 1
+  read -r RUNNING_PID RUNNING_PORT < "$PID_FILE" || true
+  if [ -n "$RUNNING_PID" ] && kill -0 "$RUNNING_PID" 2> /dev/null; then return 0; fi
+  rm -f "$PID_FILE"
+  RUNNING_PID="" RUNNING_PORT=""
+  return 1
+}
+
+healthy() { curl -fs --max-time 2 "http://localhost:$1/api/health" > /dev/null 2>&1; }
+
+# Opens the browser on a desktop only (not over SSH or on a server).
 open_browser() {
   [ -z "${SOKRA_NO_BROWSER:-}" ] && [ -z "${SSH_CONNECTION:-}" ] || return 0
-  local opener=""
   if [ "$(uname -s)" = Darwin ]; then
-    opener=open
+    open "$1" > /dev/null 2>&1 || true
   elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open > /dev/null 2>&1; then
-    opener=xdg-open
+    xdg-open "$1" > /dev/null 2>&1 || true
   fi
-  [ -n "$opener" ] || return 0
-  (
-    for _ in $(seq 1 120); do
-      if curl -fs "$URL/api/health" > /dev/null 2>&1; then
-        "$opener" "$URL" > /dev/null 2>&1
-        exit 0
-      fi
-      sleep 0.5
-    done
-  ) &
 }
 
 # Native modules (SQLite) are built for one Node.js ABI. If the system's Node.js got a new major
@@ -80,63 +114,167 @@ check_native_modules() {
   built=$(cat "$APP/.sokra-abi" 2> /dev/null || true)
   now=$(node -p 'process.versions.modules')
   [ -n "$built" ] && [ "$built" != "$now" ] || return 0
-  say "Node.js changed to $(node --version) since the install; rebuilding native modules"
+  say "${dim}Node.js changed to $(node --version) since the install, rebuilding native modules …${reset}"
   command -v pnpm > /dev/null 2>&1 || fail "pnpm not found. Reinstall with: SOKRA_FORCE=1 sokra update"
   (cd "$APP" && pnpm rebuild > /dev/null 2>&1) || fail "Rebuild failed. Reinstall with Sokra's own Node.js: SOKRA_OWN_NODE=1 SOKRA_FORCE=1 sokra update"
   echo "$now" > "$APP/.sokra-abi"
 }
 
+# Runs the server in this process: migrations, then Node (one process, so its PID is the server's).
+serve() {
+  cd "$APP/apps/server"
+  export SOKRA_PORT="$PORT" SOKRA_WEB_DIR="$APP/apps/web/dist" SOKRA_INSTALL=script NODE_ENV=production CHECKPOINT_DISABLE=1
+  export PATH="$APP/apps/server/node_modules/.bin:$PATH"
+  local out
+  out=$(tsx scripts/db.ts deploy 2>&1) || {
+    printf '%s\nCould not prepare the database.\n' "$out" >&2
+    exit 1
+  }
+  exec node --import tsx src/index.ts
+}
+
+print_running() {
+  local url="http://localhost:$1"
+  printf '\n  %s●%s %sSokra %s is running%s\n\n' "$green" "$reset" "$bold" "$(version)" "$reset"
+  printf '    %sOpen%s   %s%s%s\n' "$dim" "$reset" "$teal$bold" "$url" "$reset"
+  printf '    %sData%s   %s\n' "$dim" "$reset" "$(home_path "$DATA_DIR")"
+  printf '    %sLogs%s   sokra logs\n' "$dim" "$reset"
+  printf '\n  %sStop it with%s sokra stop\n\n' "$dim" "$reset"
+}
+
 start() {
-  if curl -fs "$URL/api/health" > /dev/null 2>&1; then
-    say "Sokra is already running at $URL"
-    exit 0
+  if running; then
+    if [ -n "$port_given" ] && [ "$PORT" != "$RUNNING_PORT" ]; then
+      fail "Sokra is already running on port $RUNNING_PORT. Move it with: sokra restart --port $PORT"
+    fi
+    print_running "$RUNNING_PORT"
+    return 0
+  fi
+  if healthy "$PORT"; then
+    fail "Port $PORT already serves a Sokra that this command did not start. Pick another: sokra --port <port>"
   fi
   check_native_modules
-  say "Starting Sokra $(version) at $URL (Ctrl+C stops it)"
-  cd "$APP/apps/server"
-  export SOKRA_WEB_DIR="$APP/apps/web/dist" SOKRA_INSTALL=script NODE_ENV=production CHECKPOINT_DISABLE=1
-  # Apply pending migrations to ~/.sokra (or SOKRA_DATA_DIR) first, as after every update.
-  local log
-  log=$(mktemp)
-  tsx scripts/db.ts deploy > "$log" 2>&1 || {
-    cat "$log" >&2
-    fail "Could not prepare the database."
-  }
-  rm -f "$log"
-  open_browser
-  exec tsx src/index.ts
+
+  if [ -n "$foreground" ]; then
+    printf '%sSokra %s%s on http://localhost:%s %s(Ctrl+C stops it)%s\n' "$bold" "$(version)" "$reset" "$PORT" "$dim" "$reset"
+    serve
+  fi
+
+  mkdir -p "$RUN_DIR" "$LOG_DIR"
+  # Keep the log small: the previous one is kept as sokra.log.1 once it passes 5 MB.
+  if [ -f "$LOG" ] && [ "$(wc -c < "$LOG" | tr -d ' ')" -gt 5242880 ]; then mv -f "$LOG" "$LOG.1"; fi
+  printf '\n--- %s: starting Sokra %s on port %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$(version)" "$PORT" >> "$LOG"
+
+  # Detached: its own session where available, immune to the terminal's hangup, no terminal input.
+  local launcher=(nohup)
+  if command -v setsid > /dev/null 2>&1; then launcher=(setsid nohup); fi
+  "${launcher[@]}" "$0" __serve --port "$PORT" >> "$LOG" 2>&1 < /dev/null &
+  local pid=$!
+  disown "$pid" 2> /dev/null || true
+  echo "$pid $PORT" > "$PID_FILE"
+
+  local frames=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏) i=0 start_s=$SECONDS
+  [ -z "$tty" ] || printf '\033[?25l'
+  while ! healthy "$PORT"; do
+    if ! kill -0 "$pid" 2> /dev/null || [ $((SECONDS - start_s)) -ge 120 ]; then
+      [ -z "$tty" ] || printf '\r\033[K\033[?25h'
+      kill "$pid" 2> /dev/null || true
+      rm -f "$PID_FILE"
+      printf '%s✗ Sokra did not start.%s Last lines of %s:\n\n' "$red$bold" "$reset" "$(home_path "$LOG")" >&2
+      tail -n 15 "$LOG" | sed 's/^/    /' >&2
+      exit 1
+    fi
+    [ -z "$tty" ] || printf '\r\033[K  %s%s%s Starting Sokra %s' "$teal" "${frames[i++ % ${#frames[@]}]}" "$reset" "$(version)"
+    sleep 0.15
+  done
+  [ -z "$tty" ] || printf '\r\033[K\033[?25h'
+  print_running "$PORT"
+  open_browser "http://localhost:$PORT"
+}
+
+stop() {
+  if ! running; then
+    say "${dim}Sokra is not running.${reset}"
+    return 0
+  fi
+  kill "$RUNNING_PID" 2> /dev/null || true
+  for _ in $(seq 1 50); do
+    kill -0 "$RUNNING_PID" 2> /dev/null || break
+    sleep 0.1
+  done
+  if kill -0 "$RUNNING_PID" 2> /dev/null; then kill -9 "$RUNNING_PID" 2> /dev/null || true; fi
+  rm -f "$PID_FILE"
+  say "${green}✓${reset} Sokra stopped."
+}
+
+status() {
+  if running; then
+    print_running "$RUNNING_PORT"
+  else
+    say "${dim}○${reset} Sokra is not running. Start it with ${bold}sokra${reset}"
+    return 3
+  fi
+}
+
+logs() {
+  [ -f "$LOG" ] || fail "No log yet. Sokra writes it to $(home_path "$LOG") once started."
+  if [ -n "$follow" ]; then tail -n 50 -f "$LOG"; else tail -n 100 "$LOG"; fi
 }
 
 update() {
+  local before after
+  before=$(readlink "$APP" 2> /dev/null || true)
   curl -fsSL "https://raw.githubusercontent.com/$REPO/main/scripts/install.sh" | bash
+  after=$(readlink "$APP" 2> /dev/null || true)
+  # A running server keeps the old version until restarted; restart it with the new launcher.
+  if [ "$before" != "$after" ] && running; then
+    say "${dim}Restarting Sokra with the new version …${reset}"
+    exec "$SOKRA_BIN_DIR/sokra" restart --port "$RUNNING_PORT"
+  fi
 }
 
 uninstall() {
+  stop > /dev/null
   rm -rf "$SOKRA_HOME"
   rm -f "$SOKRA_BIN_DIR/sokra"
-  say "Sokra removed. Your learning data stays in ${SOKRA_DATA_DIR:-$HOME/.sokra}; delete that folder to remove it too."
+  say "${green}✓${reset} Sokra removed. Your learning data stays in $(home_path "$DATA_DIR"); delete that folder to remove it too."
+}
+
+help() {
+  cat << EOF
+${bold}Usage:${reset} sokra [command] [options]
+
+  start       start Sokra in the background (default)
+  stop        stop it
+  restart     restart it (e.g. with another --port)
+  status      whether it runs, and where
+  logs        show the server log (--follow to keep watching)
+  update      install the latest release (restarts a running Sokra)
+  version     print the installed version
+  uninstall   remove Sokra (keeps your learning data in ~/.sokra)
+
+${bold}Options:${reset}
+  -p, --port <port>   port for the app (default 8787, or SOKRA_PORT)
+  -f, --foreground    start: stay in the terminal (for systemd and other process managers)
+
+${bold}Environment:${reset} SOKRA_PORT, SOKRA_DATA_DIR (default ~/.sokra), SOKRA_NO_BROWSER=1
+EOF
 }
 
 case "${command:-start}" in
   start) start ;;
+  stop) stop ;;
+  restart)
+    if running && [ -z "$port_given" ]; then PORT="$RUNNING_PORT"; fi
+    stop > /dev/null
+    start
+    ;;
+  status) status ;;
+  logs) logs ;;
   update) update ;;
   version | --version | -v) version ;;
   uninstall) uninstall ;;
-  help | --help | -h)
-    cat << EOF
-Usage: sokra [command] [options]
-
-  start       start Sokra on $URL (default)
-  update      install the latest release
-  version     print the installed version
-  uninstall   remove Sokra (keeps your learning data in ~/.sokra)
-
-Options:
-  -p, --port <port>   port for the app (default 8787, or SOKRA_PORT)
-
-Environment: SOKRA_PORT (default 8787), SOKRA_DATA_DIR (default ~/.sokra),
-SOKRA_NO_BROWSER=1 (do not open the browser).
-EOF
-    ;;
+  help | --help | -h) help ;;
+  __serve) serve ;; # internal: the detached server process
   *) fail "Unknown command \"$command\". Run sokra help." ;;
 esac

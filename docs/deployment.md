@@ -20,20 +20,26 @@ curl -fsSL https://raw.githubusercontent.com/Sigabiel/Sokra/main/scripts/install
 Then, in a new terminal:
 
 ```bash
-sokra            # start; opens http://localhost:8787 in the browser on a desktop
-sokra -p 9000    # start on another port (also --port 9000, or SOKRA_PORT)
-sokra update     # install the latest release
+sokra              # start in the background; opens http://localhost:8787 in the browser on a desktop
+sokra -p 9000      # start on another port (also --port 9000, or SOKRA_PORT)
+sokra status       # whether it runs, and on which port
+sokra logs         # the server log (--follow to keep watching)
+sokra stop
+sokra restart      # e.g. sokra restart --port 9000
+sokra update       # install the latest release; restarts a running Sokra
 sokra version
-sokra uninstall  # removes Sokra, keeps ~/.sokra
+sokra uninstall    # stops and removes Sokra, keeps ~/.sokra
 ```
 
 The script needs no root rights and shows numbered steps with a spinner, progress bars for downloads and a short summary (plain lines when the output is not a terminal). It uses Node.js 22 or newer (even, LTS majors) and pnpm 10 when the system has them; otherwise it downloads its own Node.js (checksum verified) and pnpm into `~/.local/share/sokra`, which leaves the system's copies alone. If installing the dependencies fails with the system's Node.js, it retries once with its own. Then it downloads the latest release, installs dependencies, builds the web app and links `sokra` into `~/.local/bin` (added to `PATH` in your shell profile if needed). `~/.local/share/sokra/env` records which Node.js and pnpm were chosen. If the system's Node.js later moves to a new major version, `sokra` notices on start and rebuilds the native modules (SQLite).
+
+`sokra` starts the server detached from the terminal (its own session, ignoring hangup), waits until it answers, prints where it runs and returns; closing the terminal does not stop it. The PID and port are in `~/.local/share/sokra/run/sokra.pid`, the output in `~/.local/share/sokra/logs/sokra.log` (rotated at 5 MB). `sokra start --foreground` keeps the server in the terminal instead.
 
 Each version goes into its own folder under `releases/`; `current` points to the active one, and it is switched only after a successful build, so a failed update leaves the working version in place. The previous version is kept for a manual rollback.
 
 Options, as environment variables: `SOKRA_OWN_NODE=1` always uses Sokra's own Node.js, `SOKRA_REF=main` installs a branch or tag instead of the latest release, `SOKRA_FORCE=1` reinstalls the same version, `SOKRA_TARBALL=<file>` installs from a local source archive (for testing: `git archive --prefix=sokra/ -o /tmp/sokra.tar.gz HEAD`). `sokra` itself reads `SOKRA_PORT`, `SOKRA_DATA_DIR` and `SOKRA_NO_BROWSER=1`.
 
-To keep Sokra running on a server, run `sokra` under a process manager, for example a systemd user service with `ExecStart=%h/.local/bin/sokra` and `Environment=SOKRA_NO_BROWSER=1`.
+To start Sokra with the machine (e.g. on a server), run it in the foreground under a process manager, for example a systemd user service with `ExecStart=%h/.local/bin/sokra start --foreground` and `Environment=SOKRA_NO_BROWSER=1` (and `loginctl enable-linger` so it runs without a login).
 
 ## Docker
 

@@ -44,7 +44,5 @@ const app = createApp(ctx, queue, undefined, { webDir, updates });
 // The server holds API keys and learning data and has no login yet: it must not be reachable from the
 // network. The host guard in security.ts only lets localhost through.
 serve({ fetch: app.fetch, port, hostname }, (info) => {
-  const url = `http://localhost:${info.port}`;
-  console.log(`Sokra server listening on ${hostname}:${info.port} (data: ${dataDir})`);
-  if (webDir) console.log(`Open Sokra at ${url}`);
+  console.log(`Sokra ${VERSION} listening on ${hostname}:${info.port} (data: ${dataDir})`);
 });
