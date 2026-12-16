@@ -59,7 +59,7 @@ docker pull sigabiel/sokra
 docker rm -f sokra && docker run -d --name sokra … # same command as above
 ```
 
-Pending database migrations are applied on every start. The image is distroless (Debian 13 with Node.js 22, no shell, no package managers) and runs as uid 1000. Tags: `latest`, the version (`0.1.0`) and the minor line (`0.1`). Images are built for `linux/amd64` and `linux/arm64`.
+Pending database migrations are applied on every start. The image is distroless (Debian 13 with Node.js 22, no shell, no package managers) and runs as uid 1000. It holds the server bundled into one file (`apps/server/scripts/bundle.ts`, applying migrations itself instead of through the Prisma CLI), the built web app and only the packages that must stay on disk: the native modules (SQLite, sqlite-vec, canvas, ONNX Runtime for this platform) and pdf.js. Tags: `latest`, the version (`0.1.0`) and the minor line (`0.1`). Images are built for `linux/amd64` and `linux/arm64`.
 
 Environment variables of the image: `SOKRA_DATA_DIR=/data`, `SOKRA_HOST=0.0.0.0` (inside the container only; the `-p 127.0.0.1:` mapping keeps it local), `SOKRA_PORT=8787`, `SOKRA_WEB_DIR` (the built web app).
 

@@ -11,7 +11,8 @@
     "db:seed": "tsx scripts/db.ts deploy && tsx scripts/seed.ts",
     "build": "echo \"runs from source via tsx\"",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bundle": "tsx scripts/bundle.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.118",
@@ -39,6 +40,7 @@
   "devDependencies": {
     "@ai-sdk/provider": "4.0.40",
     "@types/better-sqlite3": "^9.6.0",
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.0.0",
+    "esbuild": "~0.28.0"
   }
 }
