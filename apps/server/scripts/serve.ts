@@ -1,16 +1,19 @@
 /**
- * Entry point of the Docker image: apply pending migrations, then start the server. The image has
- * no shell, so this runs as `node --import tsx scripts/serve.ts`; the Prisma CLI is started with the
- * same Node binary (its `#!/usr/bin/env node` line would need /usr/bin/env).
+ * Entry point of the Docker image: apply pending migrations, then start the server, in one Node
+ * process (the image has no shell). Bundled by scripts/bundle.ts into dist/serve.mjs; migrations are
+ * read from ../prisma/migrations either way.
  */
-import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
+import { join, resolve } from "node:path";
 import { resolveDataDir } from "../src/config.ts";
+import { applyMigrations } from "../src/migrate.ts";
 
-mkdirSync(resolveDataDir(), { recursive: true });
-const prisma = createRequire(import.meta.url).resolve("prisma/build/index.js");
-const migrate = spawnSync(process.execPath, [prisma, "migrate", "deploy"], { stdio: "inherit" });
-if (migrate.status !== 0) process.exit(migrate.status ?? 1);
+const dataDir = resolveDataDir();
+mkdirSync(dataDir, { recursive: true });
+const applied = applyMigrations(
+  join(dataDir, "sokra.db"),
+  resolve(import.meta.dirname, "../prisma/migrations"),
+);
+if (applied.length) console.log(`Applied ${applied.length} database migration(s): ${applied.join(", ")}`);
 
 await import("../src/index.ts");

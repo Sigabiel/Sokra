@@ -5,50 +5,53 @@
 #
 # Sokra has no login yet, so publish the port to 127.0.0.1 only (see docs/deployment.md).
 #
-# The runtime image is distroless: Node.js and the system libraries it needs, no shell, no package
-# managers, running as an unprivileged user (uid 1000). Dependencies are installed in a build stage of the
-# same Debian release and Node.js major version, so the native modules match.
+# The runtime image holds as little as possible, since every package in it is something to patch:
+# - distroless base: Node.js and the system libraries it needs, no shell, no package managers;
+# - the server bundled into one file (scripts/bundle.ts): no TypeScript tooling, no Prisma CLI
+#   (migrations are applied by Sokra itself);
+# - only the packages that must stay on disk (native modules, pdf.js), pruned to this platform.
+# Build stages use the same Debian release and Node.js major version, so the native modules match.
 
 ARG NODE_IMAGE=node:22-trixie-slim
 ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs22-debian13:nonroot
 
-FROM ${NODE_IMAGE} AS base
+FROM ${NODE_IMAGE} AS build
 ENV CI=true CHECKPOINT_DISABLE=1
 RUN npm install --global pnpm@10.28.0 && npm cache clean --force
 WORKDIR /app
-
-# The web app, built with all dependencies.
-FROM base AS web
 COPY . .
-RUN pnpm install --frozen-lockfile && pnpm --filter @sokra/web build
+RUN pnpm install --frozen-lockfile \
+  && pnpm --filter @sokra/web build \
+  && pnpm --filter @sokra/server bundle
 
-# Only the server's production dependencies (the server runs from source via tsx).
-FROM base AS server
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
-COPY packages/shared packages/shared
-COPY apps/server apps/server
-COPY apps/web/package.json apps/web/package.json
-RUN pnpm install --frozen-lockfile --prod --filter "@sokra/server..." && mkdir -p /data
+# The bundle's external packages, in the versions the bundle was built against.
+FROM ${NODE_IMAGE} AS runtime-packages
+WORKDIR /runtime
+COPY --from=build /app/apps/server/dist/runtime-packages.json package.json
+COPY apps/server/scripts/prune-runtime.mjs /tmp/prune-runtime.mjs
+RUN npm install --omit=dev --no-audit --no-fund --no-package-lock \
+  && node /tmp/prune-runtime.mjs /runtime \
+  && mkdir -p /data
 
 FROM ${RUNTIME_IMAGE}
 WORKDIR /app
-COPY --from=server /app /app
-COPY --from=web /app/apps/web/dist /app/apps/web/dist
-# uid 1000 as in the node images before 0.1.1, so existing /data volumes stay writable.
-COPY --from=server --chown=1000:1000 /data /data
+COPY --from=runtime-packages /runtime/node_modules node_modules
+COPY --from=build /app/apps/server/dist/serve.mjs dist/serve.mjs
+COPY --from=build /app/apps/server/prisma/migrations prisma/migrations
+COPY --from=build /app/apps/web/dist web
+# uid 1000 as in the images up to 0.1.0, so existing /data volumes stay writable.
+COPY --from=runtime-packages --chown=1000:1000 /data /data
 
 ENV NODE_ENV=production \
-  CHECKPOINT_DISABLE=1 \
   SOKRA_DATA_DIR=/data \
   SOKRA_HOST=0.0.0.0 \
   SOKRA_PORT=8787 \
-  SOKRA_WEB_DIR=/app/apps/web/dist \
+  SOKRA_WEB_DIR=/app/web \
   SOKRA_INSTALL=docker
 USER 1000:1000
 VOLUME /data
 EXPOSE 8787
-WORKDIR /app/apps/server
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
-  CMD ["/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+  CMD ["/nodejs/bin/node", "-e", "fetch(`http://127.0.0.1:${process.env.SOKRA_PORT}/api/health`).then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 # The base image's entrypoint is Node.js: migrations, then the server, in one process.
-CMD ["--import", "tsx", "scripts/serve.ts"]
+CMD ["dist/serve.mjs"]

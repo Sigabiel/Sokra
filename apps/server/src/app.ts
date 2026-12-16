@@ -16,10 +16,13 @@ import { settingsRoutes, usageRoutes } from "./routes/settings.ts";
 import { localOnly } from "./security.ts";
 import { installKind, UpdateChecker } from "./updates.ts";
 
-/** The release version, kept in the root package.json; bump it there to publish a release. */
-export const VERSION: string = JSON.parse(
-  readFileSync(join(import.meta.dirname, "../../../package.json"), "utf8"),
-).version;
+/**
+ * The release version, kept in the root package.json; bump it there to publish a release. The
+ * bundled server (Docker) gets it at build time as SOKRA_VERSION.
+ */
+export const VERSION: string =
+  process.env.SOKRA_VERSION ??
+  JSON.parse(readFileSync(join(import.meta.dirname, "../../../package.json"), "utf8")).version;
 
 export interface AppOptions {
   /** Folder of the built web app (`apps/web/dist`). When set, the server also serves the app. */
