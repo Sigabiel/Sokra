@@ -489,3 +489,34 @@ model UsageLog {
 
   @@index([at])
 }
+
+// ---------- Daily streak ----------
+
+enum StreakDayStatus {
+  /// The daily goal was reached (or every due card was reviewed, when fewer were due).
+  done
+  /// No cards were due: the day counts on its own.
+  auto
+  /// Cards were due and the goal was not reached. A streak freeze may cover it.
+  missed
+}
+
+/**
+ * One closed day of the streak (local date of this device). Written once the day is over and never
+ * changed, so later edits (deleted cards, a new daily goal) do not rewrite past streaks. Today is
+ * computed live from the review log. Freezes and milestones are derived from these rows.
+ */
+model StreakDay {
+  /// YYYY-MM-DD
+  day     String          @id
+  status  StreakDayStatus
+  /// Cards that were due that day.
+  due     Int
+  /// Reviews that day.
+  reviews Int
+  /// The daily goal at the time the day was closed.
+  goal    Int
+
+  createdAt DateTime @default(now())
+  deviceId  String
+}

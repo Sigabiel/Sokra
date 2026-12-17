@@ -104,3 +104,15 @@ export interface LanguageSettings {
   app: string;
   agent: "app" | "material" | (string & {});
 }
+
+/** Daily streak preferences. */
+export interface StreakSettings {
+  /** Reviews per day that keep the streak. When fewer cards are due, reviewing all of them counts. */
+  dailyGoal: number;
+  /** Flame in the sidebar and the streak card in the hub. */
+  show: boolean;
+  /** Flame, counter, freeze and milestone animations. Off anyway when the system asks for less motion. */
+  animations: boolean;
+}
+
+export const DEFAULT_STREAK_SETTINGS: StreakSettings = { dailyGoal: 20, show: true, animations: true };
