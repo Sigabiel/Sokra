@@ -1,6 +1,13 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Budget, LanguageSettings, ModelChoices, ProviderId } from "@sokra/shared";
+import {
+  type Budget,
+  DEFAULT_STREAK_SETTINGS,
+  type LanguageSettings,
+  type ModelChoices,
+  type ProviderId,
+  type StreakSettings,
+} from "@sokra/shared";
 
 /**
  * Device settings and API keys, kept as two files in the data folder.
@@ -16,6 +23,7 @@ export interface DeviceSettings {
   language: LanguageSettings;
   /** Local embeddings for semantic search; off until the learner downloads the model. */
   semantic: { enabled: boolean };
+  streak: StreakSettings;
 }
 
 type Secrets = Partial<Record<ProviderId, string>>;
@@ -26,6 +34,7 @@ const DEFAULT_SETTINGS: DeviceSettings = {
   budget: { monthlyLimitUsd: null, warnAtPercent: 80 },
   language: { app: "en", agent: "app" },
   semantic: { enabled: false },
+  streak: DEFAULT_STREAK_SETTINGS,
 };
 
 /**
@@ -74,6 +83,7 @@ export class SettingsStore {
       budget: { ...DEFAULT_SETTINGS.budget, ...stored.budget },
       language: { ...DEFAULT_SETTINGS.language, ...stored.language },
       semantic: { ...DEFAULT_SETTINGS.semantic, ...stored.semantic },
+      streak: { ...DEFAULT_SETTINGS.streak, ...stored.streak },
     };
   }
 

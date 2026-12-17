@@ -83,3 +83,18 @@ export function endOfDay(now: Date): Date {
   end.setHours(23, 59, 59, 999);
   return end;
 }
+
+/**
+ * When the card was due over time: from each point on (creation, then every review) until the next,
+ * it was due at `due`. Used to tell, for a past day, how many cards were due.
+ */
+export function dueTimeline(since: Date, reviews: ReviewRow[]): { from: Date; due: Date }[] {
+  let card = createEmptyCard(since);
+  const out = [{ from: since, due: card.due }];
+  const sorted = [...reviews].sort((a, b) => a.reviewedAt.getTime() - b.reviewedAt.getTime());
+  for (const r of sorted) {
+    card = scheduler.next(card, r.reviewedAt, GRADE[r.rating]).card;
+    out.push({ from: r.reviewedAt, due: card.due });
+  }
+  return out;
+}

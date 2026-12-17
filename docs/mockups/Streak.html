@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../design-system/logo/favicon.svg" type="image/svg+xml">
+<title>Streak · daily streak and streak freeze</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../design-system/tokens.css">
+<link rel="stylesheet" href="../design-system/components.css">
+<style>
+/* Proposed new tokens (not in tokens.json yet). streak = the flame, freeze = the streak freeze. */
+:root{
+  --streak:#E8590C; --streak-tip:#FAB005; --streak-core:#FFE066; --streak-ink:#A63D07; --streak-soft:#FFEEDD;
+  --freeze:#1C7ED6; --freeze-light:#A5D8FF; --freeze-ink:#1662A8; --freeze-soft:#E3F0FC;
+  --ember:#B9B4A8;
+  --pop:cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+body{margin:0;background:var(--surface)}
+a{color:var(--accent)}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;line-height:20px}
+.nav:hover{background:var(--surface-sunken)}
+.nav.on{background:var(--accent-soft);font-weight:600}
+.lbl{font:var(--text-label);color:var(--ink-muted);letter-spacing:.02em;text-transform:uppercase}
+.muted{color:var(--ink-muted)}.small{font:var(--text-small)}
+.btn{font:inherit;font-size:14px;line-height:20px;font-weight:500;min-height:36px;padding:0 14px;border-radius:var(--radius-md);border:1px solid var(--line-strong);background:var(--surface-raised);color:var(--ink);display:inline-flex;align-items:center;gap:8px;cursor:pointer;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.btn.p{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.panel{background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.chip{display:inline-flex;align-items:center;gap:6px;font:var(--text-small);font-weight:500;padding:2px 8px;border-radius:var(--radius-sm);background:var(--concept-soft);color:var(--concept);white-space:nowrap}
+.app{display:flex;min-height:900px;background:var(--surface);color:var(--ink);font-family:var(--font-sans);font-size:15px;line-height:22px;position:relative}
+main{flex:1 1 560px;min-width:0;box-sizing:border-box;padding:32px 40px;display:flex;flex-direction:column;gap:20px}
+h1{margin:0;font:var(--text-title);font-size:28px;line-height:34px;font-weight:600}
+.num{font-variant-numeric:tabular-nums}
+
+/* Sidebar streak widget */
+.side-streak{display:flex;align-items:center;gap:8px;margin:8px 0 4px;padding:8px 10px;border-radius:8px;text-decoration:none;color:var(--ink);font-size:14px;line-height:20px}
+.side-streak:hover{background:var(--surface-sunken)}
+.side-streak b{font-weight:600}
+.side-streak .pips{margin-left:auto;display:flex;gap:3px}
+
+/* Streak pill in the header */
+.pill{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px 0 8px;border-radius:var(--radius-pill);border:1px solid var(--line);background:var(--surface-raised);font-weight:600;font-size:15px;color:var(--streak-ink);text-decoration:none}
+.pill .fz{display:inline-flex;align-items:center;gap:2px;padding-left:8px;margin-left:2px;border-left:1px solid var(--line);color:var(--freeze-ink);font-size:13px}
+
+/* Streak card */
+.streak{display:grid;grid-template-columns:auto 1fr auto;gap:32px;align-items:center;padding:20px 24px}
+.hero{display:flex;align-items:center;gap:14px}
+.hero .big{font-size:44px;line-height:44px;font-weight:700;color:var(--ink);letter-spacing:-.02em}
+.hero .cap{font-size:14px;line-height:20px;color:var(--ink-muted)}
+.week{display:flex;gap:10px;justify-content:center}
+.day{display:flex;flex-direction:column;align-items:center;gap:6px;width:48px}
+.day .d{font:var(--text-label);color:var(--ink-muted);text-transform:uppercase;letter-spacing:.02em}
+.day.today .d{color:var(--ink);font-weight:600}
+.dot{position:relative;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.dot.lit{background:var(--streak-soft)}
+.dot.auto{background:var(--streak-soft)}
+.dot.frozen{background:var(--freeze-soft)}
+.dot.missed{background:var(--surface-sunken)}
+.dot.future{border:1.5px solid var(--line)}
+.dot.pending{border:2px dashed var(--streak);}
+.dot.progress{background:conic-gradient(var(--streak) calc(var(--p,40)*1%),var(--line) 0);}
+.dot.progress::before{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--surface-raised)}
+.dot.progress > span{position:relative;font-size:11px;font-weight:600;color:var(--streak-ink)}
+.goal{display:flex;align-items:center;gap:0;border:1px solid var(--line-strong);border-radius:var(--radius-md);overflow:hidden;width:max-content}
+.goal button{font:inherit;width:36px;height:36px;border:0;background:var(--surface-raised);font-size:18px;color:var(--ink)}
+.goal span{min-width:56px;text-align:center;font-weight:600;border-left:1px solid var(--line);border-right:1px solid var(--line);line-height:36px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:16px 0;border-top:1px solid var(--line)}
+.tog{width:36px;height:20px;border-radius:10px;background:var(--accent);position:relative;flex:0 0 auto}.tog::after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.dot.ring::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--streak)}
+.inv{display:flex;flex-direction:column;gap:8px;min-width:220px}
+.slots{display:flex;gap:8px;align-items:center}
+.slot{width:40px;height:44px;display:flex;align-items:center;justify-content:center}
+.bar{height:6px;border-radius:3px;background:var(--surface-sunken);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--freeze-light),var(--freeze))}
+.notice{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:var(--radius-md);font-size:14px;line-height:20px}
+.notice.freeze{background:var(--freeze-soft);color:var(--ink)}
+.notice.lost{background:var(--surface-sunken)}
+.notice.auto{background:var(--streak-soft)}
+
+.stats{display:flex;gap:16px}
+.stat{flex:1;padding:16px 20px;display:flex;flex-direction:column;gap:4px}
+.stat .v{font-size:28px;line-height:34px;font-weight:600}
+
+/* Popover */
+.scrim{position:absolute;inset:0;background:rgba(26,28,25,.18)}
+.pop{position:absolute;width:440px;box-sizing:border-box;padding:20px;display:flex;flex-direction:column;gap:16px;box-shadow:0 12px 40px rgba(26,28,25,.18),0 2px 6px rgba(26,28,25,.08);border-radius:14px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.cal .h{font:var(--text-label);color:var(--ink-muted);text-transform:uppercase}
+.cal .c{height:44px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:12px;line-height:14px;color:var(--ink-muted)}
+.cal .c.lit{background:var(--streak-soft);color:var(--streak-ink)}
+.cal .c.auto{background:var(--streak-soft);color:var(--streak-ink)}
+.cal .c.frozen{background:var(--freeze-soft);color:var(--freeze-ink)}
+.cal .c.missed{background:var(--surface-sunken)}
+.cal .c.today{outline:2px dashed var(--streak);outline-offset:-2px;color:var(--ink);font-weight:600}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:var(--text-small);color:var(--ink-muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kv div{background:var(--surface-sunken);border-radius:var(--radius-md);padding:10px 12px;display:flex;flex-direction:column}
+.kv b{font-size:20px;line-height:26px}
+
+/* Review complete */
+.done{max-width:720px;margin:0 auto;width:100%;display:flex;flex-direction:column;gap:20px;padding-top:24px}
+.done-card{padding:36px 40px;display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;position:relative;overflow:hidden}
+.flame-stage{position:relative;width:132px;height:132px;display:flex;align-items:center;justify-content:center}
+.glow{position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle,rgba(250,176,5,.35),rgba(232,89,12,0) 70%)}
+.spark{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:var(--streak-tip)}
+.counter{display:flex;align-items:baseline;gap:10px;justify-content:center}
+.roll{display:inline-block;height:64px;overflow:hidden;font-size:64px;line-height:64px;font-weight:700;letter-spacing:-.03em}
+.roll span{display:block}
+.next{display:flex;align-items:center;gap:10px;width:100%;max-width:440px;font:var(--text-small);color:var(--ink-muted)}
+.next .bar{flex:1}
+
+/* Icon sheet */
+.sheet{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.tile{padding:20px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.tile .ic{height:64px;display:flex;align-items:center;gap:16px}
+.sw{display:flex;gap:8px;flex-wrap:wrap}
+.sw span{display:flex;flex-direction:column;gap:4px;font:var(--text-small);color:var(--ink-muted)}
+.sw i{width:56px;height:32px;border-radius:6px;border:1px solid var(--line)}
+
+/* ---------- Animations ---------- */
+@keyframes rise{from{opacity:0;translate:0 24px}to{opacity:1;translate:0 0}}
+@keyframes fadeUp{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+@keyframes fadeOut{to{opacity:0}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes flyArc{0%{translate:0 0;scale:1;opacity:0}6%{opacity:1}50%{translate:calc(var(--dx)*.45) calc(var(--dy)*.45 - 70px);scale:.55}90%{opacity:1}100%{translate:var(--dx) var(--dy);scale:.12;opacity:0}}
+@keyframes addFlash{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
+@keyframes fadeFlash{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+@keyframes slideIn{from{opacity:0;translate:60px 0}to{opacity:1;translate:0 0}}
+@keyframes grow2{from{scale:1 1}to{scale:1.0714 1}}
+@keyframes sweep{from{left:-40px}to{left:100%}}
+@keyframes spin{to{rotate:360deg}}
+@keyframes roll3{to{translate:0 -33.333%}}
+@keyframes bump{0%,100%{scale:1}40%{scale:1.06}}
+@keyframes navFlash{0%{background:transparent}15%{background:var(--accent-soft)}100%{background:transparent}}
+#fx{position:absolute;inset:0;pointer-events:none;z-index:50}
+.pt{position:absolute;display:block;border-radius:50%}
+.pt.line{border-radius:2px}
+.pt.shard{border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.pt.star{border-radius:0;clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%)}
+.pt.snow,.pt.ring{background:none!important}
+.measure *{animation:none!important}
+@keyframes pt{0%{translate:var(--sx) var(--sy);scale:var(--s0);rotate:0deg;opacity:0}8%{opacity:1}50%{translate:var(--mx) var(--my)}75%{opacity:var(--o,1)}100%{translate:var(--ex) var(--ey);scale:var(--s1);rotate:var(--rot);opacity:0}}
+@keyframes ptl{0%{translate:0 0;opacity:0;scale:1 1}8%{opacity:1}100%{translate:var(--ex) var(--ey);opacity:0;scale:.15 1}}
+@keyframes ptring{0%{width:var(--a0);height:var(--a0);opacity:0}6%{opacity:.9}100%{width:var(--a1);height:var(--a1);opacity:0}}
+@keyframes ptglint{0%{scale:0;opacity:0;rotate:0deg}45%{scale:1;opacity:1}100%{scale:0;opacity:0;rotate:120deg}}
+@keyframes ignite{0%{scale:.55;filter:grayscale(1) brightness(1.1)}45%{scale:.62;filter:grayscale(1)}70%{scale:1.14;filter:grayscale(0)}100%{scale:1;filter:grayscale(0)}}
+@keyframes flicker{0%,100%{scale:1 1;translate:0 0}25%{scale:.97 1.04;translate:.5px -1px}50%{scale:1.02 .98}75%{scale:.98 1.03;translate:-.5px -1px}}
+@keyframes glowIn{0%{opacity:0;scale:.4}60%{opacity:1;scale:1.15}100%{opacity:.85;scale:1}}
+@keyframes sparkOut{0%{opacity:0;transform:rotate(var(--a)) translateY(0) scale(.4)}15%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(-78px) scale(1)}}
+@keyframes rollUp{from{translate:0 0}to{translate:0 -50%}}
+@keyframes popIn{0%{scale:0;opacity:0}70%{scale:1.18;opacity:1}100%{scale:1;opacity:1}}
+@keyframes ringPulse{0%{opacity:0;scale:1}8%{opacity:.8}100%{opacity:0;scale:1.7}}
+@keyframes fill{from{width:var(--from)}to{width:var(--to)}}
+@keyframes cardOut{to{opacity:0;translate:-60px 0;rotate:-3deg}}
+@keyframes press{0%,100%{scale:1}50%{scale:.96}}
+@keyframes draw{from{stroke-dashoffset:30}to{stroke-dashoffset:0}}
+@keyframes hexIn{0%{scale:.2;opacity:0;rotate:-60deg}70%{scale:1.12;opacity:1;rotate:6deg}100%{scale:1;rotate:0deg;opacity:1}}
+@keyframes shine{from{translate:-140px 0}to{translate:140px 0}}
+@keyframes flyToSlot{0%{translate:0 0;scale:1}100%{translate:var(--dx) var(--dy);scale:.36}}
+@keyframes flyToDay{0%{translate:0 0;scale:1;opacity:1}85%{opacity:1}100%{translate:var(--dx) var(--dy);scale:var(--s,.7);opacity:0}}
+@keyframes frost{from{clip-path:circle(0% at 50% 50%)}to{clip-path:circle(75% at 50% 50%)}}
+@keyframes spinIn{from{rotate:-90deg;scale:.3;opacity:0}to{rotate:0deg;scale:1;opacity:1}}
+@keyframes emptySlot{0%{scale:1;opacity:1}100%{scale:.4;opacity:0}}
+@keyframes glint{0%{opacity:0;scale:.4;rotate:0deg}50%{opacity:1;scale:1}100%{opacity:0;scale:.4;rotate:90deg}}
+@keyframes shake{0%,100%{translate:0}20%{translate:-3px}40%{translate:3px}60%{translate:-2px}80%{translate:2px}}
+@keyframes dashSpin{to{rotate:360deg}}
+.anim *{animation-fill-mode:both!important}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<linearGradient id="gFlame" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#E8590C"/><stop offset=".65" stop-color="#F76707"/><stop offset="1" stop-color="#FAB005"/></linearGradient>
+<linearGradient id="gCore" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFD43B"/><stop offset="1" stop-color="#FFF3BF"/></linearGradient>
+<linearGradient id="gIce" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D0EBFF"/><stop offset="1" stop-color="#74C0FC"/></linearGradient>
+<linearGradient id="gIceEdge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#74C0FC"/><stop offset="1" stop-color="#1C7ED6"/></linearGradient>
+</defs>
+</svg>
+<div class="app" id="app">
+<nav aria-label="Main navigation" style="flex:0 1 232px;box-sizing:border-box;padding:20px 12px;border-right:1px solid #DEDAD0;background:#EFECE5;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:10px;padding:0 10px 16px"><span style="display:flex;color:#0B6E69"><svg width="36" height="17" viewBox="0 0 48 22.7" fill="none" aria-hidden="true"><path d="M4.70 2.00C4.57 2.05 4.19 2.10 3.95 2.28C3.71 2.47 3.47 2.76 3.26 3.12C3.05 3.48 2.85 3.94 2.69 4.45C2.52 4.97 2.38 5.57 2.27 6.21C2.16 6.84 2.08 7.55 2.04 8.27C2.00 9.00 1.99 9.77 2.02 10.53C2.05 11.29 2.12 12.08 2.23 12.83C2.33 13.59 2.48 14.35 2.65 15.05C2.83 15.75 3.05 16.44 3.29 17.04C3.53 17.65 3.81 18.22 4.11 18.69C4.40 19.17 4.73 19.58 5.07 19.90C5.40 20.21 5.77 20.45 6.13 20.58C6.49 20.72 6.87 20.76 7.24 20.71C7.61 20.66 7.98 20.51 8.34 20.27C8.70 20.04 9.06 19.70 9.40 19.30C9.73 18.89 10.05 18.39 10.34 17.84C10.64 17.29 10.91 16.65 11.15 15.99C11.39 15.32 11.60 14.59 11.78 13.85C11.96 13.12 12.11 12.33 12.22 11.57C12.33 10.81 12.41 10.02 12.45 9.28C12.50 8.53 12.51 7.79 12.49 7.11C12.47 6.43 12.42 5.77 12.35 5.20C12.27 4.63 12.17 4.10 12.05 3.66C11.94 3.23 11.80 2.86 11.65 2.59C11.51 2.33 11.34 2.14 11.19 2.06C11.03 1.97 10.86 1.98 10.71 2.09C10.56 2.19 10.40 2.39 10.27 2.68C10.14 2.96 10.02 3.34 9.92 3.79C9.83 4.24 9.75 4.78 9.71 5.37C9.67 5.96 9.66 6.62 9.68 7.31C9.70 8.00 9.75 8.75 9.85 9.50C9.94 10.24 10.07 11.03 10.23 11.80C10.40 12.56 10.61 13.34 10.85 14.07C11.09 14.80 11.37 15.53 11.68 16.18C11.99 16.83 12.33 17.46 12.70 18.00C13.07 18.54 13.47 19.02 13.88 19.41C14.30 19.80 14.74 20.12 15.19 20.34C15.64 20.56 16.11 20.69 16.57 20.73C17.03 20.76 17.51 20.70 17.97 20.54C18.43 20.39 18.89 20.13 19.33 19.80C19.77 19.47 20.21 19.04 20.62 18.55C21.02 18.06 21.42 17.48 21.78 16.86C22.14 16.25 22.47 15.55 22.77 14.84C23.07 14.13 23.35 13.37 23.58 12.61C23.82 11.86 24.02 11.06 24.19 10.31C24.36 9.55 24.50 8.78 24.60 8.06C24.71 7.35 24.78 6.65 24.82 6.02C24.87 5.40 24.88 4.81 24.88 4.30C24.87 3.80 24.84 3.36 24.80 3.01C24.77 2.67 24.70 2.40 24.64 2.23C24.59 2.06 24.51 1.98 24.45 2.00C24.39 2.02 24.32 2.14 24.27 2.34C24.22 2.55 24.18 2.85 24.16 3.23C24.14 3.61 24.14 4.08 24.17 4.61C24.20 5.14 24.25 5.75 24.33 6.40C24.42 7.04 24.54 7.76 24.69 8.49C24.85 9.21 25.03 9.99 25.26 10.75C25.49 11.51 25.76 12.31 26.06 13.06C26.36 13.81 26.70 14.56 27.08 15.26C27.45 15.95 27.86 16.63 28.30 17.22C28.74 17.82 29.21 18.37 29.70 18.83C30.19 19.29 30.71 19.69 31.24 19.99C31.77 20.29 32.32 20.50 32.88 20.62C33.43 20.74 34.00 20.77 34.56 20.70C35.11 20.63 35.68 20.46 36.23 20.20C36.77 19.95 37.32 19.60 37.84 19.17C38.36 18.75 38.87 18.24 39.34 17.67C39.82 17.11 40.28 16.46 40.70 15.79C41.12 15.12 41.52 14.38 41.88 13.64C42.24 12.90 42.57 12.11 42.87 11.35C43.16 10.58 43.42 9.80 43.65 9.06C43.88 8.32 44.07 7.58 44.24 6.91C44.40 6.24 44.53 5.59 44.65 5.03C44.76 4.47 44.84 3.96 44.91 3.54C44.98 3.12 45.03 2.77 45.07 2.52C45.11 2.27 45.14 2.10 45.17 2.04C45.20 1.97 45.22 2.00 45.26 2.12C45.30 2.24 45.33 2.46 45.39 2.76C45.46 3.06 45.53 3.46 45.63 3.93C45.73 4.39 45.94 5.28 46.00 5.54" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span style="font-weight:600;font-size:16px">Sokra</span></div>
+<a class="nav on" href="Main.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Learning Hub</span></a><a class="nav" href="Modules.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg><span>Modules</span></a><a class="nav" href="Session.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Sessions</span></a><a class="nav" href="Quiz.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg><span>Flashcards</span></a><a class="nav" href="Konzepte.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.3 7l7.4.6M7.2 8.2l2 7.4M16.6 10l-5 6.3"/></svg><span>Concepts</span></a><a class="nav" href="Material.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Raw material</span></a>
+<div class="lbl" style="padding:20px 10px 6px">Modules · due</div>
+<a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:#8A5A00"></span><span style="flex:1">Analysis II</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5E6259">18</span></a><a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:#8A5A00"></span><span style="flex:1">Machine Learning</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5E6259">21</span></a><a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:#8A5A00"></span><span style="flex:1">Linear Algebra</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5E6259">3</span></a>
+<div style="flex:1"></div>
+<div id="side-streak"></div>
+<a class="nav" href="Settings.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
+<div style="padding:10px;border-top:1px solid #DEDAD0;margin-top:8px;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:18px">
+<span style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:#067647"></span>Gemini Live connected</span>
+<span style="color:#5E6259">Local · nothing synced</span>
+</div>
+</nav>
+<main id="main"></main>
+<div id="fx"></div>
+</div>
+<script>
+/* ---------- Icons ---------- */
+const FLAME_OUT="M12 1.8c.7 3.3 2.7 5.2 4.4 7.1 1.7 1.9 3.1 3.9 3.1 6.6 0 4.1-3.3 7.1-7.5 7.1s-7.5-3-7.5-7.1c0-2.3 1-4.1 2.5-5.5.3 1.6 1.1 2.8 2.4 3.4-.4-3.9.8-8.2 2.6-11.6z";
+const FLAME_IN="M12.2 11.6c.4 1.8 1.5 2.8 2.4 3.9.8 1 1.2 2 1.2 3.1 0 2.1-1.7 3.7-3.8 3.7s-3.8-1.6-3.8-3.7c0-1.5.8-2.6 1.8-3.4.1 1 .6 1.7 1.3 2-.2-2.1.2-4 .9-5.6z";
+function flame(sz,state="lit",extra=""){
+  // states: lit (gradient), auto (outline flame, no cards due), ember (grey), mono (currentColor)
+  if(state==="lit") return `<svg ${extra} width="${sz}" height="${sz}" viewBox="0 0 24 24" aria-hidden="true"><path d="${FLAME_OUT}" fill="url(#gFlame)"/><path d="${FLAME_IN}" fill="url(#gCore)"/></svg>`;
+  if(state==="auto") return `<svg ${extra} width="${sz}" height="${sz}" viewBox="0 0 24 24" aria-hidden="true"><path d="${FLAME_OUT}" fill="none" stroke="var(--streak)" stroke-width="1.6" stroke-linejoin="round"/><path d="${FLAME_IN}" fill="var(--streak-tip)" opacity=".55"/></svg>`;
+  if(state==="ember") return `<svg ${extra} width="${sz}" height="${sz}" viewBox="0 0 24 24" aria-hidden="true"><path d="${FLAME_OUT}" fill="var(--ember)"/><path d="${FLAME_IN}" fill="#D6D2C8"/></svg>`;
+  return `<svg ${extra} width="${sz}" height="${sz}" viewBox="0 0 24 24" aria-hidden="true"><path d="${FLAME_OUT}" fill="currentColor"/></svg>`;
+}
+const BRANCH="M12 2.5v19M9.4 4.6 12 6.6l2.6-2M9.4 19.4 12 17.4l2.6 2";
+function snow(sz,color="var(--freeze)",sw=1.7,extra="",cls=""){
+  return `<svg ${extra} class="${cls}" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${[0,60,120].map(r=>`<path pathLength="30" d="${BRANCH}" transform="rotate(${r} 12 12)"/>`).join("")}</svg>`;
+}
+// The streak freeze item: an ice hexagon with a snowflake
+function crystal(sz,state="full",extra=""){
+  const hex="M12 1.6 21 6.8v10.4L12 22.4 3 17.2V6.8z";
+  if(state==="empty") return `<svg ${extra} width="${sz}" height="${sz*1.1}" viewBox="0 0 24 24" aria-hidden="true"><path d="${hex}" fill="none" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="2.2 2"/></svg>`;
+  return `<svg ${extra} width="${sz}" height="${sz*1.1}" viewBox="0 0 24 24" aria-hidden="true"><path d="${hex}" fill="url(#gIce)" stroke="url(#gIceEdge)" stroke-width="1.2" stroke-linejoin="round"/><path d="M12 1.6 21 6.8 12 12z" fill="#fff" opacity=".35"/><g transform="translate(5.2 5.6) scale(.57)">${[0,60,120].map(r=>`<path d="${BRANCH}" transform="rotate(${r} 12 12)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}</g></svg>`;
+}
+const I={
+  play:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>`,
+  upload:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>`,
+  arrow:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`,
+  check:`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+  x:`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>`,
+  trophy:`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4v3h-4z"/></svg>`,
+  moon:`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>`
+};
+
+/* ---------- Building blocks ---------- */
+function hub30(){return SCREENS.hub().replace('<span class="big num" >12<','<span class="big num" >30<').replace('<span class="num">12</span>','<span class="num">30</span>').replace('<b>13 days</b>','<b>31 days</b>')}
+function fx(...l){return `data-fx='${JSON.stringify(l)}'`}
+function badge(n,sz,locked=false){
+  const N=14,pts=[];for(let k=0;k<=120;k++){const a=k/120*Math.PI*2,r=44+3.5*Math.cos(N*a);pts.push(`${(50+r*Math.sin(a)).toFixed(2)},${(50-r*Math.cos(a)).toFixed(2)}`)}
+  const ros=`M${pts.join("L")}Z`;
+  if(locked) return `<svg width="${sz}" height="${sz}" viewBox="0 0 100 100" aria-hidden="true"><path d="${ros}" fill="var(--surface-sunken)" stroke="var(--line-strong)" stroke-width="1.5"/><circle cx="50" cy="50" r="31" fill="none" stroke="var(--line)" stroke-width="2"/><text x="50" y="60" text-anchor="middle" font-family="IBM Plex Sans" font-weight="700" font-size="${n>99?26:30}" fill="var(--ink-muted)">${n}</text></svg>`;
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 100 100" aria-hidden="true"><path d="${ros}" fill="url(#gFlame)"/><circle cx="50" cy="50" r="33" fill="#FFF8EE"/><circle cx="50" cy="50" r="33" fill="none" stroke="#FAB005" stroke-width="2.5"/><g transform="translate(41 20) scale(.75)"><path d="${FLAME_OUT}" fill="url(#gFlame)"/><path d="${FLAME_IN}" fill="url(#gCore)"/></g><text x="50" y="69" text-anchor="middle" font-family="IBM Plex Sans" font-weight="700" font-size="${n>99?24:28}" fill="var(--streak-ink)">${n}</text></svg>`;
+}
+const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+function dayDot(state,cls=""){
+  const inner={lit:flame(22,"lit"),auto:flame(22,"auto"),frozen:snow(20),missed:"",future:"",pending:"",progress:"<span>8/20</span>"}[state]??"";
+  return `<div class="dot ${state} ${cls}">${inner}</div>`;
+}
+function week(states,todayIdx,opts={}){
+  return `<div class="week">${states.map((s,i)=>`<div class="day ${i===todayIdx?"today":""}"><span class="d">${i===todayIdx?"Today":DAYS[i]}</span>${opts.dot?opts.dot(s,i):dayDot(s)}</div>`).join("")}</div>`;
+}
+function inventory(have,of,daysLeft,pct,opts={}){
+  const slots=[...Array(of)].map((_,i)=>`<div class="slot" ${opts.slotAttr?opts.slotAttr(i):""}>${opts.slot?opts.slot(i):crystal(34,i<have?"full":"empty")}</div>`).join("");
+  return `<div class="inv"><span class="lbl">Streak freezes · ${have} of ${of}</span><div class="slots">${slots}</div>
+  <div style="display:flex;flex-direction:column;gap:6px"><div class="bar"><i style="width:${pct}%" ${opts.barAttr||""}></i></div><span class="small muted">${opts.next||`Next freeze in ${daysLeft} ${daysLeft===1?"day":"days"} of streak`}</span></div></div>`;
+}
+function pill(n,fz,cls=""){return `<a class="pill ${cls}" href="#">${flame(20,n?"lit":"ember")}<span class="num">${n}</span><span class="fz">${snow(14,"var(--freeze)",2)}${fz}</span></a>`}
+function header(title,n,fz,sub="Thursday, December 17"){
+  return `<header style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px">
+  <div><p style="margin:0;font:var(--text-small);color:var(--ink-muted)">${sub}</p><h1>${title}</h1></div>
+  <div style="display:flex;gap:12px;align-items:center">${pill(n,fz)}<a class="btn" href="#">${I.upload}Upload material</a><a class="btn p" href="#">${I.play}Start review</a></div></header>`;
+}
+function stats(due=42){
+  return `<section class="stats">${[["Due today",String(due),"9 of them new"],["New cards","12","from 2 sessions"],["To review","5","Formulas, concepts, visuals"],["Retention","87%","last 30 days"]].map(([l,v,s],i)=>`<div class="panel stat"><span class="lbl">${l}</span><span class="v" style="${i==2?"color:var(--rate-hard)":i==3?"color:var(--accent)":""}">${v}</span><span class="small muted">${s}</span></div>`).join("")}</section>`;
+}
+function cont(){
+  return `<section class="panel" style="padding:20px 24px;display:flex;gap:20px;align-items:center"><div style="flex:1;display:flex;flex-direction:column;gap:4px"><span class="lbl">Continue learning</span><span style="font-size:20px;line-height:26px;font-weight:600">Gradient descent</span><span class="small muted">Analysis II · Ch. 4.2 · yesterday, 34 min</span></div><a class="btn" href="#">Continue ${I.arrow}</a></section>`;
+}
+function streakCard({n,best,states,today,have,of,left,pct,note="",flameState="lit",cap,attrs={}}){
+  return `<section class="panel" style="display:flex;flex-direction:column" aria-label="Streak">
+  ${note}
+  <div class="streak">
+    <div class="hero"><div ${attrs.flame||""}>${flame(56,flameState)}</div><div style="display:flex;flex-direction:column"><span class="big num" ${attrs.num||""}>${n}</span><span class="cap">${cap||(n===1?"day streak":"day streak")}</span><span class="small muted" style="display:flex;align-items:center;gap:4px;margin-top:2px">${I.trophy}Best ${best} days</span></div></div>
+    ${attrs.week||week(states,today)}
+    ${attrs.inv||inventory(have,of,left,pct)}
+  </div></section>`;
+}
+function sideStreak(n,fz){
+  return `<a class="side-streak" href="#">${flame(18,n?"lit":"ember")}<span><b class="num">${n}</b> day streak</span><span class="pips">${[...Array(2)].map((_,i)=>crystal(12,i<fz?"full":"empty")).join("")}</span></a>`;
+}
+
+/* ---------- Screens ---------- */
+const SCREENS={
+hub(){
+  return header("Hi Ben, 42 cards are waiting today",12,1)+
+  streakCard({n:12,best:31,states:["lit","lit","lit","progress","future","future","future"],today:3,have:1,of:2,left:2,pct:86,
+    note:`<div class="notice auto" style="margin:16px 24px 0">${flame(18,"lit")}<span><b>8 of 20 cards</b> for today’s goal. 12 more make it <b>13 days</b>.</span><div class="bar" style="flex:0 0 200px;margin-left:auto;background:#fff"><i style="width:40%;background:linear-gradient(90deg,var(--streak-tip),var(--streak))"></i></div></div>`})+
+  stats()+cont();
+},
+popover(){
+  return SCREENS.hub()+`<div class="scrim"></div>`+popover();
+},
+noDue(){
+  return header("Nothing is due today",13,1).replace(/<a class="btn p"[^]*?<\/a>/,`<a class="btn p" href="#">${I.play}Learn something new</a>`)+
+  streakCard({n:13,best:31,states:["lit","lit","lit","auto","future","future","future"],today:3,have:1,of:2,left:1,pct:93,
+    note:`<div class="notice auto" style="margin:16px 24px 0">${flame(18,"auto")}<span>No cards are due today, so your streak continues on its own. You can still learn something new.</span></div>`})+
+  cont();
+},
+review(){
+  return `<div class="done">
+  <div class="small muted">Review · Analysis II, Machine Learning · 20 of 42</div>
+  <div class="panel done-card" style="box-shadow:var(--shadow-card)">
+    <div style="display:flex;align-items:center;gap:10px;color:var(--rate-good);font-weight:600">${I.check}<span>Daily goal reached</span></div>
+    <div class="small muted">20 cards · 9 min · 22 more due today</div>
+    <div class="flame-stage"><div class="glow"></div>${flame(104,"lit")}</div>
+    <div class="counter"><span class="roll num"><span>13</span></span><span style="font-size:20px;font-weight:600;color:var(--ink-muted)">day streak</span></div>
+    ${week(["lit","lit","lit","lit","future","future","future"],3,{dot:(s,i)=>dayDot(s,i===3?"ring":"")})}
+    <div class="next">${crystal(22,"full")}<div class="bar"><i style="width:93%"></i></div><span>Next freeze in 1 day</span></div>
+  </div>
+  <div style="display:flex;gap:12px;justify-content:center"><a class="btn" href="#">Back to hub</a><a class="btn p" href="#">Keep reviewing · 22 left ${I.arrow}</a></div>
+  </div>`;
+},
+freezeEarned(){
+  return `<div class="done">
+  <div class="small muted">Review · Analysis II · 20 of 31</div>
+  <div class="panel done-card" style="box-shadow:var(--shadow-card)">
+    <div style="display:flex;align-items:center;gap:10px;color:var(--rate-good);font-weight:600">${I.check}<span>Daily goal reached</span></div>
+    <div class="counter" style="margin-top:4px">${flame(40,"lit")}<span class="roll num" style="font-size:44px;height:44px;line-height:44px"><span>14</span></span><span style="font-size:18px;font-weight:600;color:var(--ink-muted)">day streak</span></div>
+    <div class="flame-stage" style="width:150px;height:150px"><div class="glow" style="background:radial-gradient(circle,rgba(116,192,252,.45),rgba(28,126,214,0) 70%)"></div>${crystal(104,"full")}</div>
+    <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:22px;line-height:28px;font-weight:600">Streak freeze earned</span><span class="muted">It covers one day you miss, automatically. You now hold 2 of 2.</span></div>
+    <div class="slots" style="justify-content:center">${crystal(34)}${crystal(34)}</div>
+  </div>
+  <div style="display:flex;gap:12px;justify-content:center"><a class="btn" href="#">Back to hub</a><a class="btn p" href="#">Keep reviewing · 11 left ${I.arrow}</a></div>
+  </div>`;
+},
+freezeUsed(){
+  return header("Welcome back, 37 cards are waiting today",23,0)+
+  streakCard({n:23,best:31,states:["lit","lit","frozen","pending","future","future","future"],today:3,have:0,of:2,left:5,pct:64,
+    note:`<div class="notice freeze" style="margin:16px 24px 0">${snow(20)}<span><b>Yesterday was covered by a streak freeze.</b> Your 23-day streak continues. You have no freezes left; the next one comes in 5 days of streak.</span><a class="btn" style="margin-left:auto;min-height:30px;font-size:13px" href="#">Got it</a></div>`})+
+  stats(37)+cont();
+},
+lost(){
+  return header("Hi Ben, 37 cards are waiting today",0,0)+
+  streakCard({n:0,best:31,flameState:"ember",cap:"Your 23-day streak ended on Tuesday",states:["lit","missed","missed","pending","future","future","future"],today:3,have:0,of:2,left:14,pct:0,
+    note:`<div class="notice lost" style="margin:16px 24px 0">${I.moon}<span>Two days were missed and there was no streak freeze left. Review today’s cards to start a new streak; your best is still 31 days.</span></div>`})+
+  stats(37)+cont();
+},
+settings(){
+  return `<header><p style="margin:0;font:var(--text-small);color:var(--ink-muted)">Settings</p><h1>Learning</h1></header>
+  <section class="panel" style="padding:8px 24px 8px;max-width:760px">
+   <div class="row" style="border-top:0"><div style="display:flex;flex-direction:column;gap:2px"><b>Daily goal</b><span class="small muted">Cards to review per day to keep your streak. When fewer cards are due, reviewing all of them counts.</span></div>
+     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><div class="goal"><button>−</button><span class="num">20</span><button>+</button></div><span class="small muted">cards per day</span></div></div>
+   <div class="row"><div style="display:flex;flex-direction:column;gap:2px"><b>Show streak</b><span class="small muted">Flame in the sidebar and the streak card in the hub.</span></div><span class="tog"></span></div>
+   <div class="row"><div style="display:flex;flex-direction:column;gap:2px"><b>Streak animations</b><span class="small muted">Flame, counter and freeze animations. Off when your system asks for reduced motion.</span></div><span class="tog"></span></div>
+   <div class="row"><div style="display:flex;flex-direction:column;gap:2px"><b>Streak freezes</b><span class="small muted">One for every 14 days of streak, up to 2. A freeze covers a missed day automatically.</span></div><span style="display:flex;gap:6px;align-items:center">${crystal(26)}${crystal(26,"empty")}<span class="small muted">1 of 2</span></span></div>
+  </section>`;
+},
+badges(){
+  return hub30()+`<div class="scrim"></div><div class="panel pop" style="right:300px;top:84px">
+  <div style="display:flex;align-items:center;gap:12px">${flame(40)}<div style="flex:1"><div style="font-size:22px;line-height:28px;font-weight:700">30 day streak</div><div class="small muted">Since Tuesday, November 17</div></div><span class="muted">${I.x}</span></div>
+  <div style="display:flex;gap:8px;background:var(--surface-sunken);border-radius:10px;padding:3px"><span style="flex:1;text-align:center;padding:5px;border-radius:8px" class="small muted">Calendar</span><span style="flex:1;text-align:center;padding:5px;border-radius:8px;background:var(--surface-raised);box-shadow:var(--shadow-card)" class="small"><b>Milestones</b></span></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${[[7,"First week","Reached Nov 23",0],[30,"One month","Reached today",0],[100,"100 days","70 days to go",1],[365,"One year","335 days to go",1]].map(([n,t,d,l])=>`<div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px;border-radius:12px;background:${l?"var(--surface)":"var(--streak-soft)"};text-align:center">${badge(n,84,!!l)}<b>${t}</b><span class="small muted">${d}</span>${l?`<div class="bar" style="width:100%"><i style="width:${n===100?30:8}%;background:var(--ember)"></i></div>`:""}</div>`).join("")}</div>
+  </div>`;
+},
+icons(){
+  const t=(title,ic,desc)=>`<div class="panel tile"><div class="ic">${ic}</div><b>${title}</b><span class="small muted">${desc}</span></div>`;
+  return `<header><p style="margin:0;font:var(--text-small);color:var(--ink-muted)">Proposal · design system</p><h1>Streak icons and colors</h1></header>
+  <div class="sheet">
+  ${t("Streak flame",flame(56,"lit")+flame(28,"lit")+flame(18,"lit"),"A day with all due cards reviewed. Gradient fill, only for the streak.")}
+  ${t("Kept without cards",flame(56,"auto")+flame(28,"auto"),"A day with no due cards. Counts like a reviewed day, drawn as an outline.")}
+  ${t("Streak freeze",crystal(52)+crystal(30)+crystal(30,"empty"),"The item you hold. Ice hexagon; dashed outline is an empty slot (max 2).")}
+  ${t("Frozen day",snow(48)+`<div class="dot frozen">${snow(20)}</div>`,"A missed day that a freeze covered. Snowflake on freeze-soft.")}
+  ${t("Ember",flame(56,"ember"),"No active streak (0 days), or a day without a flame.")}
+  ${t("Day states",["lit","auto","frozen","missed","pending","future"].map(s=>dayDot(s)).join(""),"Reviewed, no cards due, frozen, missed, today pending, future.")}
+  ${t("Header pill",pill(12,1),"In the hub header. Opens the streak popover with the calendar.")}
+  ${t("Sidebar",`<div style="background:var(--surface-sunken);border-radius:8px;width:208px">${sideStreak(12,1)}</div>`,"Bottom of the sidebar in every view, above Settings.")}
+  </div>
+  <section class="panel" style="padding:20px 24px;display:flex;flex-direction:column;gap:12px"><span class="lbl">New tokens (proposal)</span>
+  <div class="sw">${[["streak","#E8590C"],["streak-tip","#FAB005"],["streak-core","#FFE066"],["streak-ink","#A63D07"],["streak-soft","#FFEEDD"],["freeze","#1C7ED6"],["freeze-light","#A5D8FF"],["freeze-ink","#1662A8"],["freeze-soft","#E3F0FC"],["ember","#B9B4A8"]].map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("")}</div>
+  <span class="small muted">Used only for streak and freeze. The flame gradient is the one place with a gradient in the system; text in streak-ink and freeze-ink reaches 4.5:1 on surface.</span></section>`;
+}
+};
+function popover(){
+  // December 2026 starts on a Tuesday
+  const st={1:"lit",2:"lit",3:"lit",4:"missed",5:"lit",6:"auto",7:"lit",8:"lit",9:"lit",10:"lit",11:"lit",12:"lit",13:"auto",14:"lit",15:"lit",16:"lit"};
+  let cells=`<span></span>`;
+  for(let d=1;d<=31;d++){
+    const s=d===17?"today":(st[d]||"");
+    const ic=s==="lit"?flame(16,"lit"):s==="auto"?flame(16,"auto"):s==="frozen"?snow(15):"";
+    cells+=`<div class="c ${s}">${ic}<span>${d}</span></div>`;
+  }
+  return `<div class="panel pop" style="right:300px;top:84px">
+  <div style="display:flex;align-items:center;gap:12px">${flame(40)}<div style="flex:1"><div style="font-size:22px;line-height:28px;font-weight:700">12 day streak</div><div class="small muted">Since Saturday, December 5</div></div><span class="muted">${I.x}</span></div>
+  <div class="kv"><div><span class="small muted">Current</span><b class="num">12</b></div><div><span class="small muted">Best</span><b class="num">31</b></div><div><span class="small muted">Freezes</span><b class="num" style="display:flex;align-items:center;gap:6px">1 of 2</b></div></div>
+  <div style="display:flex;justify-content:space-between;align-items:center"><b>December 2026</b><span class="small muted">‹ ›</span></div>
+  <div class="cal">${["Mo","Tu","We","Th","Fr","Sa","Su"].map(h=>`<span class="h">${h}</span>`).join("")}${cells}</div>
+  <div class="legend"><span>${flame(14)}Goal reached</span><span>${flame(14,"auto")}No cards due</span><span>${snow(13)}Freeze</span><span><i style="width:12px;height:12px;border-radius:3px;background:var(--surface-sunken)"></i>Missed</span></div>
+  <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:6px" class="small">
+    <span>A day counts once you reach your daily goal of 20 cards, or review every due card when fewer are due. Days without due cards count on their own.</span>
+    <span>Every 14 days of streak earn a streak freeze; you can hold two. A freeze covers a missed day automatically.</span>
+  </div></div>`;
+}
+
+/* ---------- Animated scenes ---------- */
+const A={
+// 1. Finishing the review: last card goes out, completion card rises, flame ignites, counter rolls 12 -> 13, today fills, freeze bar fills.
+review(){
+  const sparks=[...Array(10)].map((_,i)=>`<i class="spark" style="--a:${i*36+8}deg;animation:sparkOut 900ms var(--ease-out) ${1500+(i%3)*40}ms;${i%2?"background:var(--streak);width:5px;height:5px;margin:-2.5px":""}"></i>`).join("");
+  return `<div style="position:relative">
+  <div class="done" style="position:absolute;inset:0;animation:fadeOut 200ms linear 700ms">
+    <div class="small muted">Review · Machine Learning · Card 20 of 42</div>
+    <div class="panel" style="padding:32px 40px;box-shadow:var(--shadow-card);animation:cardOut 420ms var(--ease-in-out) 520ms"><div class="chip">Bias–variance trade-off</div><p style="font-family:var(--font-serif);font-size:24px;line-height:32px;margin:16px 0">Why does a high-degree polynomial overfit small data sets?</p><div style="border-top:1px solid var(--line);padding-top:12px;font-family:var(--font-serif);font-size:17px;line-height:26px">It has low bias but high variance: it fits the noise of the few points instead of the trend.</div></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">${[["Again","rate-again","< 1 min"],["Hard","rate-hard","6 min"],["Good","rate-good","2 days"],["Easy","rate-easy","5 days"]].map(([l,c,t],i)=>`<div class="panel" style="padding:12px;text-align:center;${i==2?"animation:press 260ms ease 300ms;border-color:var(--rate-good);":""}"><b style="color:var(--${c})">${l}</b><div class="small muted">${i+1} · ${t}</div></div>`).join("")}</div>
+  </div>
+  <div class="done">
+  <div class="small muted" style="animation:fadeUp 300ms var(--ease-out) 850ms">Review · Analysis II, Machine Learning · 20 of 42</div>
+  <div class="panel done-card" style="box-shadow:var(--shadow-card);animation:rise 520ms var(--ease-out) 850ms">
+    <div style="display:flex;align-items:center;gap:10px;color:var(--rate-good);font-weight:600;animation:fadeUp 300ms var(--ease-out) 1000ms">${I.check}<span>Daily goal reached</span></div>
+    <div class="small muted" style="animation:fadeUp 300ms var(--ease-out) 1060ms">20 cards · 9 min · 22 more due today</div>
+    <div class="flame-stage" data-fx='[{"t":"implode","n":22,"d":1000,"w":380,"r":110},{"t":"ring","n":2,"d":1480,"size":40,"s":7},{"t":"spark","n":44,"d":1480,"w":120,"dist":170,"g":70},{"t":"line","n":18,"d":1480,"w":60,"dist":190},{"t":"ember","n":34,"d":1750,"w":3800,"h":150,"sw":70,"oy":20},{"t":"glint","n":10,"d":1650,"w":1200,"r":95}]'><div class="glow" style="animation:glowIn 700ms var(--ease-out) 1500ms"></div>
+      <div style="animation:ignite 900ms var(--ease-out) 1100ms;transform-origin:50% 90%;display:flex"><div style="animation:flicker 1400ms ease-in-out 2000ms 3;transform-origin:50% 90%;display:flex">${flame(104,"lit")}</div></div></div>
+    <div class="counter" data-fx='[{"t":"glint","n":6,"d":1750,"w":400,"r":70},{"t":"spark","n":12,"d":1720,"dist":70,"g":30}]'><span class="roll num"><span style="display:block;animation:rollUp 520ms var(--pop) 1650ms"><span>12</span><span>13</span></span></span><span style="font-size:20px;font-weight:600;color:var(--ink-muted)">day streak</span></div>
+    ${week(["lit","lit","lit","pending","future","future","future"],3,{dot:(s,i)=>i===3?`<div class="dot pending" style="position:relative" data-fx='[{"t":"ring","n":1,"d":1950,"size":40,"s":2.2},{"t":"spark","n":18,"d":1950,"dist":60,"g":25},{"t":"glint","n":3,"d":2000,"w":300,"r":30}]'><div style="position:absolute;inset:-2px;border-radius:50%;background:var(--streak-soft);display:flex;align-items:center;justify-content:center;animation:popIn 480ms var(--pop) 1900ms">${flame(22)}</div><div style="position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--streak);animation:ringPulse 700ms var(--ease-out) 2050ms;opacity:0"></div></div>`:dayDot(s)})}
+    <div class="next" style="animation:fadeUp 300ms var(--ease-out) 2200ms">${crystal(22,"full")}<div class="bar"><i style="--from:86%;--to:93%;animation:fill 600ms var(--ease-out) 2400ms" data-fx='[{"t":"glint","n":4,"d":2850,"w":300,"r":14,"c":"ice","ax":0.93},{"t":"shard","n":10,"d":2850,"dist":40,"g":20,"c":"ice","ax":0.93}]'></i></div><span>Next freeze in 1 day</span></div>
+  </div>
+  <div style="display:flex;gap:12px;justify-content:center;animation:fadeUp 300ms var(--ease-out) 2500ms"><a class="btn" href="#">Back to hub</a><a class="btn p" href="#">Keep reviewing · 22 left ${I.arrow}</a></div>
+  </div></div>`;
+},
+// 2. Day 14: counter rolls, bar fills to the end, an ice crystal forms and flies into the second slot.
+freezeEarned(){
+  const shards=[...Array(8)].map((_,i)=>`<i class="spark" style="--a:${i*45}deg;background:var(--freeze-light);animation:sparkOut 800ms var(--ease-out) ${2500}ms"></i>`).join("");
+  return `<div class="done">
+  <div class="small muted">Review · Analysis II · 20 of 31</div>
+  <div class="panel done-card" style="box-shadow:var(--shadow-card);min-height:520px;box-sizing:border-box">
+    <div style="display:flex;align-items:center;gap:10px;color:var(--rate-good);font-weight:600">${I.check}<span>Daily goal reached</span></div>
+    <div class="counter" style="margin-top:4px" data-fx='[{"t":"spark","n":16,"d":380,"dist":70,"g":30},{"t":"glint","n":4,"d":400,"w":300,"r":50}]'>${flame(40,"lit")}<span class="roll num" style="font-size:44px;height:44px;line-height:44px"><span style="display:block;animation:rollUp 480ms var(--pop) 300ms;--h:44px"><span style="height:44px">13</span><span style="height:44px">14</span></span></span><span style="font-size:18px;font-weight:600;color:var(--ink-muted)">day streak</span></div>
+    <div class="next" style="max-width:360px;animation:fadeOut 250ms linear 1600ms forwards">${crystal(22,"full")}<div class="bar"><i style="--from:93%;--to:100%;animation:fill 500ms var(--ease-out) 800ms" data-fx='[{"t":"spark","n":14,"d":1250,"dist":50,"g":25,"ax":1},{"t":"glint","n":3,"d":1250,"r":14,"ax":1}]'></i></div><span>14 of 14</span></div>
+    <div class="flame-stage" style="width:150px;height:150px;margin-top:-30px" data-fx='[{"t":"implode","n":34,"d":1150,"w":600,"r":150,"c":"ice"},{"t":"ring","n":2,"d":2330,"size":50,"s":6,"c":"ice"},{"t":"shard","n":42,"d":2330,"w":120,"dist":190,"g":50,"c":"ice"},{"t":"line","n":12,"d":2330,"w":60,"dist":180,"c":"ice"},{"t":"snow","n":22,"d":2500,"w":2600,"sw":340,"sh":110,"h":200},{"t":"glint","n":14,"d":2600,"w":1900,"r":95,"c":"ice"}]'>
+      <div class="glow" style="background:radial-gradient(circle,rgba(116,192,252,.5),rgba(28,126,214,0) 70%);animation:glowIn 700ms var(--ease-out) 1700ms"></div>
+      ${shards}
+      <div style="position:absolute;animation:fadeOut 200ms linear 2350ms">${snow(96,"var(--freeze)",1.5,'style="stroke-dasharray:30;animation:draw 700ms var(--ease-in-out) 1500ms"')}</div>
+      <div style="display:flex;position:relative"><div style="display:flex;position:relative;overflow:hidden;animation:hexIn 620ms var(--pop) 2300ms">${crystal(104)}
+        <span style="position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.85) 45%,transparent 60%);animation:shine 700ms ease-in-out 3000ms;translate:-200px 0"></span></div></div>
+      <div style="position:absolute;animation:fadeIn 150ms linear 4250ms"><div data-fly="#slot2" data-trail='{"n":18,"d":4300,"w":650,"c":"ice"}' style="display:flex;animation:flyToDay 650ms var(--ease-in-out) 4300ms;--s:1">${crystal(34)}</div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:4px;animation:fadeUp 320ms var(--ease-out) 2800ms"><span style="font-size:22px;line-height:28px;font-weight:600">Streak freeze earned</span><span class="muted">It covers one day you miss, automatically.</span></div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;animation:fadeUp 320ms var(--ease-out) 3000ms"><div class="slots">${crystal(34)}<div class="slot" id="slot2" style="position:relative" data-fx='[{"t":"shard","n":16,"d":4950,"dist":45,"g":20,"c":"ice"},{"t":"glint","n":4,"d":5000,"w":300,"r":26,"c":"ice"}]'>${crystal(34,"empty")}<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--surface-raised);animation:popIn 360ms var(--pop) 4950ms">${crystal(34)}</div><div style="position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--freeze);animation:ringPulse 600ms var(--ease-out) 5050ms;opacity:0"></div></div></div><span class="small muted">Streak freezes · <span style="display:inline-block;height:18px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 300ms var(--ease-out) 4950ms;--x:0"><span style="display:block;height:18px">1</span><span style="display:block;height:18px">2</span></span></span> of 2</span></div>
+  </div></div>`;
+},
+// 3. Opening the app after a missed day: frost spreads over yesterday, the freeze leaves its slot, the streak stays.
+freezeUsed(){
+  const wk=week(["lit","lit","missed","pending","future","future","future"],3,{dot:(s,i)=>i===2?`<div class="dot missed" id="frozen-day" style="position:relative" data-fx='[{"t":"ring","n":2,"d":1900,"size":40,"s":3,"c":"ice"},{"t":"shard","n":26,"d":1900,"w":80,"dist":70,"g":20,"c":"ice"},{"t":"glint","n":6,"d":2050,"w":500,"r":34,"c":"ice"},{"t":"snow","n":10,"d":2100,"w":1500,"sw":120,"sh":30,"h":80}]'><div style="position:absolute;inset:0;border-radius:50%;background:var(--freeze-soft);display:flex;align-items:center;justify-content:center;animation:frost 600ms var(--ease-out) 1900ms">${snow(20,"var(--freeze)",1.7,'style="animation:spinIn 600ms var(--ease-out) 2100ms"')}</div><div style="position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--freeze);animation:ringPulse 700ms var(--ease-out) 2200ms;opacity:0"></div></div>`:dayDot(s)});
+  const inv=`<div class="inv"><span class="lbl">Streak freezes · <span style="display:inline-block;height:16px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 300ms var(--ease-out) 1500ms"><span style="display:block;height:16px">1</span><span style="display:block;height:16px">0</span></span></span> of 2</span>
+   <div class="slots"><div class="slot" style="position:relative">${crystal(34,"empty")}<div data-fly="#frozen-day" data-trail='{"n":26,"d":1100,"w":800,"c":"ice"}' style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;animation:flyToDay 800ms var(--ease-in-out) 1100ms;--s:.7">${crystal(34)}</div></div><div class="slot">${crystal(34,"empty")}</div></div>
+   <div style="display:flex;flex-direction:column;gap:6px"><div class="bar"><i style="width:64%"></i></div><span class="small muted">Next freeze in 5 days of streak</span></div></div>`;
+  return header("Welcome back, 37 cards are waiting today",23,`<span style="display:inline-block;height:18px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 300ms var(--ease-out) 1500ms"><span style="display:block;height:18px">1</span><span style="display:block;height:18px">0</span></span></span>`)+
+  `<section class="panel" style="display:flex;flex-direction:column">
+   <div style="display:grid;grid-template-rows:0fr;animation:grow 420ms var(--ease-panel) 2700ms forwards"><div style="overflow:hidden"><div class="notice freeze" style="margin:16px 24px 0;animation:fadeUp 300ms var(--ease-out) 2900ms">${snow(20)}<span><b>Yesterday was covered by a streak freeze.</b> Your 23-day streak continues.</span><a class="btn" style="margin-left:auto;min-height:30px;font-size:13px" href="#">Got it</a></div></div></div>
+   <div class="streak">
+    <div class="hero"><div style="position:relative;display:flex" data-fx='[{"t":"glint","n":6,"d":2350,"w":700,"r":40,"c":"ice"}]'>${flame(56)}<span style="position:absolute;right:-6px;top:-4px;animation:glint 900ms ease-in-out 2400ms">${snow(22,"var(--freeze)",2)}</span></div><div style="display:flex;flex-direction:column"><span class="big num">23</span><span class="cap">day streak</span><span class="small muted" style="display:flex;align-items:center;gap:4px;margin-top:2px">${I.trophy}Best 31 days</span></div></div>
+    ${wk}${inv}</div></section>`+stats(37)+cont();
+},
+// 4. No cards due: today lights up by itself when the hub opens.
+noDue(){
+  const wk=week(["lit","lit","lit","pending","future","future","future"],3,{dot:(s,i)=>i===3?`<div class="dot pending" style="position:relative" data-fx='[{"t":"ring","n":1,"d":950,"size":40,"s":2.2},{"t":"spark","n":20,"d":950,"dist":65,"g":25},{"t":"glint","n":4,"d":1000,"w":400,"r":32}]'><div style="position:absolute;inset:-2px;border-radius:50%;background:var(--streak-soft);display:flex;align-items:center;justify-content:center;animation:popIn 520ms var(--pop) 900ms">${flame(22,"auto")}</div><div style="position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--streak);animation:ringPulse 700ms var(--ease-out) 1100ms;opacity:0"></div></div>`:dayDot(s)});
+  return header("Nothing is due today",`<span style="display:inline-block;height:22px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 400ms var(--pop) 1300ms"><span style="display:block;height:22px">12</span><span style="display:block;height:22px">13</span></span></span>`,1).replace(/<a class="btn p"[^]*?<\/a>/,`<a class="btn p" href="#">${I.play}Learn something new</a>`)+
+  `<section class="panel" style="display:flex;flex-direction:column">
+   <div class="notice auto" style="margin:16px 24px 0;animation:fadeUp 320ms var(--ease-out) 1600ms">${flame(18,"auto")}<span>No cards are due today, so your streak continues on its own. You can still learn something new.</span></div>
+   <div class="streak">
+    <div class="hero"><div style="display:flex;animation:ignite 800ms var(--ease-out) 600ms;transform-origin:50% 90%" data-fx='[{"t":"implode","n":14,"d":450,"w":250,"r":60},{"t":"spark","n":22,"d":880,"dist":90,"g":40},{"t":"ember","n":18,"d":1000,"w":2400,"h":90,"sw":40,"oy":10}]'>${flame(56)}</div><div style="display:flex;flex-direction:column"><span class="big num"><span style="display:inline-block;height:44px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 480ms var(--pop) 1200ms"><span style="display:block;height:44px">12</span><span style="display:block;height:44px">13</span></span></span></span><span class="cap">day streak</span><span class="small muted" style="display:flex;align-items:center;gap:4px;margin-top:2px">${I.trophy}Best 31 days</span></div></div>
+    ${wk}${inventory(1,2,1,93,{barAttr:'style="--from:86%;--to:93%;animation:fill 600ms var(--ease-out) 1500ms"'})}</div></section>`+cont();
+},
+// 5. Accepting proposals: cards fly as a small stack into Flashcards in the sidebar.
+accept(){
+  const cards=[["When does total internal reflection occur?","Total internal reflection"],["What does Snell’s law state?","Snell’s law"],["What is the critical angle for glass (η = 1.5) to air?","Total internal reflection"]];
+  const items=cards.map(([q,c],i)=>{const t=600+i*120;return `<div style="position:relative;padding:14px 16px;border-top:${i?"1px solid var(--line)":"0"};${i===0?"background:var(--accent-soft);":""}">
+     <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><span style="font-family:var(--font-serif);font-size:17px;line-height:25px">${q}</span>
+       <span style="position:relative;flex:0 0 auto"><span class="chip" style="background:transparent;border:1px solid var(--concept);animation:fadeOut 160ms linear ${t+80}ms">Proposal</span><span class="chip" style="position:absolute;right:0;top:0;background:var(--diff-add);color:var(--rate-good);animation:popIn 320ms var(--pop) ${t+200}ms">${I.check.replace(/22/g,"12")}Added</span></span></div>
+     <span class="chip" style="margin-top:6px">${c}</span>
+     <div style="position:absolute;inset:0;background:var(--diff-add);opacity:0;animation:addFlash 900ms var(--ease-out) ${t}ms"></div>
+     <div data-fly="#nav-cards" style="position:absolute;inset:6px 10px;border-radius:8px;background:var(--surface-raised);border:1px solid var(--line-strong);box-shadow:var(--shadow-card);display:flex;align-items:center;padding:0 12px;font-family:var(--font-serif);font-size:15px;color:var(--ink);overflow:hidden;white-space:nowrap;animation:flyArc 720ms var(--ease-in-out) ${t}ms">${q}</div>
+   </div>`}).join("");
+  return `<header style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px"><div><h1 style="font-size:24px;line-height:30px">Cards from “Materials and BRDFs”</h1><p style="margin:4px 0 0" class="muted">Review the proposals and edit cards. Nothing counts until you save it.</p></div>
+   <div style="display:flex;gap:12px"><a class="btn" href="#">+ New card</a><a class="btn p" href="#" style="animation:press 240ms ease 300ms">${I.check.replace(/22/g,"16")}Accept all 3</a></div></header>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start">
+     <section class="panel" style="overflow:visible"><div style="padding:12px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between" class="small"><span class="muted">3 cards</span><span>More cards</span></div>${items}</section>
+     <section style="position:relative">
+       <div style="animation:fadeOut 200ms linear 900ms"><div class="lbl" style="margin-bottom:8px">Proposal</div><div class="panel" style="padding:16px;display:flex;flex-direction:column;gap:10px"><span class="small muted">Front</span><div style="border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px">When does total internal reflection occur?</div><span class="small muted">Back</span><div style="border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;min-height:44px">Only going from a higher to a lower refractive index, when θᵢ exceeds the critical angle.</div><div style="display:flex;justify-content:flex-end;gap:10px"><a class="btn" href="#">Dismiss</a><a class="btn p" href="#">Accept</a></div></div></div>
+       <div class="panel" style="position:absolute;inset:28px 0 auto 0;padding:32px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;animation:fadeUp 320ms var(--ease-out) 1700ms"><span style="color:var(--rate-good)">${I.check}</span><b>All proposals handled</b><span class="small muted">3 cards added to Computer Graphics. The first review is tomorrow.</span></div>
+     </section></div>
+   <div style="position:absolute;left:232px;right:0;bottom:32px;display:flex;justify-content:center"><div style="display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:12px;background:var(--ink);color:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:14px;animation:rise 420ms var(--ease-out) 1900ms">3 cards added to your flashcards<a href="#" style="color:#9FD6CF;font-weight:500">Undo</a></div></div>`;
+},
+// 6. Rating cards: progress glint on every rating, a few sparks on Easy, nothing on Again.
+rate(){
+  const card=(q,a,chip,anim)=>`<div class="panel" style="padding:28px 36px;box-shadow:var(--shadow-card);${anim}"><div style="display:flex;justify-content:space-between"><span class="chip">${chip}</span><span class="small muted">Computer Graphics</span></div><p style="font-family:var(--font-serif);font-size:26px;line-height:34px;margin:18px 0">${q}</p><div style="border-top:1px solid var(--line);padding-top:14px"><span class="small muted">Back</span><p style="font-family:var(--font-serif);font-size:18px;line-height:28px;margin:6px 0 0">${a}</p></div></div>`;
+  const btns=[["Again","rate-again","< 1 min"],["Hard","rate-hard","6 min"],["Good","rate-good","2 days"],["Easy","rate-easy","5 days"]].map(([l,c,t],i)=>`<div class="panel" style="position:relative;padding:12px;text-align:center;${i===3?`animation:press 240ms ease 500ms;`:i===0?`animation:press 240ms ease 2100ms;`:""}" ${i===3?fx({t:"spark",n:12,d:560,dist:60,g:18,c:"easy"},{t:"glint",n:3,d:600,w:200,r:34,c:"easy"}):""}><b style="color:var(--${c})">${l}</b><div class="small muted">${i+1} · ${t}</div>
+     <div style="position:absolute;inset:-1px;border-radius:inherit;border:2px solid var(--${c});opacity:0;animation:fadeFlash 500ms ease ${i===3?500:i===0?2100:99999}ms"></div></div>`).join("");
+  return `<div class="done" style="max-width:860px;padding-top:0">
+   <div style="display:flex;align-items:center;gap:12px"><span>Review</span><span class="muted">· Computer Graphics ·</span><span class="muted num">Card <span style="display:inline-block;height:22px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 300ms var(--ease-out) 650ms"><span style="display:block">14</span><span style="display:block"><span style="display:inline-block;height:22px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 300ms var(--ease-out) 2250ms"><span style="display:block">15</span><span style="display:block">16</span></span></span></span></span></span> of 20</span>
+     <span style="margin-left:auto;display:flex;align-items:center;gap:8px" class="small muted">${flame(16)}Daily goal</span></div>
+   <div class="bar" style="height:8px;position:relative;overflow:visible"><i style="position:relative;overflow:hidden;transform-origin:left;--from:65%;--to:70%;animation:fill 500ms var(--ease-out) 620ms,grow2 500ms var(--ease-out) 2220ms;background:linear-gradient(90deg,var(--streak-tip),var(--streak))"><span style="position:absolute;top:0;bottom:0;width:40px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),transparent);animation:sweep 700ms ease-out 640ms"></span><span style="position:absolute;top:0;bottom:0;width:40px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),transparent);animation:sweep 700ms ease-out 2240ms"></span></i></div>
+   <div style="position:relative;min-height:300px">
+     <div style="position:absolute;inset:0 0 auto 0;animation:cardOut 380ms var(--ease-in-out) 640ms">${card("What is the Fresnel effect?","Reflectance grows towards grazing angles: the flatter you look at a surface, the more it reflects.","Fresnel","")}</div>
+     <div style="position:absolute;inset:0 0 auto 0;animation:slideIn 420ms var(--ease-out) 900ms,cardOut 380ms var(--ease-in-out) 2240ms">${card("What does a BRDF describe?","How much light arriving from one direction is reflected towards another, per wavelength.","BRDF","")}</div>
+     <div style="position:absolute;inset:0 0 auto 0;animation:slideIn 420ms var(--ease-out) 2500ms">${card("Why is a Lambertian surface view-independent?","It scatters incoming light equally in all directions, so its radiance is the same from every angle.","Lambertian reflectance","")}</div>
+   </div>
+   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">${btns}</div>
+   <div class="small muted" style="text-align:center">Press 1–4 or click to rate.</div></div>`;
+},
+// 7. Milestone: 30 days. Larger than the daily ignition, happens a few times a year.
+milestone(){
+  return hub30()+`<div class="scrim" style="animation:fadeIn 300ms linear 0ms"></div>
+  <div class="panel" style="position:absolute;left:836px;top:110px;margin-left:-260px;width:520px;box-sizing:border-box;padding:36px 40px 28px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;border-radius:18px;box-shadow:0 24px 60px rgba(26,28,25,.25);overflow:hidden;animation:rise 480ms var(--ease-out) 150ms">
+    <div style="position:relative;width:220px;height:220px;display:flex;align-items:center;justify-content:center">
+      <div style="position:absolute;inset:-60px;border-radius:50%;background:repeating-conic-gradient(rgba(250,176,5,.22) 0 8deg,transparent 8deg 22deg);-webkit-mask:radial-gradient(circle,#000 25%,transparent 68%);mask:radial-gradient(circle,#000 25%,transparent 68%);animation:fadeIn 500ms linear 1250ms,spin 9000ms linear 1250ms"></div>
+      <div class="glow" style="inset:10px;animation:glowIn 700ms var(--ease-out) 1250ms"></div>
+      <div ${fx({t:"implode",n:30,d:600,w:520,r:170},{t:"ring",n:3,d:1230,size:60,s:6},{t:"spark",n:60,d:1230,w:150,dist:260,g:90},{t:"line",n:26,d:1230,w:80,dist:260},{t:"glint",n:16,d:1400,w:2600,r:140},{t:"ember",n:36,d:1600,w:4000,h:180,sw:160,oy:40})} style="position:relative;display:flex;animation:hexIn 700ms var(--pop) 1150ms">${badge(30,150)}</div>
+    </div>
+    <div style="animation:fadeUp 320ms var(--ease-out) 1700ms;display:flex;flex-direction:column;gap:6px"><span class="lbl">Milestone</span><span style="font-size:26px;line-height:32px;font-weight:700">30-day streak</span><span class="muted">A month of daily reviews. The badge is in your streak overview.</span></div>
+    <div style="display:flex;gap:8px;animation:fadeUp 320ms var(--ease-out) 1900ms">${[7,30,100,365].map(n=>badge(n,40,n>30)).join("")}</div>
+    <a class="btn p" href="#" style="animation:fadeUp 320ms var(--ease-out) 2100ms">Continue</a>
+  </div>`;
+}
+
+};
+
+/* ---------- Particles (deterministic, seeded) ---------- */
+function mb(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const PAL={easy:["#FFFFFF","#D1E0FF","#84ADFF","#528BFF","#175CD3"],fire:["#FFE066","#FFD43B","#FAB005","#F76707","#E8590C"],ice:["#FFFFFF","#D0EBFF","#A5D8FF","#74C0FC","#339AF0"]};
+function emitAll(){
+  const R=mb(11), fxl=document.getElementById("fx"), base=document.getElementById("app").getBoundingClientRect();
+  const pick=a=>a[Math.floor(R()*a.length)], rr=(a,b)=>a+R()*(b-a);
+  const out=[];
+  function P(x,y,o){
+    const e=document.createElement("i"); e.className="pt "+(o.shape||"");
+    const w=o.w||o.size, h=o.h||o.size;
+    e.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;margin:${-h/2}px 0 0 ${-w/2}px;background:${o.color||"transparent"};animation:${o.anim||"pt"} ${Math.round(o.dur)}ms ${o.ease||"cubic-bezier(.15,.8,.3,1)"} ${Math.round(o.delay)}ms;`+
+      (o.glow?`box-shadow:0 0 ${Math.round(w*1.6)}px ${o.color};`:"")+(o.ang!=null?`rotate:${o.ang}deg;`:"")+
+      Object.entries({sx:0,sy:0,mx:0,my:0,ex:0,ey:0,...o.v}).map(([k,v])=>`--${k}:${typeof v==="number"?v.toFixed(1)+"px":v};`).join("")+
+      `--s0:${o.s0??1};--s1:${o.s1??.3};--rot:${o.rot??0}deg;`;
+    if(o.html) e.innerHTML=o.html;
+    out.push(e);
+  }
+  function emit(x,y,c){
+    const pal=PAL[c.c||"fire"], n=c.n||10, d=c.d||0, w=c.w||0;
+    for(let k=0;k<n;k++){
+      const delay=d+R()*w;
+      if(c.t==="spark"){ const a=rr(0,Math.PI*2), dist=(c.dist||120)*rr(.35,1), dx=Math.cos(a)*dist, dy=Math.sin(a)*dist, g=(c.g??50)*rr(.5,1.2), col=pick(pal);
+        P(x,y,{size:rr(4,10),color:col,glow:true,dur:rr(750,1300)*(c.k||1),delay,v:{mx:dx*.78,my:dy*.78,ex:dx,ey:dy+g},s0:1,s1:.2}); }
+      if(c.t==="line"){ const a=rr(0,Math.PI*2), dist=(c.dist||160)*rr(.6,1), col=pick(pal);
+        P(x,y,{shape:"line",w:rr(16,30),h:3,color:col,glow:true,ang:a*180/Math.PI,anim:"ptl",dur:rr(450,700),delay,v:{ex:Math.cos(a)*dist,ey:Math.sin(a)*dist}}); }
+      if(c.t==="ember"){ const sw=c.sw||60, x0=x+rr(-sw/2,sw/2), y0=y+rr(-10,10), hh=(c.h||120)*rr(.6,1.1), wob=rr(-24,24), col=pick(pal);
+        P(x0,y0,{size:rr(3,7),color:col,glow:true,ease:"cubic-bezier(.3,.5,.6,1)",dur:rr(1200,2100),delay,v:{mx:wob,my:-hh*.5,ex:-wob*.6,ey:-hh},s0:1,s1:.2}); }
+      if(c.t==="implode"){ const a=rr(0,Math.PI*2), r=(c.r||100)*rr(.7,1.15), sx=Math.cos(a)*r, sy=Math.sin(a)*r, col=pick(pal);
+        P(x,y,{shape:c.c==="ice"?"shard":"",size:rr(4,9),color:col,glow:c.c!=="ice",ease:"cubic-bezier(.55,0,.85,.4)",dur:rr(380,560),delay,v:{sx,sy,mx:sx*.45,my:sy*.45,ex:0,ey:0},s0:.6,s1:1.1,rot:rr(90,300)}); }
+      if(c.t==="shard"){ const a=rr(0,Math.PI*2), dist=(c.dist||140)*rr(.35,1), dx=Math.cos(a)*dist, dy=Math.sin(a)*dist, g=(c.g??30)*rr(.5,1.3);
+        P(x,y,{shape:"shard",w:rr(5,10),h:rr(10,20),color:pick(pal.slice(1)),dur:rr(800,1300),delay,v:{mx:dx*.78,my:dy*.78,ex:dx,ey:dy+g},s0:1,s1:.3,rot:rr(-540,540)}); }
+      if(c.t==="glint"){ const a=rr(0,Math.PI*2), r=(c.r||60)*rr(.3,1);
+        P(x+Math.cos(a)*r,y+Math.sin(a)*r,{shape:"star",size:rr(10,20),color:c.c==="ice"?pick(["#FFFFFF","#D0EBFF","#A5D8FF"]):pick(["#FFF3BF","#FFE066","#FAB005"]),anim:"ptglint",ease:"ease-in-out",dur:rr(500,850),delay}); }
+      if(c.t==="snow"){ const sw=c.sw||200, x0=x+rr(-sw/2,sw/2), y0=y-(c.sh||40)+rr(-20,20), hh=(c.h||110)*rr(.6,1.1), wob=rr(-20,20), sz=rr(8,15);
+        P(x0,y0,{shape:"snow",size:sz,html:snow(sz,pick(["#74C0FC","#A5D8FF","#339AF0"]),2),ease:"cubic-bezier(.4,.2,.6,1)",dur:rr(1700,2700),delay,v:{mx:wob,my:hh*.5,ex:-wob*.5,ey:hh},s0:.6,s1:1,rot:rr(120,320)}); }
+      if(c.t==="ring"){ const e=document.createElement("i"); e.className="pt ring"; e.style.cssText=`left:${x}px;top:${y}px;translate:-50% -50%;border:${k?1.5:3}px solid ${pal[3]};--a0:${c.size||30}px;--a1:${(c.size||30)*(c.s||6)}px;animation:ptring ${c.dur||750}ms cubic-bezier(.15,.8,.3,1) ${d+k*110}ms;`; out.push(e); }
+    }
+  }
+  document.documentElement.classList.add("measure");
+  const C=el=>{const r=el.getBoundingClientRect();return [r.left-base.left+r.width/2,r.top-base.top+r.height/2,r]};
+  document.querySelectorAll("[data-fly]").forEach(el=>{const [ax,ay]=C(el),[bx,by]=C(document.querySelector(el.dataset.fly));el.style.setProperty("--dx",(bx-ax)+"px");el.style.setProperty("--dy",(by-ay)+"px");
+    if(el.dataset.trail){const t=JSON.parse(el.dataset.trail);for(let k=0;k<t.n;k++){const f=k/t.n,u=f*f*(3-2*f),x=ax+(bx-ax)*u+rr(-8,8),y=ay+(by-ay)*u+rr(-8,8),pal=PAL[t.c||"ice"];
+      if(k%3===0) P(x,y,{shape:"star",size:rr(8,14),color:pick(["#FFFFFF","#D0EBFF"]),anim:"ptglint",ease:"ease-in-out",dur:rr(400,650),delay:t.d+f*t.w});
+      else P(x,y,{shape:"shard",w:rr(3,6),h:rr(6,11),color:pick(pal.slice(1)),dur:rr(500,800),delay:t.d+f*t.w,v:{mx:rr(-10,10),my:rr(4,12),ex:rr(-16,16),ey:rr(16,34)},s0:1,s1:.3,rot:rr(-300,300)});}}});
+  document.querySelectorAll("[data-fx]").forEach(el=>{const [x,y,r]=C(el);JSON.parse(el.dataset.fx).forEach(c=>emit(c.ax!=null?r.left-base.left+r.width*c.ax:x,y+(c.oy||0),c));});
+  document.documentElement.classList.remove("measure");
+  out.forEach(e=>fxl.appendChild(e));
+}
+const q=new URLSearchParams(location.search);
+const main=document.getElementById("main");
+const side=document.getElementById("side-streak");
+if(q.get("a")){
+  document.getElementById("app").classList.add("anim");
+  main.innerHTML=A[q.get("a")]();
+  addEventListener("DOMContentLoaded",()=>{});
+  if(["accept","rate"].includes(q.get("a"))){document.querySelector(".nav.on").classList.remove("on");document.querySelector('a[href="Quiz.html"]').classList.add("on");}
+  if(q.get("a")==="accept"){const l=document.querySelector('a[href="Quiz.html"]');l.id="nav-cards";l.style.animation="bump 360ms var(--ease-out) 1320ms,navFlash 900ms ease-out 1320ms";
+    l.insertAdjacentHTML("beforeend",`<span style="margin-left:auto;display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:9px;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:600;animation:popIn 320ms var(--pop) 1320ms">+<span style="display:inline-block;height:18px;line-height:18px;overflow:hidden"><span style="display:block;animation:roll3 200ms var(--ease-out) 1440ms"><span style="display:block;animation:roll3 200ms var(--ease-out) 1560ms"><span style="display:block">1</span><span style="display:block">2</span><span style="display:block">3</span></span></span></span></span>`);}
+  emitAll();
+}else{
+  main.innerHTML=SCREENS[q.get("s")||"hub"]();
+}
+const st={accept:[12,1],rate:[12,1],milestone:[30,2],badges:[30,2],settings:[12,1],hub:[12,1],popover:[12,1],noDue:[13,1],review:[13,1],freezeEarned:[14,2],freezeUsed:[23,0],lost:[0,0],icons:[12,1]};
+const key=q.get("a")||q.get("s")||"hub";
+if(key==="settings"){document.querySelector(".nav.on").classList.remove("on");document.querySelector('a[href="Settings.html"]').classList.add("on");}
+side.outerHTML=sideStreak(...(st[key]||[12,1]));
+</script>
+<style>@keyframes grow{to{grid-template-rows:1fr}}</style>
+</body>
+</html>

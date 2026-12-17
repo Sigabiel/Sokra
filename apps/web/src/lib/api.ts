@@ -61,6 +61,8 @@ import {
   type SessionSummary,
   type SetupInput,
   type SignInSettings,
+  type StreakDto,
+  type StreakSettings,
   type TermInput,
   type TermUpdate,
   type UpdateStatus,
@@ -320,4 +322,8 @@ export const api = {
   reviewCard: (id: string, body: ReviewInput) =>
     request<CardDto>(`/cards/${id}/review`, { method: "POST", body }),
   usage: (range: UsageRange) => request<UsageSummary>(`/usage?range=${range}`),
+  streak: () => request<StreakDto>("/streak"),
+  streakSettings: () => request<StreakSettings>("/settings/streak"),
+  setStreakSettings: (change: Partial<StreakSettings>) =>
+    request<StreakSettings>("/settings/streak", { method: "PUT", body: change }),
 };

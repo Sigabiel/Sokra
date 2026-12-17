@@ -78,6 +78,8 @@ docs/                      architecture, design system, mockups, this plan
 
 **Login and users.** Decided 2026-12-17: Better Auth; local mode without sign-in (local user), online mode with `SOKRA_PUBLIC_URL` behind a reverse proxy; one workspace (own database and API keys) per user. Planned as four PRs, done in one at Ben's request (PR 26): (1) accounts, local user, workspaces, password sign-in online, public address; (2) passkeys; (3) registration by invite code or open, user management, reset links; (4) OIDC providers. Mockups: `docs/mockups/Login.html`, Settings (Account, Users and invites, Sign-in). See architecture.md, Users and sign-in.
 
+**Streak and celebrations.** Requested 2026-12-17: a daily streak on flashcards (a daily goal, default 20, or all due cards when fewer are due; days with nothing due count on their own), a streak freeze every 14 days of streak (hold two), milestones at 7/30/100/365 days, and animations with particles at those moments only. Mockups in `docs/mockups/Streak.html`.
+
 **Afterwards (order agreed when we get there):** AI quiz and editing by text and voice; concept extraction, matching across modules, review queue and Konzepte view; local embeddings with `sqlite-vec`; code mode and `ask_knowledge`; Python worker with Marker and formula checks; pre-generated visuals with manifest and Playwright review; more voice adapters (OpenAI Realtime, local cascade); Tauri shell; sync.
 
 ## Open

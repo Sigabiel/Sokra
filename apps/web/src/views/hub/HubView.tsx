@@ -2,11 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Play, Upload } from "lucide-react";
 import { useIntl } from "react-intl";
+import { StreakPill } from "@/components/streak/StreakWidgets.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { ModuleCardTile, ProposalList, StatTiles } from "@/views/flashcards/Overview.tsx";
+import { StreakCard } from "./StreakCard.tsx";
 
 /** The Learning Hub: what is due today, proposals to look at, and where the learner left off. */
 export function HubView() {
@@ -30,7 +32,8 @@ export function HubView() {
             {data ? t("hub.greeting", { count: data.due }) : t("view.hub.title")}
           </h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
+          <StreakPill />
           <Button asChild variant="outline">
             <Link to="/material">
               <Upload aria-hidden />
@@ -45,6 +48,8 @@ export function HubView() {
           </Button>
         </div>
       </header>
+
+      <StreakCard />
 
       {data && <StatTiles overview={data} />}
 

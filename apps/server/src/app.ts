@@ -14,6 +14,7 @@ import { moduleRoutes } from "./routes/modules.ts";
 import { semanticRoutes } from "./routes/semantic.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
 import { settingsRoutes, usageRoutes } from "./routes/settings.ts";
+import { streakRoutes } from "./routes/streak.ts";
 import { hostGuard } from "./security.ts";
 import { installKind, UpdateChecker } from "./updates.ts";
 
@@ -45,6 +46,7 @@ export function workspaceApi(ctx: AiContext, queue: IngestQueue, extractor = new
     .route("/cards", cardRoutes(ctx))
     .route("/concepts", conceptRoutes(ctx))
     .route("/settings", settingsRoutes(ctx))
+    .route("/streak", streakRoutes(ctx))
     .route("/semantic", semanticRoutes(ctx))
     .route("/usage", usageRoutes(ctx));
   return new Hono().route(API_PREFIX, routes);

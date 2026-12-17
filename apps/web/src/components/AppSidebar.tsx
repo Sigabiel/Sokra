@@ -11,6 +11,7 @@ import {
   SquareStack,
 } from "lucide-react";
 import { ServerStatus } from "@/components/ServerStatus.tsx";
+import { SidebarStreak } from "@/components/streak/StreakWidgets.tsx";
 import {
   Sidebar,
   SidebarContent,
@@ -54,7 +55,7 @@ function NavLink({ item }: { item: NavItem }) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={isActive}>
-        <Link to={item.to} aria-current={isActive ? "page" : undefined}>
+        <Link to={item.to} aria-current={isActive ? "page" : undefined} data-nav={item.to}>
           <Icon />
           <span>{t(item.label)}</span>
         </Link>
@@ -140,6 +141,7 @@ export function AppSidebar() {
 
       <SidebarFooter className="pb-4">
         <SidebarMenu>
+          <SidebarStreak />
           <NavLink item={{ to: "/settings", label: "nav.settings", icon: Settings }} />
         </SidebarMenu>
         <ServerStatus />
