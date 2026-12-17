@@ -123,6 +123,17 @@ h1{margin:0;font:var(--text-title);font-size:28px;line-height:34px;font-weight:6
 @keyframes fadeUp{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
 @keyframes fadeOut{to{opacity:0}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+#fx{position:absolute;inset:0;pointer-events:none;z-index:50}
+.pt{position:absolute;display:block;border-radius:50%}
+.pt.line{border-radius:2px}
+.pt.shard{border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.pt.star{border-radius:0;clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%)}
+.pt.snow,.pt.ring{background:none!important}
+.measure *{animation:none!important}
+@keyframes pt{0%{translate:var(--sx) var(--sy);scale:var(--s0);rotate:0deg;opacity:0}8%{opacity:1}50%{translate:var(--mx) var(--my)}75%{opacity:var(--o,1)}100%{translate:var(--ex) var(--ey);scale:var(--s1);rotate:var(--rot);opacity:0}}
+@keyframes ptl{0%{translate:0 0;opacity:0;scale:1 1}8%{opacity:1}100%{translate:var(--ex) var(--ey);opacity:0;scale:.15 1}}
+@keyframes ptring{0%{width:var(--a0);height:var(--a0);opacity:0}6%{opacity:.9}100%{width:var(--a1);height:var(--a1);opacity:0}}
+@keyframes ptglint{0%{scale:0;opacity:0;rotate:0deg}45%{scale:1;opacity:1}100%{scale:0;opacity:0;rotate:120deg}}
 @keyframes ignite{0%{scale:.55;filter:grayscale(1) brightness(1.1)}45%{scale:.62;filter:grayscale(1)}70%{scale:1.14;filter:grayscale(0)}100%{scale:1;filter:grayscale(0)}}
 @keyframes flicker{0%,100%{scale:1 1;translate:0 0}25%{scale:.97 1.04;translate:.5px -1px}50%{scale:1.02 .98}75%{scale:.98 1.03;translate:-.5px -1px}}
 @keyframes glowIn{0%{opacity:0;scale:.4}60%{opacity:1;scale:1.15}100%{opacity:.85;scale:1}}
@@ -171,6 +182,7 @@ h1{margin:0;font:var(--text-title);font-size:28px;line-height:34px;font-weight:6
 </div>
 </nav>
 <main id="main"></main>
+<div id="fx"></div>
 </div>
 <script>
 /* ---------- Icons ---------- */
@@ -363,11 +375,11 @@ review(){
   <div class="panel done-card" style="box-shadow:var(--shadow-card);animation:rise 520ms var(--ease-out) 850ms">
     <div style="display:flex;align-items:center;gap:10px;color:var(--rate-good);font-weight:600;animation:fadeUp 300ms var(--ease-out) 1000ms">${I.check}<span>Daily goal reached</span></div>
     <div class="small muted" style="animation:fadeUp 300ms var(--ease-out) 1060ms">20 cards · 9 min · 22 more due today</div>
-    <div class="flame-stage"><div class="glow" style="animation:glowIn 700ms var(--ease-out) 1500ms"></div>${sparks}
+    <div class="flame-stage" data-fx='[{"t":"implode","n":22,"d":1000,"w":380,"r":110},{"t":"ring","n":2,"d":1480,"size":40,"s":7},{"t":"spark","n":44,"d":1480,"w":120,"dist":170,"g":70},{"t":"line","n":18,"d":1480,"w":60,"dist":190},{"t":"ember","n":34,"d":1750,"w":3800,"h":150,"sw":70,"oy":20},{"t":"glint","n":10,"d":1650,"w":1200,"r":95}]'><div class="glow" style="animation:glowIn 700ms var(--ease-out) 1500ms"></div>
       <div style="animation:ignite 900ms var(--ease-out) 1100ms;transform-origin:50% 90%;display:flex"><div style="animation:flicker 1400ms ease-in-out 2000ms 3;transform-origin:50% 90%;display:flex">${flame(104,"lit")}</div></div></div>
-    <div class="counter"><span class="roll num"><span style="display:block;animation:rollUp 520ms var(--pop) 1650ms"><span>12</span><span>13</span></span></span><span style="font-size:20px;font-weight:600;color:var(--ink-muted)">day streak</span></div>
-    ${week(["lit","lit","lit","pending","future","future","future"],3,{dot:(s,i)=>i===3?`<div class="dot pending" style="position:relative"><div style="position:absolute;inset:-2px;border-radius:50%;background:var(--streak-soft);display:flex;align-items:center;justify-content:center;animation:popIn 480ms var(--pop) 1900ms">${flame(22)}</div><div style="position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--streak);animation:ringPulse 700ms var(--ease-out) 2050ms;opacity:0"></div></div>`:dayDot(s)})}
-    <div class="next" style="animation:fadeUp 300ms var(--ease-out) 2200ms">${crystal(22,"full")}<div class="bar"><i style="--from:86%;--to:93%;animation:fill 600ms var(--ease-out) 2400ms"></i></div><span>Next freeze in 1 day</span></div>
+    <div class="counter" data-fx='[{"t":"glint","n":6,"d":1750,"w":400,"r":70},{"t":"spark","n":12,"d":1720,"dist":70,"g":30}]'><span class="roll num"><span style="display:block;animation:rollUp 520ms var(--pop) 1650ms"><span>12</span><span>13</span></span></span><span style="font-size:20px;font-weight:600;color:var(--ink-muted)">day streak</span></div>
+    ${week(["lit","lit","lit","pending","future","future","future"],3,{dot:(s,i)=>i===3?`<div class="dot pending" style="position:relative" data-fx='[{"t":"ring","n":1,"d":1950,"size":40,"s":2.2},{"t":"spark","n":18,"d":1950,"dist":60,"g":25},{"t":"glint","n":3,"d":2000,"w":300,"r":30}]'><div style="position:absolute;inset:-2px;border-radius:50%;background:var(--streak-soft);display:flex;align-items:center;justify-content:center;animation:popIn 480ms var(--pop) 1900ms">${flame(22)}</div><div style="position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--streak);animation:ringPulse 700ms var(--ease-out) 2050ms;opacity:0"></div></div>`:dayDot(s)})}
+    <div class="next" style="animation:fadeUp 300ms var(--ease-out) 2200ms">${crystal(22,"full")}<div class="bar"><i style="--from:86%;--to:93%;animation:fill 600ms var(--ease-out) 2400ms" data-fx='[{"t":"glint","n":4,"d":2850,"w":300,"r":14,"c":"ice","ax":0.93},{"t":"shard","n":10,"d":2850,"dist":40,"g":20,"c":"ice","ax":0.93}]'></i></div><span>Next freeze in 1 day</span></div>
   </div>
   <div style="display:flex;gap:12px;justify-content:center;animation:fadeUp 300ms var(--ease-out) 2500ms"><a class="btn" href="#">Back to hub</a><a class="btn p" href="#">Keep reviewing · 22 left ${I.arrow}</a></div>
   </div></div>`;
@@ -379,52 +391,101 @@ freezeEarned(){
   <div class="small muted">Review · Analysis II · 20 of 31</div>
   <div class="panel done-card" style="box-shadow:var(--shadow-card);min-height:520px;box-sizing:border-box">
     <div style="display:flex;align-items:center;gap:10px;color:var(--rate-good);font-weight:600">${I.check}<span>Daily goal reached</span></div>
-    <div class="counter" style="margin-top:4px">${flame(40,"lit")}<span class="roll num" style="font-size:44px;height:44px;line-height:44px"><span style="display:block;animation:rollUp 480ms var(--pop) 300ms;--h:44px"><span style="height:44px">13</span><span style="height:44px">14</span></span></span><span style="font-size:18px;font-weight:600;color:var(--ink-muted)">day streak</span></div>
-    <div class="next" style="max-width:360px;animation:fadeOut 250ms linear 1600ms forwards">${crystal(22,"full")}<div class="bar"><i style="--from:93%;--to:100%;animation:fill 500ms var(--ease-out) 800ms"></i></div><span>14 of 14</span></div>
-    <div class="flame-stage" style="width:150px;height:150px;margin-top:-30px">
+    <div class="counter" style="margin-top:4px" data-fx='[{"t":"spark","n":16,"d":380,"dist":70,"g":30},{"t":"glint","n":4,"d":400,"w":300,"r":50}]'>${flame(40,"lit")}<span class="roll num" style="font-size:44px;height:44px;line-height:44px"><span style="display:block;animation:rollUp 480ms var(--pop) 300ms;--h:44px"><span style="height:44px">13</span><span style="height:44px">14</span></span></span><span style="font-size:18px;font-weight:600;color:var(--ink-muted)">day streak</span></div>
+    <div class="next" style="max-width:360px;animation:fadeOut 250ms linear 1600ms forwards">${crystal(22,"full")}<div class="bar"><i style="--from:93%;--to:100%;animation:fill 500ms var(--ease-out) 800ms" data-fx='[{"t":"spark","n":14,"d":1250,"dist":50,"g":25,"ax":1},{"t":"glint","n":3,"d":1250,"r":14,"ax":1}]'></i></div><span>14 of 14</span></div>
+    <div class="flame-stage" style="width:150px;height:150px;margin-top:-30px" data-fx='[{"t":"implode","n":34,"d":1150,"w":600,"r":150,"c":"ice"},{"t":"ring","n":2,"d":2330,"size":50,"s":6,"c":"ice"},{"t":"shard","n":42,"d":2330,"w":120,"dist":190,"g":50,"c":"ice"},{"t":"line","n":12,"d":2330,"w":60,"dist":180,"c":"ice"},{"t":"snow","n":22,"d":2500,"w":2600,"sw":340,"sh":110,"h":200},{"t":"glint","n":14,"d":2600,"w":1900,"r":95,"c":"ice"}]'>
       <div class="glow" style="background:radial-gradient(circle,rgba(116,192,252,.5),rgba(28,126,214,0) 70%);animation:glowIn 700ms var(--ease-out) 1700ms"></div>
       ${shards}
       <div style="position:absolute;animation:fadeOut 200ms linear 2350ms">${snow(96,"var(--freeze)",1.5,'style="stroke-dasharray:30;animation:draw 700ms var(--ease-in-out) 1500ms"')}</div>
       <div style="display:flex;position:relative"><div style="display:flex;position:relative;overflow:hidden;animation:hexIn 620ms var(--pop) 2300ms">${crystal(104)}
         <span style="position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.85) 45%,transparent 60%);animation:shine 700ms ease-in-out 3000ms;translate:-200px 0"></span></div></div>
-      <div style="position:absolute;animation:fadeIn 150ms linear 4250ms"><div data-fly="#slot2" style="display:flex;animation:flyToDay 650ms var(--ease-in-out) 4300ms;--s:1">${crystal(34)}</div></div>
+      <div style="position:absolute;animation:fadeIn 150ms linear 4250ms"><div data-fly="#slot2" data-trail='{"n":18,"d":4300,"w":650,"c":"ice"}' style="display:flex;animation:flyToDay 650ms var(--ease-in-out) 4300ms;--s:1">${crystal(34)}</div></div>
     </div>
     <div style="display:flex;flex-direction:column;gap:4px;animation:fadeUp 320ms var(--ease-out) 2800ms"><span style="font-size:22px;line-height:28px;font-weight:600">Streak freeze earned</span><span class="muted">It covers one day you miss, automatically.</span></div>
-    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;animation:fadeUp 320ms var(--ease-out) 3000ms"><div class="slots">${crystal(34)}<div class="slot" id="slot2" style="position:relative">${crystal(34,"empty")}<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--surface-raised);animation:popIn 360ms var(--pop) 4950ms">${crystal(34)}</div><div style="position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--freeze);animation:ringPulse 600ms var(--ease-out) 5050ms;opacity:0"></div></div></div><span class="small muted">Streak freezes · <span style="display:inline-block;height:18px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 300ms var(--ease-out) 4950ms;--x:0"><span style="display:block;height:18px">1</span><span style="display:block;height:18px">2</span></span></span> of 2</span></div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;animation:fadeUp 320ms var(--ease-out) 3000ms"><div class="slots">${crystal(34)}<div class="slot" id="slot2" style="position:relative" data-fx='[{"t":"shard","n":16,"d":4950,"dist":45,"g":20,"c":"ice"},{"t":"glint","n":4,"d":5000,"w":300,"r":26,"c":"ice"}]'>${crystal(34,"empty")}<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--surface-raised);animation:popIn 360ms var(--pop) 4950ms">${crystal(34)}</div><div style="position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--freeze);animation:ringPulse 600ms var(--ease-out) 5050ms;opacity:0"></div></div></div><span class="small muted">Streak freezes · <span style="display:inline-block;height:18px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 300ms var(--ease-out) 4950ms;--x:0"><span style="display:block;height:18px">1</span><span style="display:block;height:18px">2</span></span></span> of 2</span></div>
   </div></div>`;
 },
 // 3. Opening the app after a missed day: frost spreads over yesterday, the freeze leaves its slot, the streak stays.
 freezeUsed(){
-  const wk=week(["lit","lit","missed","pending","future","future","future"],3,{dot:(s,i)=>i===2?`<div class="dot missed" id="frozen-day" style="position:relative"><div style="position:absolute;inset:0;border-radius:50%;background:var(--freeze-soft);display:flex;align-items:center;justify-content:center;animation:frost 600ms var(--ease-out) 1900ms">${snow(20,"var(--freeze)",1.7,'style="animation:spinIn 600ms var(--ease-out) 2100ms"')}</div><div style="position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--freeze);animation:ringPulse 700ms var(--ease-out) 2200ms;opacity:0"></div></div>`:dayDot(s)});
+  const wk=week(["lit","lit","missed","pending","future","future","future"],3,{dot:(s,i)=>i===2?`<div class="dot missed" id="frozen-day" style="position:relative" data-fx='[{"t":"ring","n":2,"d":1900,"size":40,"s":3,"c":"ice"},{"t":"shard","n":26,"d":1900,"w":80,"dist":70,"g":20,"c":"ice"},{"t":"glint","n":6,"d":2050,"w":500,"r":34,"c":"ice"},{"t":"snow","n":10,"d":2100,"w":1500,"sw":120,"sh":30,"h":80}]'><div style="position:absolute;inset:0;border-radius:50%;background:var(--freeze-soft);display:flex;align-items:center;justify-content:center;animation:frost 600ms var(--ease-out) 1900ms">${snow(20,"var(--freeze)",1.7,'style="animation:spinIn 600ms var(--ease-out) 2100ms"')}</div><div style="position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--freeze);animation:ringPulse 700ms var(--ease-out) 2200ms;opacity:0"></div></div>`:dayDot(s)});
   const inv=`<div class="inv"><span class="lbl">Streak freezes · <span style="display:inline-block;height:16px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 300ms var(--ease-out) 1500ms"><span style="display:block;height:16px">1</span><span style="display:block;height:16px">0</span></span></span> of 2</span>
-   <div class="slots"><div class="slot" style="position:relative">${crystal(34,"empty")}<div data-fly="#frozen-day" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;animation:flyToDay 800ms var(--ease-in-out) 1100ms;--s:.7">${crystal(34)}</div></div><div class="slot">${crystal(34,"empty")}</div></div>
+   <div class="slots"><div class="slot" style="position:relative">${crystal(34,"empty")}<div data-fly="#frozen-day" data-trail='{"n":26,"d":1100,"w":800,"c":"ice"}' style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;animation:flyToDay 800ms var(--ease-in-out) 1100ms;--s:.7">${crystal(34)}</div></div><div class="slot">${crystal(34,"empty")}</div></div>
    <div style="display:flex;flex-direction:column;gap:6px"><div class="bar"><i style="width:64%"></i></div><span class="small muted">Next freeze in 5 days of streak</span></div></div>`;
   return header("Welcome back, 37 cards are waiting today",23,`<span style="display:inline-block;height:18px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 300ms var(--ease-out) 1500ms"><span style="display:block;height:18px">1</span><span style="display:block;height:18px">0</span></span></span>`)+
   `<section class="panel" style="display:flex;flex-direction:column">
    <div style="display:grid;grid-template-rows:0fr;animation:grow 420ms var(--ease-panel) 2700ms forwards"><div style="overflow:hidden"><div class="notice freeze" style="margin:16px 24px 0;animation:fadeUp 300ms var(--ease-out) 2900ms">${snow(20)}<span><b>Yesterday was covered by a streak freeze.</b> Your 23-day streak continues.</span><a class="btn" style="margin-left:auto;min-height:30px;font-size:13px" href="#">Got it</a></div></div></div>
    <div class="streak">
-    <div class="hero"><div style="position:relative;display:flex">${flame(56)}<span style="position:absolute;right:-6px;top:-4px;animation:glint 900ms ease-in-out 2400ms">${snow(22,"var(--freeze)",2)}</span></div><div style="display:flex;flex-direction:column"><span class="big num">23</span><span class="cap">day streak</span><span class="small muted" style="display:flex;align-items:center;gap:4px;margin-top:2px">${I.trophy}Best 31 days</span></div></div>
+    <div class="hero"><div style="position:relative;display:flex" data-fx='[{"t":"glint","n":6,"d":2350,"w":700,"r":40,"c":"ice"}]'>${flame(56)}<span style="position:absolute;right:-6px;top:-4px;animation:glint 900ms ease-in-out 2400ms">${snow(22,"var(--freeze)",2)}</span></div><div style="display:flex;flex-direction:column"><span class="big num">23</span><span class="cap">day streak</span><span class="small muted" style="display:flex;align-items:center;gap:4px;margin-top:2px">${I.trophy}Best 31 days</span></div></div>
     ${wk}${inv}</div></section>`+stats(37)+cont();
 },
 // 4. No cards due: today lights up by itself when the hub opens.
 noDue(){
-  const wk=week(["lit","lit","lit","pending","future","future","future"],3,{dot:(s,i)=>i===3?`<div class="dot pending" style="position:relative"><div style="position:absolute;inset:-2px;border-radius:50%;background:var(--streak-soft);display:flex;align-items:center;justify-content:center;animation:popIn 520ms var(--pop) 900ms">${flame(22,"auto")}</div><div style="position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--streak);animation:ringPulse 700ms var(--ease-out) 1100ms;opacity:0"></div></div>`:dayDot(s)});
+  const wk=week(["lit","lit","lit","pending","future","future","future"],3,{dot:(s,i)=>i===3?`<div class="dot pending" style="position:relative" data-fx='[{"t":"ring","n":1,"d":950,"size":40,"s":2.2},{"t":"spark","n":20,"d":950,"dist":65,"g":25},{"t":"glint","n":4,"d":1000,"w":400,"r":32}]'><div style="position:absolute;inset:-2px;border-radius:50%;background:var(--streak-soft);display:flex;align-items:center;justify-content:center;animation:popIn 520ms var(--pop) 900ms">${flame(22,"auto")}</div><div style="position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--streak);animation:ringPulse 700ms var(--ease-out) 1100ms;opacity:0"></div></div>`:dayDot(s)});
   return header("Nothing is due today",`<span style="display:inline-block;height:22px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 400ms var(--pop) 1300ms"><span style="display:block;height:22px">12</span><span style="display:block;height:22px">13</span></span></span>`,1).replace(/<a class="btn p"[^]*?<\/a>/,`<a class="btn p" href="#">${I.play}Learn something new</a>`)+
   `<section class="panel" style="display:flex;flex-direction:column">
    <div class="notice auto" style="margin:16px 24px 0;animation:fadeUp 320ms var(--ease-out) 1600ms">${flame(18,"auto")}<span>No cards are due today, so your streak continues on its own. You can still learn something new.</span></div>
    <div class="streak">
-    <div class="hero"><div style="display:flex;animation:ignite 800ms var(--ease-out) 600ms;transform-origin:50% 90%">${flame(56)}</div><div style="display:flex;flex-direction:column"><span class="big num"><span style="display:inline-block;height:44px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 480ms var(--pop) 1200ms"><span style="display:block;height:44px">12</span><span style="display:block;height:44px">13</span></span></span></span><span class="cap">day streak</span><span class="small muted" style="display:flex;align-items:center;gap:4px;margin-top:2px">${I.trophy}Best 31 days</span></div></div>
+    <div class="hero"><div style="display:flex;animation:ignite 800ms var(--ease-out) 600ms;transform-origin:50% 90%" data-fx='[{"t":"implode","n":14,"d":450,"w":250,"r":60},{"t":"spark","n":22,"d":880,"dist":90,"g":40},{"t":"ember","n":18,"d":1000,"w":2400,"h":90,"sw":40,"oy":10}]'>${flame(56)}</div><div style="display:flex;flex-direction:column"><span class="big num"><span style="display:inline-block;height:44px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 480ms var(--pop) 1200ms"><span style="display:block;height:44px">12</span><span style="display:block;height:44px">13</span></span></span></span><span class="cap">day streak</span><span class="small muted" style="display:flex;align-items:center;gap:4px;margin-top:2px">${I.trophy}Best 31 days</span></div></div>
     ${wk}${inventory(1,2,1,93,{barAttr:'style="--from:86%;--to:93%;animation:fill 600ms var(--ease-out) 1500ms"'})}</div></section>`+cont();
 }
 };
 
+/* ---------- Particles (deterministic, seeded) ---------- */
+function mb(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const PAL={fire:["#FFE066","#FFD43B","#FAB005","#F76707","#E8590C"],ice:["#FFFFFF","#D0EBFF","#A5D8FF","#74C0FC","#339AF0"]};
+function emitAll(){
+  const R=mb(11), fxl=document.getElementById("fx"), base=document.getElementById("app").getBoundingClientRect();
+  const pick=a=>a[Math.floor(R()*a.length)], rr=(a,b)=>a+R()*(b-a);
+  const out=[];
+  function P(x,y,o){
+    const e=document.createElement("i"); e.className="pt "+(o.shape||"");
+    const w=o.w||o.size, h=o.h||o.size;
+    e.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px;margin:${-h/2}px 0 0 ${-w/2}px;background:${o.color||"transparent"};animation:${o.anim||"pt"} ${Math.round(o.dur)}ms ${o.ease||"cubic-bezier(.15,.8,.3,1)"} ${Math.round(o.delay)}ms;`+
+      (o.glow?`box-shadow:0 0 ${Math.round(w*1.6)}px ${o.color};`:"")+(o.ang!=null?`rotate:${o.ang}deg;`:"")+
+      Object.entries({sx:0,sy:0,mx:0,my:0,ex:0,ey:0,...o.v}).map(([k,v])=>`--${k}:${typeof v==="number"?v.toFixed(1)+"px":v};`).join("")+
+      `--s0:${o.s0??1};--s1:${o.s1??.3};--rot:${o.rot??0}deg;`;
+    if(o.html) e.innerHTML=o.html;
+    out.push(e);
+  }
+  function emit(x,y,c){
+    const pal=PAL[c.c||"fire"], n=c.n||10, d=c.d||0, w=c.w||0;
+    for(let k=0;k<n;k++){
+      const delay=d+R()*w;
+      if(c.t==="spark"){ const a=rr(0,Math.PI*2), dist=(c.dist||120)*rr(.35,1), dx=Math.cos(a)*dist, dy=Math.sin(a)*dist, g=(c.g??50)*rr(.5,1.2), col=pick(pal);
+        P(x,y,{size:rr(4,10),color:col,glow:true,dur:rr(750,1300)*(c.k||1),delay,v:{mx:dx*.78,my:dy*.78,ex:dx,ey:dy+g},s0:1,s1:.2}); }
+      if(c.t==="line"){ const a=rr(0,Math.PI*2), dist=(c.dist||160)*rr(.6,1), col=pick(pal);
+        P(x,y,{shape:"line",w:rr(16,30),h:3,color:col,glow:true,ang:a*180/Math.PI,anim:"ptl",dur:rr(450,700),delay,v:{ex:Math.cos(a)*dist,ey:Math.sin(a)*dist}}); }
+      if(c.t==="ember"){ const sw=c.sw||60, x0=x+rr(-sw/2,sw/2), y0=y+rr(-10,10), hh=(c.h||120)*rr(.6,1.1), wob=rr(-24,24), col=pick(pal);
+        P(x0,y0,{size:rr(3,7),color:col,glow:true,ease:"cubic-bezier(.3,.5,.6,1)",dur:rr(1200,2100),delay,v:{mx:wob,my:-hh*.5,ex:-wob*.6,ey:-hh},s0:1,s1:.2}); }
+      if(c.t==="implode"){ const a=rr(0,Math.PI*2), r=(c.r||100)*rr(.7,1.15), sx=Math.cos(a)*r, sy=Math.sin(a)*r, col=pick(pal);
+        P(x,y,{shape:c.c==="ice"?"shard":"",size:rr(4,9),color:col,glow:c.c!=="ice",ease:"cubic-bezier(.55,0,.85,.4)",dur:rr(380,560),delay,v:{sx,sy,mx:sx*.45,my:sy*.45,ex:0,ey:0},s0:.6,s1:1.1,rot:rr(90,300)}); }
+      if(c.t==="shard"){ const a=rr(0,Math.PI*2), dist=(c.dist||140)*rr(.35,1), dx=Math.cos(a)*dist, dy=Math.sin(a)*dist, g=(c.g??30)*rr(.5,1.3);
+        P(x,y,{shape:"shard",w:rr(5,10),h:rr(10,20),color:pick(pal.slice(1)),dur:rr(800,1300),delay,v:{mx:dx*.78,my:dy*.78,ex:dx,ey:dy+g},s0:1,s1:.3,rot:rr(-540,540)}); }
+      if(c.t==="glint"){ const a=rr(0,Math.PI*2), r=(c.r||60)*rr(.3,1);
+        P(x+Math.cos(a)*r,y+Math.sin(a)*r,{shape:"star",size:rr(10,20),color:c.c==="ice"?pick(["#FFFFFF","#D0EBFF","#A5D8FF"]):pick(["#FFF3BF","#FFE066","#FAB005"]),anim:"ptglint",ease:"ease-in-out",dur:rr(500,850),delay}); }
+      if(c.t==="snow"){ const sw=c.sw||200, x0=x+rr(-sw/2,sw/2), y0=y-(c.sh||40)+rr(-20,20), hh=(c.h||110)*rr(.6,1.1), wob=rr(-20,20), sz=rr(8,15);
+        P(x0,y0,{shape:"snow",size:sz,html:snow(sz,pick(["#74C0FC","#A5D8FF","#339AF0"]),2),ease:"cubic-bezier(.4,.2,.6,1)",dur:rr(1700,2700),delay,v:{mx:wob,my:hh*.5,ex:-wob*.5,ey:hh},s0:.6,s1:1,rot:rr(120,320)}); }
+      if(c.t==="ring"){ const e=document.createElement("i"); e.className="pt ring"; e.style.cssText=`left:${x}px;top:${y}px;translate:-50% -50%;border:${k?1.5:3}px solid ${pal[3]};--a0:${c.size||30}px;--a1:${(c.size||30)*(c.s||6)}px;animation:ptring ${c.dur||750}ms cubic-bezier(.15,.8,.3,1) ${d+k*110}ms;`; out.push(e); }
+    }
+  }
+  document.documentElement.classList.add("measure");
+  const C=el=>{const r=el.getBoundingClientRect();return [r.left-base.left+r.width/2,r.top-base.top+r.height/2,r]};
+  document.querySelectorAll("[data-fly]").forEach(el=>{const [ax,ay]=C(el),[bx,by]=C(document.querySelector(el.dataset.fly));el.style.setProperty("--dx",(bx-ax)+"px");el.style.setProperty("--dy",(by-ay)+"px");
+    if(el.dataset.trail){const t=JSON.parse(el.dataset.trail);for(let k=0;k<t.n;k++){const f=k/t.n,u=f*f*(3-2*f),x=ax+(bx-ax)*u+rr(-8,8),y=ay+(by-ay)*u+rr(-8,8),pal=PAL[t.c||"ice"];
+      if(k%3===0) P(x,y,{shape:"star",size:rr(8,14),color:pick(["#FFFFFF","#D0EBFF"]),anim:"ptglint",ease:"ease-in-out",dur:rr(400,650),delay:t.d+f*t.w});
+      else P(x,y,{shape:"shard",w:rr(3,6),h:rr(6,11),color:pick(pal.slice(1)),dur:rr(500,800),delay:t.d+f*t.w,v:{mx:rr(-10,10),my:rr(4,12),ex:rr(-16,16),ey:rr(16,34)},s0:1,s1:.3,rot:rr(-300,300)});}}});
+  document.querySelectorAll("[data-fx]").forEach(el=>{const [x,y,r]=C(el);JSON.parse(el.dataset.fx).forEach(c=>emit(c.ax!=null?r.left-base.left+r.width*c.ax:x,y+(c.oy||0),c));});
+  document.documentElement.classList.remove("measure");
+  out.forEach(e=>fxl.appendChild(e));
+}
 const q=new URLSearchParams(location.search);
 const main=document.getElementById("main");
 const side=document.getElementById("side-streak");
 if(q.get("a")){
   document.getElementById("app").classList.add("anim");
   main.innerHTML=A[q.get("a")]();
-  document.querySelectorAll("[data-fly]").forEach(el=>{const a=el.getBoundingClientRect(),b=document.querySelector(el.dataset.fly).getBoundingClientRect();el.style.setProperty("--dx",(b.left+b.width/2-a.left-a.width/2)+"px");el.style.setProperty("--dy",(b.top+b.height/2-a.top-a.height/2)+"px");});
+  addEventListener("DOMContentLoaded",()=>{});
+  emitAll();
 }else{
   main.innerHTML=SCREENS[q.get("s")||"hub"]();
 }
