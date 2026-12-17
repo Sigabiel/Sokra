@@ -404,9 +404,18 @@ enum CardStatus {
   dismissed
 }
 
+enum CardKind {
+  /// Written by the learner or proposed after a session.
+  question
+  /// Made automatically for a concept the learner chose to learn: its name on the front, its
+  /// definition on the back. One per concept and module; a deleted one is not made again.
+  definition
+}
+
 model Card {
   id               String    @id @default(uuid(7))
   status           CardStatus @default(active)
+  kind             CardKind   @default(question)
   /// The module the card belongs to; due counts and the exam date come from here.
   moduleId         String?
   conceptId        String?
@@ -436,6 +445,7 @@ model Card {
   reviews        ReviewEvent[]
 
   @@index([moduleId, status])
+  @@index([moduleId, conceptId, kind])
   @@index([sessionId])
   @@index([conceptId])
   @@index([conceptContextId])

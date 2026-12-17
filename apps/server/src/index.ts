@@ -3,6 +3,7 @@ import { DEFAULT_SERVER_PORT } from "@sokra/shared";
 import { PriceCatalog } from "./ai/catalog.ts";
 import { aiContext } from "./ai/run.ts";
 import { createApp, VERSION } from "./app.ts";
+import { syncDefinitionCards } from "./cards/definitions.ts";
 import { resolveDataDir, resolveWebDir } from "./config.ts";
 import { openData } from "./db.ts";
 import { IngestQueue } from "./ingest/queue.ts";
@@ -29,6 +30,8 @@ await ensureSearchIndex(ctx.db);
 const embedder = new LocalEmbedder(dataDir);
 ctx.semantic = new SemanticIndex(ctx, embedder, new VectorStore(dataDir, embedder.model, embedder.dims));
 ctx.semantic.start();
+// Concepts chosen before definition cards existed get theirs.
+await syncDefinitionCards(ctx);
 const queue = new IngestQueue(ctx);
 await queue.resume();
 

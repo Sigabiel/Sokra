@@ -13,6 +13,7 @@ import type { ConceptsSearch } from "@/router.tsx";
 import { ConceptDetailView } from "./ConceptDetail.tsx";
 import { GraphTab } from "./GraphTab.tsx";
 import { ReviewTab } from "./ReviewTab.tsx";
+import { SuggestConceptsButton } from "./SuggestConcepts.tsx";
 
 const ALL = "all";
 
@@ -62,7 +63,8 @@ export function ConceptsHeader() {
     <>
       <div className="flex items-center gap-2 px-1">
         <SidebarTrigger className="-ml-1 md:hidden" />
-        <h1 className="type-heading">{t("view.concepts.title")}</h1>
+        <h1 className="flex-1 type-heading">{t("view.concepts.title")}</h1>
+        <SuggestConceptsButton moduleId={search.moduleId} />
       </div>
       <nav aria-label={t("concepts.tabs")} className="flex gap-1 rounded-md bg-muted p-1">
         {tabs.map((item) => (

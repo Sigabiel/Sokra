@@ -8,6 +8,7 @@ import type {
   LearningGoal,
   RelationType,
 } from "@sokra/shared";
+import { dedupeDefinitionCards, refreshDefinitionCards } from "../cards/definitions.ts";
 import { endOfDay, retention } from "../cards/schedule.ts";
 import { inRotation, loadCards } from "../cards/store.ts";
 import type { DataContext } from "../db.ts";
@@ -348,6 +349,10 @@ export async function mergeConcepts(
 
     await tx.moduleTerm.updateMany({ where: { conceptId: otherId }, data: { conceptId: keepId, deviceId } });
     await tx.card.updateMany({ where: { conceptId: otherId }, data: { conceptId: keepId, deviceId } });
+    // Both may have had a definition card in a module: keep one, showing the merged name.
+    await dedupeDefinitionCards(tx, deviceId, keepId, now);
+    const merged = { name, shortDefinition: keep.shortDefinition || other.shortDefinition };
+    for (const before of [keep, other]) await refreshDefinitionCards(tx, deviceId, keepId, before, merged);
 
     const mentions = await tx.sectionMention.findMany({ where: { conceptId: otherId } });
     for (const m of mentions) {

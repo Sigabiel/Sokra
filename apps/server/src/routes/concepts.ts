@@ -9,6 +9,7 @@ import { RELATION_TYPES } from "@sokra/shared";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { AiContext } from "../ai/run.ts";
+import { refreshDefinitionCards } from "../cards/definitions.ts";
 import { ConceptMatcher, UnreadableMatches } from "../concepts/match.ts";
 import {
   addRelation,
@@ -101,6 +102,10 @@ export function conceptRoutes(ctx: AiContext, matcher = new ConceptMatcher(ctx))
             ...(body.aliases !== undefined ? { aliases: [...new Set(body.aliases)] } : {}),
             deviceId,
           },
+        });
+        await refreshDefinitionCards(db, deviceId, id, current, {
+          name: body.name ?? current.name,
+          shortDefinition: body.shortDefinition ?? current.shortDefinition,
         });
         return c.json<ConceptDetail>(await conceptDetail(ctx, id));
       } catch (error) {

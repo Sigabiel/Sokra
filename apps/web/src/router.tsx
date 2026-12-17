@@ -62,7 +62,15 @@ export interface EditCardsSearch {
 const routeTree = rootRoute.addChildren([
   createRoute({ ...parent, path: "/", component: HubView }),
   createRoute({ ...parent, path: "/modules", component: ModulesView }),
-  createRoute({ ...parent, path: "/modules/$moduleId", component: ModuleView }),
+  createRoute({
+    ...parent,
+    path: "/modules/$moduleId",
+    component: ModuleView,
+    // `review` opens the outline filtered to proposals without a learning goal.
+    validateSearch: (s: Record<string, unknown>): { review?: "proposals" } => ({
+      review: oneOf(["proposals"] as const, s.review),
+    }),
+  }),
   createRoute({ ...parent, path: "/sessions", component: SessionsView }),
   createRoute({
     ...parent,

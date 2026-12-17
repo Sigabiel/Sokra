@@ -14,6 +14,7 @@ import { useIntl } from "react-intl";
 import { Combobox } from "@/components/Combobox.tsx";
 import { MathText } from "@/components/MathText.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
+import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Checkbox } from "@/components/ui/checkbox.tsx";
 import { Input } from "@/components/ui/input.tsx";
@@ -539,8 +540,9 @@ function CardRow({
         <span className="min-w-0 truncate">
           {card.conceptName && <ConceptChip name={card.conceptName} />}
         </span>
-        <span>
+        <span className="flex flex-wrap gap-1">
           <CardStateBadge card={card} />
+          {card.kind === "definition" && <Badge variant="secondary">{t("editCards.definitionBadge")}</Badge>}
         </span>
         <span className="type-small text-muted-foreground tabular-nums">{due}</span>
         <span className="text-muted-foreground">
