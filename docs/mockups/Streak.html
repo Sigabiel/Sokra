@@ -123,6 +123,16 @@ h1{margin:0;font:var(--text-title);font-size:28px;line-height:34px;font-weight:6
 @keyframes fadeUp{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
 @keyframes fadeOut{to{opacity:0}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes flyArc{0%{translate:0 0;scale:1;opacity:0}6%{opacity:1}50%{translate:calc(var(--dx)*.45) calc(var(--dy)*.45 - 70px);scale:.55}90%{opacity:1}100%{translate:var(--dx) var(--dy);scale:.12;opacity:0}}
+@keyframes addFlash{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
+@keyframes fadeFlash{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+@keyframes slideIn{from{opacity:0;translate:60px 0}to{opacity:1;translate:0 0}}
+@keyframes grow2{from{scale:1 1}to{scale:1.0714 1}}
+@keyframes sweep{from{left:-40px}to{left:100%}}
+@keyframes spin{to{rotate:360deg}}
+@keyframes roll3{to{translate:0 -33.333%}}
+@keyframes bump{0%,100%{scale:1}40%{scale:1.06}}
+@keyframes navFlash{0%{background:transparent}15%{background:var(--accent-soft)}100%{background:transparent}}
 #fx{position:absolute;inset:0;pointer-events:none;z-index:50}
 .pt{position:absolute;display:block;border-radius:50%}
 .pt.line{border-radius:2px}
@@ -216,6 +226,14 @@ const I={
 };
 
 /* ---------- Building blocks ---------- */
+function hub30(){return SCREENS.hub().replace('<span class="big num" >12<','<span class="big num" >30<').replace('<span class="num">12</span>','<span class="num">30</span>').replace('<b>13 days</b>','<b>31 days</b>')}
+function fx(...l){return `data-fx='${JSON.stringify(l)}'`}
+function badge(n,sz,locked=false){
+  const N=14,pts=[];for(let k=0;k<=120;k++){const a=k/120*Math.PI*2,r=44+3.5*Math.cos(N*a);pts.push(`${(50+r*Math.sin(a)).toFixed(2)},${(50-r*Math.cos(a)).toFixed(2)}`)}
+  const ros=`M${pts.join("L")}Z`;
+  if(locked) return `<svg width="${sz}" height="${sz}" viewBox="0 0 100 100" aria-hidden="true"><path d="${ros}" fill="var(--surface-sunken)" stroke="var(--line-strong)" stroke-width="1.5"/><circle cx="50" cy="50" r="31" fill="none" stroke="var(--line)" stroke-width="2"/><text x="50" y="60" text-anchor="middle" font-family="IBM Plex Sans" font-weight="700" font-size="${n>99?26:30}" fill="var(--ink-muted)">${n}</text></svg>`;
+  return `<svg width="${sz}" height="${sz}" viewBox="0 0 100 100" aria-hidden="true"><path d="${ros}" fill="url(#gFlame)"/><circle cx="50" cy="50" r="33" fill="#FFF8EE"/><circle cx="50" cy="50" r="33" fill="none" stroke="#FAB005" stroke-width="2.5"/><g transform="translate(41 20) scale(.75)"><path d="${FLAME_OUT}" fill="url(#gFlame)"/><path d="${FLAME_IN}" fill="url(#gCore)"/></g><text x="50" y="69" text-anchor="middle" font-family="IBM Plex Sans" font-weight="700" font-size="${n>99?24:28}" fill="var(--streak-ink)">${n}</text></svg>`;
+}
 const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 function dayDot(state,cls=""){
   const inner={lit:flame(22,"lit"),auto:flame(22,"auto"),frozen:snow(20),missed:"",future:"",pending:"",progress:"<span>8/20</span>"}[state]??"";
@@ -319,6 +337,13 @@ settings(){
    <div class="row"><div style="display:flex;flex-direction:column;gap:2px"><b>Streak animations</b><span class="small muted">Flame, counter and freeze animations. Off when your system asks for reduced motion.</span></div><span class="tog"></span></div>
    <div class="row"><div style="display:flex;flex-direction:column;gap:2px"><b>Streak freezes</b><span class="small muted">One for every 14 days of streak, up to 2. A freeze covers a missed day automatically.</span></div><span style="display:flex;gap:6px;align-items:center">${crystal(26)}${crystal(26,"empty")}<span class="small muted">1 of 2</span></span></div>
   </section>`;
+},
+badges(){
+  return hub30()+`<div class="scrim"></div><div class="panel pop" style="right:300px;top:84px">
+  <div style="display:flex;align-items:center;gap:12px">${flame(40)}<div style="flex:1"><div style="font-size:22px;line-height:28px;font-weight:700">30 day streak</div><div class="small muted">Since Tuesday, November 17</div></div><span class="muted">${I.x}</span></div>
+  <div style="display:flex;gap:8px;background:var(--surface-sunken);border-radius:10px;padding:3px"><span style="flex:1;text-align:center;padding:5px;border-radius:8px" class="small muted">Calendar</span><span style="flex:1;text-align:center;padding:5px;border-radius:8px;background:var(--surface-raised);box-shadow:var(--shadow-card)" class="small"><b>Milestones</b></span></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${[[7,"First week","Reached Nov 23",0],[30,"One month","Reached today",0],[100,"100 days","70 days to go",1],[365,"One year","335 days to go",1]].map(([n,t,d,l])=>`<div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px;border-radius:12px;background:${l?"var(--surface)":"var(--streak-soft)"};text-align:center">${badge(n,84,!!l)}<b>${t}</b><span class="small muted">${d}</span>${l?`<div class="bar" style="width:100%"><i style="width:${n===100?30:8}%;background:var(--ember)"></i></div>`:""}</div>`).join("")}</div>
+  </div>`;
 },
 icons(){
   const t=(title,ic,desc)=>`<div class="panel tile"><div class="ic">${ic}</div><b>${title}</b><span class="small muted">${desc}</span></div>`;
@@ -427,12 +452,64 @@ noDue(){
    <div class="streak">
     <div class="hero"><div style="display:flex;animation:ignite 800ms var(--ease-out) 600ms;transform-origin:50% 90%" data-fx='[{"t":"implode","n":14,"d":450,"w":250,"r":60},{"t":"spark","n":22,"d":880,"dist":90,"g":40},{"t":"ember","n":18,"d":1000,"w":2400,"h":90,"sw":40,"oy":10}]'>${flame(56)}</div><div style="display:flex;flex-direction:column"><span class="big num"><span style="display:inline-block;height:44px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 480ms var(--pop) 1200ms"><span style="display:block;height:44px">12</span><span style="display:block;height:44px">13</span></span></span></span><span class="cap">day streak</span><span class="small muted" style="display:flex;align-items:center;gap:4px;margin-top:2px">${I.trophy}Best 31 days</span></div></div>
     ${wk}${inventory(1,2,1,93,{barAttr:'style="--from:86%;--to:93%;animation:fill 600ms var(--ease-out) 1500ms"'})}</div></section>`+cont();
+},
+// 5. Accepting proposals: cards fly as a small stack into Flashcards in the sidebar.
+accept(){
+  const cards=[["When does total internal reflection occur?","Total internal reflection"],["What does Snell’s law state?","Snell’s law"],["What is the critical angle for glass (η = 1.5) to air?","Total internal reflection"]];
+  const items=cards.map(([q,c],i)=>{const t=600+i*120;return `<div style="position:relative;padding:14px 16px;border-top:${i?"1px solid var(--line)":"0"};${i===0?"background:var(--accent-soft);":""}">
+     <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><span style="font-family:var(--font-serif);font-size:17px;line-height:25px">${q}</span>
+       <span style="position:relative;flex:0 0 auto"><span class="chip" style="background:transparent;border:1px solid var(--concept);animation:fadeOut 160ms linear ${t+80}ms">Proposal</span><span class="chip" style="position:absolute;right:0;top:0;background:var(--diff-add);color:var(--rate-good);animation:popIn 320ms var(--pop) ${t+200}ms">${I.check.replace(/22/g,"12")}Added</span></span></div>
+     <span class="chip" style="margin-top:6px">${c}</span>
+     <div style="position:absolute;inset:0;background:var(--diff-add);opacity:0;animation:addFlash 900ms var(--ease-out) ${t}ms"></div>
+     <div data-fly="#nav-cards" style="position:absolute;inset:6px 10px;border-radius:8px;background:var(--surface-raised);border:1px solid var(--line-strong);box-shadow:var(--shadow-card);display:flex;align-items:center;padding:0 12px;font-family:var(--font-serif);font-size:15px;color:var(--ink);overflow:hidden;white-space:nowrap;animation:flyArc 720ms var(--ease-in-out) ${t}ms">${q}</div>
+   </div>`}).join("");
+  return `<header style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px"><div><h1 style="font-size:24px;line-height:30px">Cards from “Materials and BRDFs”</h1><p style="margin:4px 0 0" class="muted">Review the proposals and edit cards. Nothing counts until you save it.</p></div>
+   <div style="display:flex;gap:12px"><a class="btn" href="#">+ New card</a><a class="btn p" href="#" style="animation:press 240ms ease 300ms">${I.check.replace(/22/g,"16")}Accept all 3</a></div></header>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start">
+     <section class="panel" style="overflow:visible"><div style="padding:12px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between" class="small"><span class="muted">3 cards</span><span>More cards</span></div>${items}</section>
+     <section style="position:relative">
+       <div style="animation:fadeOut 200ms linear 900ms"><div class="lbl" style="margin-bottom:8px">Proposal</div><div class="panel" style="padding:16px;display:flex;flex-direction:column;gap:10px"><span class="small muted">Front</span><div style="border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px">When does total internal reflection occur?</div><span class="small muted">Back</span><div style="border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;min-height:44px">Only going from a higher to a lower refractive index, when θᵢ exceeds the critical angle.</div><div style="display:flex;justify-content:flex-end;gap:10px"><a class="btn" href="#">Dismiss</a><a class="btn p" href="#">Accept</a></div></div></div>
+       <div class="panel" style="position:absolute;inset:28px 0 auto 0;padding:32px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;animation:fadeUp 320ms var(--ease-out) 1700ms"><span style="color:var(--rate-good)">${I.check}</span><b>All proposals handled</b><span class="small muted">3 cards added to Computer Graphics. The first review is tomorrow.</span></div>
+     </section></div>
+   <div style="position:absolute;left:232px;right:0;bottom:32px;display:flex;justify-content:center"><div style="display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:12px;background:var(--ink);color:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:14px;animation:rise 420ms var(--ease-out) 1900ms">3 cards added to your flashcards<a href="#" style="color:#9FD6CF;font-weight:500">Undo</a></div></div>`;
+},
+// 6. Rating cards: progress glint on every rating, a few sparks on Easy, nothing on Again.
+rate(){
+  const card=(q,a,chip,anim)=>`<div class="panel" style="padding:28px 36px;box-shadow:var(--shadow-card);${anim}"><div style="display:flex;justify-content:space-between"><span class="chip">${chip}</span><span class="small muted">Computer Graphics</span></div><p style="font-family:var(--font-serif);font-size:26px;line-height:34px;margin:18px 0">${q}</p><div style="border-top:1px solid var(--line);padding-top:14px"><span class="small muted">Back</span><p style="font-family:var(--font-serif);font-size:18px;line-height:28px;margin:6px 0 0">${a}</p></div></div>`;
+  const btns=[["Again","rate-again","< 1 min"],["Hard","rate-hard","6 min"],["Good","rate-good","2 days"],["Easy","rate-easy","5 days"]].map(([l,c,t],i)=>`<div class="panel" style="position:relative;padding:12px;text-align:center;${i===3?`animation:press 240ms ease 500ms;`:i===0?`animation:press 240ms ease 2100ms;`:""}" ${i===3?fx({t:"spark",n:12,d:560,dist:60,g:18,c:"easy"},{t:"glint",n:3,d:600,w:200,r:34,c:"easy"}):""}><b style="color:var(--${c})">${l}</b><div class="small muted">${i+1} · ${t}</div>
+     <div style="position:absolute;inset:-1px;border-radius:inherit;border:2px solid var(--${c});opacity:0;animation:fadeFlash 500ms ease ${i===3?500:i===0?2100:99999}ms"></div></div>`).join("");
+  return `<div class="done" style="max-width:860px;padding-top:0">
+   <div style="display:flex;align-items:center;gap:12px"><span>Review</span><span class="muted">· Computer Graphics ·</span><span class="muted num">Card <span style="display:inline-block;height:22px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 300ms var(--ease-out) 650ms"><span style="display:block">14</span><span style="display:block"><span style="display:inline-block;height:22px;overflow:hidden;vertical-align:top"><span style="display:block;animation:rollUp 300ms var(--ease-out) 2250ms"><span style="display:block">15</span><span style="display:block">16</span></span></span></span></span></span> of 20</span>
+     <span style="margin-left:auto;display:flex;align-items:center;gap:8px" class="small muted">${flame(16)}Daily goal</span></div>
+   <div class="bar" style="height:8px;position:relative;overflow:visible"><i style="position:relative;overflow:hidden;transform-origin:left;--from:65%;--to:70%;animation:fill 500ms var(--ease-out) 620ms,grow2 500ms var(--ease-out) 2220ms;background:linear-gradient(90deg,var(--streak-tip),var(--streak))"><span style="position:absolute;top:0;bottom:0;width:40px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),transparent);animation:sweep 700ms ease-out 640ms"></span><span style="position:absolute;top:0;bottom:0;width:40px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9),transparent);animation:sweep 700ms ease-out 2240ms"></span></i></div>
+   <div style="position:relative;min-height:300px">
+     <div style="position:absolute;inset:0 0 auto 0;animation:cardOut 380ms var(--ease-in-out) 640ms">${card("What is the Fresnel effect?","Reflectance grows towards grazing angles: the flatter you look at a surface, the more it reflects.","Fresnel","")}</div>
+     <div style="position:absolute;inset:0 0 auto 0;animation:slideIn 420ms var(--ease-out) 900ms,cardOut 380ms var(--ease-in-out) 2240ms">${card("What does a BRDF describe?","How much light arriving from one direction is reflected towards another, per wavelength.","BRDF","")}</div>
+     <div style="position:absolute;inset:0 0 auto 0;animation:slideIn 420ms var(--ease-out) 2500ms">${card("Why is a Lambertian surface view-independent?","It scatters incoming light equally in all directions, so its radiance is the same from every angle.","Lambertian reflectance","")}</div>
+   </div>
+   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">${btns}</div>
+   <div class="small muted" style="text-align:center">Press 1–4 or click to rate.</div></div>`;
+},
+// 7. Milestone: 30 days. Larger than the daily ignition, happens a few times a year.
+milestone(){
+  return hub30()+`<div class="scrim" style="animation:fadeIn 300ms linear 0ms"></div>
+  <div class="panel" style="position:absolute;left:836px;top:110px;margin-left:-260px;width:520px;box-sizing:border-box;padding:36px 40px 28px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;border-radius:18px;box-shadow:0 24px 60px rgba(26,28,25,.25);overflow:hidden;animation:rise 480ms var(--ease-out) 150ms">
+    <div style="position:relative;width:220px;height:220px;display:flex;align-items:center;justify-content:center">
+      <div style="position:absolute;inset:-60px;border-radius:50%;background:repeating-conic-gradient(rgba(250,176,5,.22) 0 8deg,transparent 8deg 22deg);-webkit-mask:radial-gradient(circle,#000 25%,transparent 68%);mask:radial-gradient(circle,#000 25%,transparent 68%);animation:fadeIn 500ms linear 1250ms,spin 9000ms linear 1250ms"></div>
+      <div class="glow" style="inset:10px;animation:glowIn 700ms var(--ease-out) 1250ms"></div>
+      <div ${fx({t:"implode",n:30,d:600,w:520,r:170},{t:"ring",n:3,d:1230,size:60,s:6},{t:"spark",n:60,d:1230,w:150,dist:260,g:90},{t:"line",n:26,d:1230,w:80,dist:260},{t:"glint",n:16,d:1400,w:2600,r:140},{t:"ember",n:36,d:1600,w:4000,h:180,sw:160,oy:40})} style="position:relative;display:flex;animation:hexIn 700ms var(--pop) 1150ms">${badge(30,150)}</div>
+    </div>
+    <div style="animation:fadeUp 320ms var(--ease-out) 1700ms;display:flex;flex-direction:column;gap:6px"><span class="lbl">Milestone</span><span style="font-size:26px;line-height:32px;font-weight:700">30-day streak</span><span class="muted">A month of daily reviews. The badge is in your streak overview.</span></div>
+    <div style="display:flex;gap:8px;animation:fadeUp 320ms var(--ease-out) 1900ms">${[7,30,100,365].map(n=>badge(n,40,n>30)).join("")}</div>
+    <a class="btn p" href="#" style="animation:fadeUp 320ms var(--ease-out) 2100ms">Continue</a>
+  </div>`;
 }
+
 };
 
 /* ---------- Particles (deterministic, seeded) ---------- */
 function mb(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-const PAL={fire:["#FFE066","#FFD43B","#FAB005","#F76707","#E8590C"],ice:["#FFFFFF","#D0EBFF","#A5D8FF","#74C0FC","#339AF0"]};
+const PAL={easy:["#FFFFFF","#D1E0FF","#84ADFF","#528BFF","#175CD3"],fire:["#FFE066","#FFD43B","#FAB005","#F76707","#E8590C"],ice:["#FFFFFF","#D0EBFF","#A5D8FF","#74C0FC","#339AF0"]};
 function emitAll(){
   const R=mb(11), fxl=document.getElementById("fx"), base=document.getElementById("app").getBoundingClientRect();
   const pick=a=>a[Math.floor(R()*a.length)], rr=(a,b)=>a+R()*(b-a);
@@ -485,11 +562,14 @@ if(q.get("a")){
   document.getElementById("app").classList.add("anim");
   main.innerHTML=A[q.get("a")]();
   addEventListener("DOMContentLoaded",()=>{});
+  if(["accept","rate"].includes(q.get("a"))){document.querySelector(".nav.on").classList.remove("on");document.querySelector('a[href="Quiz.html"]').classList.add("on");}
+  if(q.get("a")==="accept"){const l=document.querySelector('a[href="Quiz.html"]');l.id="nav-cards";l.style.animation="bump 360ms var(--ease-out) 1320ms,navFlash 900ms ease-out 1320ms";
+    l.insertAdjacentHTML("beforeend",`<span style="margin-left:auto;display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:9px;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:600;animation:popIn 320ms var(--pop) 1320ms">+<span style="display:inline-block;height:18px;line-height:18px;overflow:hidden"><span style="display:block;animation:roll3 200ms var(--ease-out) 1440ms"><span style="display:block;animation:roll3 200ms var(--ease-out) 1560ms"><span style="display:block">1</span><span style="display:block">2</span><span style="display:block">3</span></span></span></span></span>`);}
   emitAll();
 }else{
   main.innerHTML=SCREENS[q.get("s")||"hub"]();
 }
-const st={settings:[12,1],hub:[12,1],popover:[12,1],noDue:[13,1],review:[13,1],freezeEarned:[14,2],freezeUsed:[23,0],lost:[0,0],icons:[12,1]};
+const st={accept:[12,1],rate:[12,1],milestone:[30,2],badges:[30,2],settings:[12,1],hub:[12,1],popover:[12,1],noDue:[13,1],review:[13,1],freezeEarned:[14,2],freezeUsed:[23,0],lost:[0,0],icons:[12,1]};
 const key=q.get("a")||q.get("s")||"hub";
 if(key==="settings"){document.querySelector(".nav.on").classList.remove("on");document.querySelector('a[href="Settings.html"]').classList.add("on");}
 side.outerHTML=sideStreak(...(st[key]||[12,1]));
