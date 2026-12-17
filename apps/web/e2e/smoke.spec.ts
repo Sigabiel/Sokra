@@ -249,7 +249,10 @@ test("a card is written by hand, reviewed with FSRS and deleted", async ({ page 
   await page.keyboard.press("Space");
   await expect(page.getByTestId("card-back")).toHaveText("The direction of steepest ascent.");
   await page.keyboard.press("4");
-  await expect(page.getByText("1 card reviewed")).toBeVisible();
+  // The only due card reaches today's goal (fewer cards due than the daily goal): the streak moment shows.
+  await expect(page.getByText(en["streak.goalReached"])).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /1 day streak/ })).toBeVisible();
 
   await page.goto(`/flashcards/edit?moduleId=${EXAMPLE_MODULE_ID}`);
   await expect(page.getByTestId("card-row")).toContainText(en["cards.state.review"]);

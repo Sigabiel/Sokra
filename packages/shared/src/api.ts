@@ -608,3 +608,41 @@ export interface SemanticStatus {
   pending: number;
   error: string | null;
 }
+
+// ---------- Daily streak ----------
+
+/** How a day looks in the streak: done (goal reached), auto (nothing due), frozen, missed, open (today). */
+export type StreakDayState = "done" | "auto" | "frozen" | "missed" | "open";
+
+/** A streak freeze is earned every this many days of streak. */
+export const FREEZE_EVERY = 14;
+/** How many freezes the learner can hold at once. */
+export const FREEZE_MAX = 2;
+/** Streak lengths that earn a badge. */
+export const STREAK_MILESTONES = [7, 30, 100, 365] as const;
+
+export interface StreakDto {
+  /** Today (YYYY-MM-DD, local date of the server). */
+  today: string;
+  current: number;
+  best: number;
+  /** First day of the current streak, or null without one. */
+  since: string | null;
+  goal: { reviews: number; due: number; dailyGoal: number; target: number; state: "done" | "auto" | "open" };
+  freezes: {
+    have: number;
+    max: number;
+    every: number;
+    /** Days of streak counted towards the next freeze (0 … every-1). */
+    progress: number;
+    /** Day the last freeze was earned. */
+    lastEarned: string | null;
+    /** Day the last freeze covered. */
+    lastUsed: string | null;
+  };
+  /** The last streak that ended, for the "your streak ended" notice. */
+  lost: { length: number; endedOn: string } | null;
+  milestones: { days: number; reachedOn: string | null }[];
+  /** Every day from the first review on, oldest first. */
+  days: { day: string; state: StreakDayState }[];
+}

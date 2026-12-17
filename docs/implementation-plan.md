@@ -78,6 +78,8 @@ docs/                      architecture, design system, mockups, this plan
 
 **Login and users.** Next after deployment: own login with password and OIDC, several users per instance with an admin role, registration open to everyone or by invite codes that admins create and read in the UI. Until then Sokra only answers on localhost.
 
+**Streak and celebrations.** Requested 2026-12-17: a daily streak on flashcards (a daily goal, default 20, or all due cards when fewer are due; days with nothing due count on their own), a streak freeze every 14 days of streak (hold two), milestones at 7/30/100/365 days, and animations with particles at those moments only. Mockups in `docs/mockups/Streak.html`.
+
 **Afterwards (order agreed when we get there):** AI quiz and editing by text and voice; concept extraction, matching across modules, review queue and Konzepte view; local embeddings with `sqlite-vec`; code mode and `ask_knowledge`; Python worker with Marker and formula checks; pre-generated visuals with manifest and Playwright review; more voice adapters (OpenAI Realtime, local cascade); Tauri shell; sync.
 
 ## Open

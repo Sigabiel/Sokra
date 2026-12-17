@@ -36,6 +36,9 @@ Sokra is a local learning app: you talk or type with an AI about study material,
 | `concept` | A concept from the knowledge base | Regular links |
 | `rate-again` … `rate-easy` | The four FSRS ratings; again and hard also for errors and warnings | Color without a label |
 | `diff-add`, `diff-remove` | Change proposals from the AI | Success or error messages |
+| `streak`, `streak-tip`, `streak-core`, `streak-ink`, `streak-soft` | The daily streak: the flame (the only gradient in the system), counted days, streak numbers and notices | Voice (that is `live`), anything outside the streak |
+| `freeze`, `freeze-light`, `freeze-ink`, `freeze-soft` | Streak freezes: the ice crystal, frozen days, the freeze notice | Rating “Easy” or links |
+| `ember` | An unlit flame (no active streak) and locked milestones | Disabled controls |
 | `chart-1` … `chart-3` | Categorical series in charts, in this fixed order, always with a legend (validated for color vision deficiency) | Anything that is not a chart series |
 
 Light is the only active theme for now. Dark values exist in `tokens.json` but only apply with `data-theme="dark"` on the root element; mockups do not follow the operating system’s dark mode until dark mode is designed for every view.
@@ -65,6 +68,7 @@ Motion explains where something came from; it never decorates. Tokens: `duration
 - Something that replaces something else in place (a new page of the source, the next visual) crossfades; paging moves in the direction of the step.
 - Highlights in the source are drawn like a marker, left to right, once the page is visible.
 - Groups that appear together are staggered by `stagger`, capped so the last item waits at most about 300 ms.
+- **Streak moments are the one exception.** Reaching the daily goal, earning or using a streak freeze, and milestones may overshoot slightly and use particles (sparks, embers, ice shards, glints, snow, rings; `apps/web/src/lib/particles.ts`). Particles appear only at real success moments: never during a session, while reading, or in voice mode, and nothing at all for “Again”. Accepting proposals flies the cards into Flashcards in the sidebar, without particles. All of it is off when the learner turns off “Streak animations” in Settings.
 - `prefers-reduced-motion: reduce` turns every animation and transition into an instant change; spinners keep turning slowly so progress stays visible.
 
 ## Logo
