@@ -23,6 +23,93 @@ export interface AuthState {
   /** Online, and nobody can sign in yet: the setup must give the local user a password first. */
   setupRequired: boolean;
   minPasswordLength: number;
+  /** Who may create an account (online). */
+  registration: RegistrationMode;
+  /** Whether email and password sign-in is offered; passkeys always are. */
+  passwordEnabled: boolean;
+  /** Single sign-on providers for the sign-in buttons. */
+  providers: { id: string; label: string }[];
+}
+
+/** invite: only with a code from an admin; open: anyone who reaches the address; closed: nobody new. */
+export type RegistrationMode = "invite" | "open" | "closed";
+
+/** What a passkey or single sign-on registration carries to the server (Better Auth "context"). */
+export interface RegistrationContext {
+  kind: "setup" | "register";
+  /** Setup code (setup) or invite code (register, when registration is by invite). */
+  code: string;
+  name: string;
+  email: string;
+}
+
+/** Create an account with a password (registration open, or with an invite code). */
+export interface RegisterInput {
+  code: string;
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface InviteDto {
+  code: string;
+  note: string;
+  maxUses: number;
+  uses: number;
+  /** Names of the people who used it, comma-separated. */
+  usedBy: string;
+  expiresAt: string;
+  createdAt: string;
+  status: "active" | "used" | "expired" | "revoked";
+}
+
+export interface InviteInput {
+  note: string;
+  maxUses: number;
+  /** Days until the code expires. */
+  days: number;
+}
+
+export interface AdminUserDto {
+  id: string;
+  name: string;
+  email: string | null;
+  role: "admin" | "user";
+  disabled: boolean;
+  /** "password", "passkey", or the id of a single sign-on provider. */
+  methods: string[];
+  lastActiveAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminUserUpdate {
+  role?: "admin" | "user";
+  disabled?: boolean;
+}
+
+/** A link that lets a user set a new password; valid for a day, once. */
+export interface ResetLink {
+  url: string;
+  expiresAt: string;
+}
+
+export interface SignInSettings {
+  registration: RegistrationMode;
+  passwordEnabled: boolean;
+  providers: OidcProviderDto[];
+}
+
+export interface OidcProviderDto {
+  /** Lower-case slug, part of the redirect URL. */
+  id: string;
+  label: string;
+  issuer: string;
+  clientId: string;
+}
+
+/** clientSecret may be empty when editing: the stored one stays. */
+export interface OidcProviderInput extends OidcProviderDto {
+  clientSecret: string;
 }
 
 /** Turns the local user into the first admin who signs in with a password. */

@@ -8,6 +8,7 @@ import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
 import { AUTH_STATE_KEY, useAuthState } from "@/views/auth/AuthGate.tsx";
 import { Section } from "./Section.tsx";
+import { LinkedAccountsCard, PasskeysCard, SessionsCard } from "./SignInMethods.tsx";
 
 /** Name, and online also email, password and sign-out (docs/mockups/Settings.html, Account). */
 export function AccountSection() {
@@ -81,7 +82,18 @@ export function AccountSection() {
           </form>
         </CardContent>
       </Card>
-      {online && user.hasPassword && <PasswordCard minLength={state.data?.minPasswordLength ?? 12} />}
+      {online && (
+        <>
+          <PasskeysCard />
+          {user.hasPassword ? (
+            <PasswordCard minLength={state.data?.minPasswordLength ?? 12} />
+          ) : (
+            <p className="type-small text-muted-foreground">{t("settings.account.noPassword")}</p>
+          )}
+          <LinkedAccountsCard />
+          <SessionsCard />
+        </>
+      )}
     </Section>
   );
 }

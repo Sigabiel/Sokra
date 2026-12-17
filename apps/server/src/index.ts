@@ -2,8 +2,9 @@ import { serve } from "@hono/node-server";
 import { DEFAULT_SERVER_PORT } from "@sokra/shared";
 import { PriceCatalog } from "./ai/catalog.ts";
 import { createServer, VERSION } from "./app.ts";
-import { type Access, SetupCode } from "./auth/access.ts";
-import { canSignIn, openAuth } from "./auth/auth.ts";
+import type { Access } from "./auth/access.ts";
+import { AuthService } from "./auth/auth.ts";
+import { Registrations, SetupCode } from "./auth/registration.ts";
 import { resolveDataDir, resolvePublicUrl, resolveWebDir, trustsProxy } from "./config.ts";
 import { loadDeviceId } from "./db.ts";
 import { LocalEmbedder } from "./semantic/embedder.ts";
@@ -21,7 +22,9 @@ const hostname = process.env.SOKRA_HOST ?? "127.0.0.1";
 const dataDir = resolveDataDir();
 const publicUrl = resolvePublicUrl(dataDir);
 const localUser = localUserId(dataDir);
-const auth = await openAuth({ dataDir, publicUrl }, localUser);
+const registrations = new Registrations(publicUrl, localUser);
+const service = await AuthService.open({ dataDir, publicUrl }, localUser, registrations);
+registrations.service = service;
 
 const prices = new PriceCatalog(dataDir);
 void prices.refresh();
@@ -35,8 +38,8 @@ const workspaces = new Workspaces({
 await workspaces.get(localUser);
 await workspaces.openAll();
 
-const access: Access = { auth, publicUrl, localUserId: localUser, workspaces };
-if (publicUrl && !(await canSignIn(auth, localUser))) access.setup = new SetupCode(publicUrl);
+const access: Access = { service, registrations, publicUrl, localUserId: localUser, workspaces };
+if (publicUrl && (await registrations.setupRequired())) registrations.setup = new SetupCode(publicUrl);
 
 const install = installKind();
 const updates = new UpdateChecker(

@@ -19,6 +19,7 @@
     "@ai-sdk/google": "^4.0.136",
     "@ai-sdk/openai": "^4.0.132",
     "@ai-sdk/openai-compatible": "^3.0.102",
+    "@better-auth/passkey": "1.7.30",
     "@google/genai": "^3.9.0",
     "@hono/node-server": "^2.1.11",
     "@huggingface/transformers": "^4.3.2",

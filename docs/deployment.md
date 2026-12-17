@@ -104,6 +104,10 @@ volumes:
 
 **First start online.** The local user (the one who used Sokra so far, with all its learning data) has no password yet. Until it has one, the server log shows a setup link with a one-time code (`sokra logs`, or `docker logs sokra`): `https://sokra.example.org/?setup=ABCD-EFGH`. Opening it asks for name, email and password and turns the local user into the first admin. The code proves that the person setting up runs the server; without it, whoever reached the address first could claim the local user's data. After ten wrong codes a new one is logged.
 
+**Setup with a passkey.** The setup offers a passkey first (fingerprint, face or device PIN) and a password as the alternative. Passkeys are bound to the public host name: after changing the address, sign in with a password or a linked account and add a passkey again.
+
+**More people.** In Settings, Users and invites, an admin creates invite codes and sends the link (`https://sokra.example.org/?invite=CODE`). Settings, Sign-in switches between invite only, open and closed, turns password sign-in off, and adds OIDC providers. At the provider, register a confidential client with the redirect URL Settings shows (`https://sokra.example.org/api/auth/callback/<id>`) and the scopes `openid email profile`. A forgotten password: an admin creates a reset link for that user and sends it; Sokra sends no email. Deleted users' data stays in `deleted/` in the data folder until you remove it.
+
 **What the public address changes.** The host guard also accepts the public host; Better Auth uses it as its base URL and trusted origin; session cookies are `Secure` (`__Secure-sokra.session_token`) when the address is HTTPS; every API request except health, sign-in state and sign-in itself needs a session. Sessions last 30 days and are extended on use. Sign-in is limited to 5 attempts per minute and client address. The cookie signing secret is created on first start in `auth-secret` in the data folder (or set `BETTER_AUTH_SECRET`).
 
 ## Versions and releases

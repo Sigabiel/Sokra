@@ -112,7 +112,7 @@ export function createApp(
 ) {
   const api = workspaceApi(ctx, queue, extractor);
   const access: Access = {
-    auth: null,
+    service: null,
     publicUrl: null,
     localUserId: "local",
     workspaces: { get: async () => ({ api }) },

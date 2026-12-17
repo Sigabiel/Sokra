@@ -1,3 +1,5 @@
+import { existsSync, mkdirSync, renameSync } from "node:fs";
+import { join } from "node:path";
 import type { Hono } from "hono";
 import type { PriceCatalog } from "./ai/catalog.ts";
 import { type AiContext, aiContext } from "./ai/run.ts";
@@ -61,6 +63,24 @@ export class Workspaces {
       workspace.catch(() => this.open.delete(userId));
     }
     return workspace;
+  }
+
+  /**
+   * Takes a deleted user's workspace out of use. The folder moves to `<data>/deleted/` rather than
+   * being erased, so a mistaken deletion can still be undone by hand.
+   */
+  async remove(userId: string) {
+    const open = this.open.get(userId);
+    this.open.delete(userId);
+    if (open) {
+      const workspace = await open.catch(() => null);
+      await workspace?.ctx.db.$disconnect();
+    }
+    const dir = workspaceDir(this.shared.dataDir, userId);
+    if (!existsSync(dir)) return;
+    const trash = join(this.shared.dataDir, "deleted");
+    mkdirSync(trash, { recursive: true });
+    renameSync(dir, join(trash, `${userId}-${Date.now()}`));
   }
 
   /** Opens every workspace that exists, so their queued work (ingestion) resumes after a restart. */
