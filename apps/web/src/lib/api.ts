@@ -1,6 +1,9 @@
 import {
+  type AccountDto,
+  type AccountUpdate,
   API_PREFIX,
   type AsideInput,
+  type AuthState,
   type Budget,
   type CardBulkInput,
   type CardDto,
@@ -49,6 +52,7 @@ import {
   type SessionDetail,
   type SessionInput,
   type SessionSummary,
+  type SetupInput,
   type TermInput,
   type TermUpdate,
   type UpdateStatus,
@@ -71,6 +75,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Fired when the server says nobody is signed in (online mode); the auth gate then shows sign-in. */
+export const SIGNED_OUT_EVENT = "sokra:signed-out";
+
 async function request<T>(path: string, init?: { method: string; body?: unknown }): Promise<T> {
   const res = await fetch(`${API_PREFIX}${path}`, {
     method: init?.method ?? "GET",
@@ -79,8 +86,10 @@ async function request<T>(path: string, init?: { method: string; body?: unknown 
     body: init ? JSON.stringify(init.body ?? {}) : undefined,
   });
   if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-    throw new ApiError(path, res.status, body.error, body.message);
+    // Our routes answer { error }, Better Auth's (/auth/…) { code, message }.
+    const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string; message?: string };
+    if (res.status === 401 && !path.startsWith("/auth/")) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+    throw new ApiError(path, res.status, body.error ?? body.code, body.message);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -121,6 +130,17 @@ async function streamEvents(
 
 export const api = {
   health: () => request<HealthResponse>("/health"),
+  authState: () => request<AuthState>("/auth-state"),
+  setup: (body: SetupInput) => request<unknown>("/account/setup", { method: "POST", body }),
+  signIn: (email: string, password: string) =>
+    request<unknown>("/auth/sign-in/email", { method: "POST", body: { email, password, rememberMe: true } }),
+  signOut: () => request<unknown>("/auth/sign-out", { method: "POST" }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<unknown>("/auth/change-password", {
+      method: "POST",
+      body: { currentPassword, newPassword, revokeOtherSessions: true },
+    }),
+  updateAccount: (body: AccountUpdate) => request<AccountDto>("/account", { method: "PATCH", body }),
   updates: () => request<UpdateStatus>("/updates"),
   modules: () => request<ModuleSummary[]>("/modules"),
   module: (id: string) => request<ModuleDetail>(`/modules/${encodeURIComponent(id)}`),

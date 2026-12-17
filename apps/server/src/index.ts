@@ -1,17 +1,14 @@
 import { serve } from "@hono/node-server";
 import { DEFAULT_SERVER_PORT } from "@sokra/shared";
 import { PriceCatalog } from "./ai/catalog.ts";
-import { aiContext } from "./ai/run.ts";
-import { createApp, VERSION } from "./app.ts";
-import { resolveDataDir, resolveWebDir } from "./config.ts";
-import { openData } from "./db.ts";
-import { IngestQueue } from "./ingest/queue.ts";
-import { ensureSearchIndex } from "./ingest/search.ts";
+import { createServer, VERSION } from "./app.ts";
+import { type Access, SetupCode } from "./auth/access.ts";
+import { canSignIn, openAuth } from "./auth/auth.ts";
+import { resolveDataDir, resolvePublicUrl, resolveWebDir, trustsProxy } from "./config.ts";
+import { loadDeviceId } from "./db.ts";
 import { LocalEmbedder } from "./semantic/embedder.ts";
-import { SemanticIndex } from "./semantic/index.ts";
-import { VectorStore } from "./semantic/vectors.ts";
-import { SettingsStore } from "./settings/store.ts";
 import { installKind, UpdateChecker } from "./updates.ts";
+import { localUserId, Workspaces } from "./workspaces.ts";
 
 // A long-running server: a stray rejected promise (e.g. a failed model download inside a library)
 // is logged instead of taking the whole app down, which under Docker would mean a restart loop.
@@ -19,30 +16,37 @@ process.on("unhandledRejection", (reason) => console.error("Unhandled rejection:
 
 const port = Number(process.env.SOKRA_PORT ?? DEFAULT_SERVER_PORT);
 // 127.0.0.1 unless told otherwise. Docker sets 0.0.0.0 inside the container and publishes the port to
-// the host's 127.0.0.1 only.
+// the host's 127.0.0.1 only; a reverse proxy in front makes it reachable at the public address.
 const hostname = process.env.SOKRA_HOST ?? "127.0.0.1";
 const dataDir = resolveDataDir();
-const prices = new PriceCatalog(dataDir);
-const ctx = aiContext(openData(dataDir), new SettingsStore(dataDir), prices);
-void prices.refresh();
-await ensureSearchIndex(ctx.db);
-const embedder = new LocalEmbedder(dataDir);
-ctx.semantic = new SemanticIndex(ctx, embedder, new VectorStore(dataDir, embedder.model, embedder.dims));
-ctx.semantic.start();
-const queue = new IngestQueue(ctx);
-await queue.resume();
+const publicUrl = resolvePublicUrl(dataDir);
+const localUser = localUserId(dataDir);
+const auth = await openAuth({ dataDir, publicUrl }, localUser);
 
-const webDir = resolveWebDir();
+const prices = new PriceCatalog(dataDir);
+void prices.refresh();
+const workspaces = new Workspaces({
+  dataDir,
+  deviceId: loadDeviceId(dataDir),
+  prices,
+  embedder: new LocalEmbedder(dataDir),
+});
+// Every workspace opens now, so ingestion that was cut off by a restart carries on.
+await workspaces.get(localUser);
+await workspaces.openAll();
+
+const access: Access = { auth, publicUrl, localUserId: localUser, workspaces };
+if (publicUrl && !(await canSignIn(auth, localUser))) access.setup = new SetupCode(publicUrl);
+
 const install = installKind();
 const updates = new UpdateChecker(
   VERSION,
   install,
   install !== "dev" && process.env.SOKRA_UPDATE_CHECK !== "0",
 );
-const app = createApp(ctx, queue, undefined, { webDir, updates });
+const app = createServer(access, { webDir: resolveWebDir(), updates, trustProxy: trustsProxy() });
 
-// The server holds API keys and learning data and has no login yet: it must not be reachable from the
-// network. The host guard in security.ts only lets localhost through.
 serve({ fetch: app.fetch, port, hostname }, (info) => {
-  console.log(`Sokra ${VERSION} listening on ${hostname}:${info.port} (data: ${dataDir})`);
+  const mode = publicUrl ? `online at ${publicUrl.origin}, sign-in required` : "local, no sign-in";
+  console.log(`Sokra ${VERSION} listening on ${hostname}:${info.port} (${mode}; data: ${dataDir})`);
 });

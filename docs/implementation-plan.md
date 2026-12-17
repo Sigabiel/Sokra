@@ -76,7 +76,7 @@ docs/                      architecture, design system, mockups, this plan
 
 **Deployment.** Decided 2026-12-15: one Docker image on Docker Hub (single container, data in a `/data` volume, embedding model downloaded into it) and a one-line install script with a `sokra` command (start, update, uninstall). The version lives in the root `package.json`; a merge that raises it tags a release and publishes the image. See [deployment.md](deployment.md).
 
-**Login and users.** Next after deployment: own login with password and OIDC, several users per instance with an admin role, registration open to everyone or by invite codes that admins create and read in the UI. Until then Sokra only answers on localhost.
+**Login and users.** Decided 2026-12-17: Better Auth; local mode without sign-in (local user), online mode with `SOKRA_PUBLIC_URL` behind a reverse proxy; one workspace (own database and API keys) per user. Four PRs: (1) accounts, local user, workspaces, password sign-in online, public address; (2) passkeys; (3) registration by invite code or open, user management, reset links; (4) OIDC providers. Mockups: `docs/mockups/Login.html`, Settings (Account, Users and invites, Sign-in). See architecture.md, Users and sign-in.
 
 **Afterwards (order agreed when we get there):** AI quiz and editing by text and voice; concept extraction, matching across modules, review queue and Konzepte view; local embeddings with `sqlite-vec`; code mode and `ask_knowledge`; Python worker with Marker and formula checks; pre-generated visuals with manifest and Playwright review; more voice adapters (OpenAI Realtime, local cascade); Tauri shell; sync.
 

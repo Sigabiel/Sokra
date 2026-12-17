@@ -298,6 +298,16 @@ English is the source language for code, docs, mockups and interface strings. Th
 | Visuals | Labels come from the visual’s message table; IDs stay language-neutral |
 | Quality | CI checks that every key in `en` exists in every shipped locale; screens are tested with the `de` locale because German strings run about 30 % longer |
 
+## Users and sign-in
+
+Sokra has accounts from the start, even when only one person uses it on their laptop. Decided 2026-12-17 (see [deployment.md](deployment.md) for the setup).
+
+- **Local mode** (no public address): no sign-in. On first start Sokra creates the local user; every request belongs to it.
+- **Online mode** (`SOKRA_PUBLIC_URL` or `sokra config set url`): everyone signs in. A one-time setup turns the local user into the first admin. HTTPS comes from a reverse proxy, never from Sokra.
+- **Library:** [Better Auth](https://better-auth.com) (MIT) with email and password now; passkeys (`@better-auth/passkey`) and OIDC (`genericOAuth`) follow, as do registration by invite code and user management (admin plugin). Its tables live in their own SQLite file `auth.db`, created and updated by Better Auth's own migrations, so the learning schema stays Prisma's. Telemetry is off.
+- **One workspace per user:** every user has a folder `users/<id>/` with their own learning database, blobs, page images, vectors, settings and API keys. There are no global provider keys: each user configures their own providers, models and budget. Request handling picks the user's workspace once (`apps/server/src/app.ts`), and every route below works inside it unchanged, so one user's data can never show up in another's queries. Moving a user's progress to another Sokra later means moving that folder. The shared parts are only the embedding model in memory, the price list and the device ID.
+- Data from before workspaces (Sokra 0.1, one database in the data folder) moves into the local user's folder on first start.
+
 ## Data model and sync preparation
 
 Sync comes later. These rules cost nothing today and make it easy then.

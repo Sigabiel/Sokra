@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useLocaleSettings, useT } from "@/i18n/LocaleProvider.tsx";
 import { isLocale, LANGUAGE_NAMES, type MessageKey, SUPPORTED_LOCALES } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
+import { AccountSection } from "./AccountSection.tsx";
 import { ModelsTable } from "./ModelsSection.tsx";
 import { ProvidersSection } from "./ProvidersSection.tsx";
 import { Section } from "./Section.tsx";
@@ -13,6 +14,7 @@ import { UsageSection } from "./UsageSection.tsx";
 
 /** Section nav as in docs/mockups/Settings.html; sections marked later have no content yet. */
 const NAV: { id: string; label: MessageKey; later?: boolean }[] = [
+  { id: "account", label: "settings.account.title" },
   { id: "providers", label: "settings.providers.title" },
   { id: "usage", label: "settings.usage.title" },
   { id: "semantic", label: "settings.semantic.title" },
@@ -121,6 +123,7 @@ export function SettingsView() {
           ))}
         </nav>
         <div className="flex min-w-0 flex-col gap-14">
+          <AccountSection />
           <ProvidersSection>
             <ModelsTable />
           </ProvidersSection>

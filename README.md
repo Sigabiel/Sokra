@@ -108,7 +108,7 @@ pnpm dev                              # web app on http://localhost:5173, API on
 pnpm --filter @sokra/server db:seed   # optional: example module "Analysis II"
 ```
 
-Open <http://localhost:5173>, connect a provider in **Settings**, and create your first module. Your data (database, files, settings, keys) lives in `~/.sokra`; set `SOKRA_DATA_DIR` to use another folder. The API server only listens on `127.0.0.1`.
+Open <http://localhost:5173>, connect a provider in **Settings**, and create your first module. Your data (database, files, settings, keys) lives in `~/.sokra`, in a workspace folder per user under `users/`; set `SOKRA_DATA_DIR` to use another folder. The API server only listens on `127.0.0.1`; to reach it from other devices, see [Public address and HTTPS](docs/deployment.md#public-address-and-https).
 
 Before you push, run all checks as CI does:
 

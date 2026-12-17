@@ -4,6 +4,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { API_PREFIX, type HealthResponse, type UpdateStatus } from "@sokra/shared";
 import { Hono } from "hono";
 import type { AiContext } from "./ai/run.ts";
+import { type Access, accountRoutes, clientIp, currentUser } from "./auth/access.ts";
 import { ConceptExtractor } from "./concepts/extract.ts";
 import type { IngestQueue } from "./ingest/queue.ts";
 import { cardRoutes } from "./routes/cards.ts";
@@ -13,7 +14,7 @@ import { moduleRoutes } from "./routes/modules.ts";
 import { semanticRoutes } from "./routes/semantic.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
 import { settingsRoutes, usageRoutes } from "./routes/settings.ts";
-import { localOnly } from "./security.ts";
+import { hostGuard } from "./security.ts";
 import { installKind, UpdateChecker } from "./updates.ts";
 
 /**
@@ -24,31 +25,18 @@ export const VERSION: string =
   process.env.SOKRA_VERSION ??
   JSON.parse(readFileSync(join(import.meta.dirname, "../../../package.json"), "utf8")).version;
 
-export interface AppOptions {
-  /** Folder of the built web app (`apps/web/dist`). When set, the server also serves the app. */
-  webDir?: string;
-  /** Checks GitHub for newer releases; by default off, as in tests and dev checkouts. */
-  updates?: UpdateChecker;
-}
-
-/** The API as a Hono app, separate from the Node listener so tests can call it directly. */
-export function createApp(
-  ctx: AiContext,
-  queue: IngestQueue,
-  extractor = new ConceptExtractor(ctx),
-  options: AppOptions = {},
-) {
-  const updates = options.updates ?? new UpdateChecker(VERSION, installKind(), false);
-  const api = new Hono()
-    .use(localOnly)
+/**
+ * One user's API: their modules, material, sessions, cards, concepts, settings and usage, all read
+ * from and written to their own workspace (see workspaces.ts). Mounted under /api.
+ */
+export function workspaceApi(ctx: AiContext, queue: IngestQueue, extractor = new ConceptExtractor(ctx)) {
+  const routes = new Hono()
     // Any change may touch material or concepts: let semantic search catch up (debounced, cheap
     // when nothing changed, because it compares text hashes).
     .use(async (c, next) => {
       await next();
       if (c.req.method !== "GET") ctx.semantic?.schedule();
     })
-    .get("/health", (c) => c.json<HealthResponse>({ status: "ok", version: VERSION }))
-    .get("/updates", async (c) => c.json<UpdateStatus>(await updates.status()))
     .route("/modules", moduleRoutes(ctx, extractor))
     .route("/documents", documentRoutes(ctx, queue))
     .route("/sections", sectionRoutes(ctx))
@@ -59,6 +47,43 @@ export function createApp(
     .route("/settings", settingsRoutes(ctx))
     .route("/semantic", semanticRoutes(ctx))
     .route("/usage", usageRoutes(ctx));
+  return new Hono().route(API_PREFIX, routes);
+}
+
+export interface ServerOptions {
+  /** Folder of the built web app (`apps/web/dist`). When set, the server also serves the app. */
+  webDir?: string;
+  /** Checks GitHub for newer releases; by default off, as in tests and dev checkouts. */
+  updates?: UpdateChecker;
+  /** Behind a reverse proxy: take the client address for rate limits from X-Forwarded-For. */
+  trustProxy?: boolean;
+}
+
+/**
+ * The whole server: guard, health and updates, accounts, then each request handed to the API of the
+ * user it belongs to. Separate from the Node listener so tests can call it directly.
+ */
+export function createServer(access: Access, options: ServerOptions = {}) {
+  const updates = options.updates ?? new UpdateChecker(VERSION, installKind(), false);
+  const api = new Hono<{ Variables: { userId: string } }>()
+    .use(hostGuard(access.publicUrl ? [access.publicUrl.hostname.toLowerCase()] : []))
+    .get("/health", (c) => c.json<HealthResponse>({ status: "ok", version: VERSION }))
+    .route(
+      "/",
+      accountRoutes(access, (c) => clientIp(c, options.trustProxy ?? false)),
+    )
+    // Everything below needs a user: in local mode always the local user, online the signed-in one.
+    .use(async (c, next) => {
+      const user = await currentUser(access, c.req.raw.headers);
+      if (!user) return c.json({ error: "unauthorized" }, 401);
+      c.set("userId", user.id);
+      await next();
+    })
+    .get("/updates", async (c) => c.json<UpdateStatus>(await updates.status()))
+    .all("*", async (c) => {
+      const workspace = await access.workspaces.get(c.get("userId"));
+      return workspace.api.fetch(c.req.raw, c.env);
+    });
 
   const app = new Hono().route(API_PREFIX, api);
   const webDir = options.webDir;
@@ -74,4 +99,23 @@ export function createApp(
       );
   }
   return app;
+}
+
+/**
+ * A server for one workspace with no accounts, as in local mode: what most tests need.
+ */
+export function createApp(
+  ctx: AiContext,
+  queue: IngestQueue,
+  extractor = new ConceptExtractor(ctx),
+  options: ServerOptions = {},
+) {
+  const api = workspaceApi(ctx, queue, extractor);
+  const access: Access = {
+    auth: null,
+    publicUrl: null,
+    localUserId: "local",
+    workspaces: { get: async () => ({ api }) },
+  };
+  return createServer(access, options);
 }
