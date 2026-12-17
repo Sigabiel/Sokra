@@ -6,10 +6,12 @@ import { Hono } from "hono";
 import type { AiContext } from "./ai/run.ts";
 import { ConceptExtractor } from "./concepts/extract.ts";
 import type { IngestQueue } from "./ingest/queue.ts";
+import { Reminders } from "./push/reminders.ts";
 import { cardRoutes } from "./routes/cards.ts";
 import { conceptRoutes } from "./routes/concepts.ts";
 import { documentRoutes, searchRoutes, sectionRoutes } from "./routes/documents.ts";
 import { moduleRoutes } from "./routes/modules.ts";
+import { pushRoutes } from "./routes/push.ts";
 import { semanticRoutes } from "./routes/semantic.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
 import { settingsRoutes, usageRoutes } from "./routes/settings.ts";
@@ -29,6 +31,8 @@ export interface AppOptions {
   webDir?: string;
   /** Checks GitHub for newer releases; by default off, as in tests and dev checkouts. */
   updates?: UpdateChecker;
+  /** Reminder notifications; by default without the timer, which index.ts starts. */
+  reminders?: Reminders;
 }
 
 /** The API as a Hono app, separate from the Node listener so tests can call it directly. */
@@ -39,6 +43,7 @@ export function createApp(
   options: AppOptions = {},
 ) {
   const updates = options.updates ?? new UpdateChecker(VERSION, installKind(), false);
+  const reminders = options.reminders ?? new Reminders(ctx);
   const api = new Hono()
     .use(localOnly)
     // Any change may touch material or concepts: let semantic search catch up (debounced, cheap
@@ -58,7 +63,8 @@ export function createApp(
     .route("/concepts", conceptRoutes(ctx))
     .route("/settings", settingsRoutes(ctx))
     .route("/semantic", semanticRoutes(ctx))
-    .route("/usage", usageRoutes(ctx));
+    .route("/usage", usageRoutes(ctx))
+    .route("/push", pushRoutes(ctx, reminders));
 
   const app = new Hono().route(API_PREFIX, api);
   const webDir = options.webDir;

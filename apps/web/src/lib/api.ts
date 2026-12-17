@@ -40,6 +40,8 @@ import {
   type ProviderId,
   type ProviderStatus,
   type ProviderUpdate,
+  type PushConfig,
+  type PushSubscribeInput,
   type ReviewInput,
   type ReviewQueue,
   type RewindInput,
@@ -122,6 +124,13 @@ async function streamEvents(
 export const api = {
   health: () => request<HealthResponse>("/health"),
   updates: () => request<UpdateStatus>("/updates"),
+  push: () => request<PushConfig>("/push"),
+  setReminderTime: (time: string) => request<PushConfig>("/push/time", { method: "PUT", body: { time } }),
+  subscribePush: (input: PushSubscribeInput) =>
+    request<PushConfig>("/push/subscriptions", { method: "POST", body: input }),
+  unsubscribePush: (endpoint: string) =>
+    request<PushConfig>("/push/subscriptions/remove", { method: "POST", body: { endpoint } }),
+  testPush: (endpoint: string) => request<{ ok: true }>("/push/test", { method: "POST", body: { endpoint } }),
   modules: () => request<ModuleSummary[]>("/modules"),
   module: (id: string) => request<ModuleDetail>(`/modules/${encodeURIComponent(id)}`),
   createModule: (body: ModuleInput) => request<ModuleDetail>("/modules", { method: "POST", body }),

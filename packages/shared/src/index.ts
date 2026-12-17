@@ -28,3 +28,34 @@ export interface UpdateStatus {
   url: string | null;
   install: InstallKind;
 }
+
+/** A browser's push subscription, as `PushSubscription.toJSON()` returns it. */
+export interface PushSubscriptionJson {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+/** Reminder settings and the server's public VAPID key, which browsers need to subscribe. */
+export interface PushConfig {
+  publicKey: string;
+  /** Local time of the daily reminder on each device, "HH:MM" (24 h). */
+  time: string;
+  /** Number of devices that receive reminders. */
+  devices: number;
+}
+
+export interface PushSubscribeInput {
+  subscription: PushSubscriptionJson;
+  /** IANA time zone of the device, so the reminder comes at its local time ("Europe/Berlin"). */
+  timeZone: string;
+}
+
+/** What the service worker shows; the server writes it in the app language. */
+export interface PushMessage {
+  title: string;
+  body: string;
+  /** Path the app opens when the notification is clicked. */
+  url: string;
+  /** Notifications with the same tag replace each other instead of piling up. */
+  tag: string;
+}

@@ -63,6 +63,10 @@ Pending database migrations are applied on every start. The image is distroless 
 
 Environment variables of the image: `SOKRA_DATA_DIR=/data`, `SOKRA_HOST=0.0.0.0` (inside the container only; the `-p 127.0.0.1:` mapping keeps it local), `SOKRA_PORT=8787`, `SOKRA_WEB_DIR` (the built web app).
 
+## Installing the app and reminders
+
+Sokra can be installed from the browser as an app and send a daily reminder when cards are due (Settings, App and reminders; details in `docs/architecture.md`). Both need a secure address: `http://localhost:8787` counts, so a local install and an SSH tunnel work; a plain `http://` address on the network does not. Reminders are sent by the server through the browser's push service, so it needs outbound HTTPS to it (for Chrome `fcm.googleapis.com`, Firefox `updates.push.services.mozilla.com`, Safari `*.push.apple.com`), and Sokra must be running at reminder time. The VAPID key pair and the subscribed devices are in `push.json` in the data folder; deleting it makes every device turn reminders on again. `SOKRA_VAPID_SUBJECT` (a `mailto:` or `https:` URL) sets the contact the push services see; it defaults to the project page.
+
 ## Versions and releases
 
 The version lives in the root `package.json`. To release, raise it in a PR; when that is merged to main, `.github/workflows/release.yml` sees a version without a tag, creates the tag `vX.Y.Z` and a GitHub release with generated notes, and publishes the Docker image. `sokra update` installs the latest GitHub release; before the first release it falls back to main. `/api/health` reports the running version.

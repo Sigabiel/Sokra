@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useLocaleSettings, useT } from "@/i18n/LocaleProvider.tsx";
 import { isLocale, LANGUAGE_NAMES, type MessageKey, SUPPORTED_LOCALES } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
+import { AppSection } from "./AppSection.tsx";
 import { ModelsTable } from "./ModelsSection.tsx";
 import { ProvidersSection } from "./ProvidersSection.tsx";
 import { Section } from "./Section.tsx";
@@ -18,6 +19,7 @@ const NAV: { id: string; label: MessageKey; later?: boolean }[] = [
   { id: "semantic", label: "settings.semantic.title" },
   { id: "srs", label: "settings.srs.title", later: true },
   { id: "language", label: "settings.language.title" },
+  { id: "app", label: "settings.app.title" },
   { id: "sync", label: "settings.sync.title", later: true },
 ];
 
@@ -130,6 +132,7 @@ export function SettingsView() {
             {null}
           </Section>
           <LanguageSection />
+          <AppSection />
         </div>
       </div>
     </div>

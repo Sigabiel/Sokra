@@ -7,6 +7,7 @@ import { resolveDataDir, resolveWebDir } from "./config.ts";
 import { openData } from "./db.ts";
 import { IngestQueue } from "./ingest/queue.ts";
 import { ensureSearchIndex } from "./ingest/search.ts";
+import { Reminders } from "./push/reminders.ts";
 import { LocalEmbedder } from "./semantic/embedder.ts";
 import { SemanticIndex } from "./semantic/index.ts";
 import { VectorStore } from "./semantic/vectors.ts";
@@ -39,7 +40,9 @@ const updates = new UpdateChecker(
   install,
   install !== "dev" && process.env.SOKRA_UPDATE_CHECK !== "0",
 );
-const app = createApp(ctx, queue, undefined, { webDir, updates });
+const reminders = new Reminders(ctx);
+reminders.start();
+const app = createApp(ctx, queue, undefined, { webDir, updates, reminders });
 
 // The server holds API keys and learning data and has no login yet: it must not be reachable from the
 // network. The host guard in security.ts only lets localhost through.
