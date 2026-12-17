@@ -50,30 +50,35 @@ export function ReviewView() {
   const review = useMutation({
     mutationFn: (v: { card: ReviewCard; rating: Rating; durationMs: number }) =>
       api.reviewCard(v.card.id, { rating: v.rating, durationMs: v.durationMs }),
-    onSuccess: async () => {
+    onSuccess: () => {
       setDone((d) => d + 1);
       setRevealed(false);
       setIndex((i) => i + 1);
       shownAt.current = Date.now();
       void queryClient.invalidateQueries({ queryKey: ["cards", "overview"] });
-      // Did this rating reach today's goal? Then the streak moment takes over the review for a moment.
-      const before = lastStreak.current;
-      const after = await queryClient.fetchQuery({ queryKey: STREAK_KEY, queryFn: api.streak, staleTime: 0 });
-      lastStreak.current = after;
-      if (before?.goal.state === "open" && after.goal.state === "done") {
-        const milestone = after.milestones.find((m) => m.reachedOn === after.today)?.days ?? null;
-        setMoment({
-          from: before.current,
-          to: after.current,
-          freezeEarned: after.freezes.lastEarned === after.today,
-          milestone,
-        });
-        if (milestone && !seen(`milestone-${milestone}-${after.today}`)) {
-          window.setTimeout(() => setMilestoneOpen(true), animate ? 2600 : 0);
-        }
-      }
+      // Not awaited: the next card must take keys and clicks while the streak is checked.
+      void checkGoal();
     },
   });
+
+  // Did this rating reach today's goal? Then the streak moment takes over the review for a moment.
+  const checkGoal = async () => {
+    const before = lastStreak.current;
+    const after = await queryClient.fetchQuery({ queryKey: STREAK_KEY, queryFn: api.streak, staleTime: 0 });
+    lastStreak.current = after;
+    if (before?.goal.state === "open" && after.goal.state === "done") {
+      const milestone = after.milestones.find((m) => m.reachedOn === after.today)?.days ?? null;
+      setMoment({
+        from: before.current,
+        to: after.current,
+        freezeEarned: after.freezes.lastEarned === after.today,
+        milestone,
+      });
+      if (milestone && !seen(`milestone-${milestone}-${after.today}`)) {
+        window.setTimeout(() => setMilestoneOpen(true), animate ? 2600 : 0);
+      }
+    }
+  };
 
   const rate = useCallback(
     (rating: Rating) => {
@@ -95,20 +100,32 @@ export function ReviewView() {
   keys.current = { revealed, card: moment ? undefined : card, rate };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable]")) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")
+      )
+        return;
       const now = keys.current;
-      if (e.key === " " || e.key === "Enter") {
-        if (!now.revealed && now.card) {
-          e.preventDefault();
-          setRevealed(true);
-        }
+      if (!now.card) return;
+      // e.code first: it is the same on every keyboard layout and for the number pad.
+      const onControl = e.target instanceof HTMLElement && e.target.closest("button, a, [role='button']");
+      if (e.code === "Space" || e.key === " " || (e.key === "Enter" && !onControl)) {
+        // Also when a button has focus: Space reveals or does nothing, it never clicks that button.
+        e.preventDefault();
+        if (!now.revealed) setRevealed(true);
         return;
       }
-      const rating = RATINGS[Number(e.key) - 1];
-      if (rating) now.rate(rating);
+      const digit = /^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1] ?? (/^[1-4]$/.test(e.key) ? e.key : null);
+      const rating = digit ? RATINGS[Number(digit) - 1] : undefined;
+      if (rating && now.revealed) {
+        e.preventDefault();
+        now.rate(rating);
+      }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Capture phase: a component that stops the event on the way up cannot swallow the shortcut.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
   const again = async () => {
