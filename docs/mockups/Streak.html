@@ -58,6 +58,14 @@ h1{margin:0;font:var(--text-title);font-size:28px;line-height:34px;font-weight:6
 .dot.missed{background:var(--surface-sunken)}
 .dot.future{border:1.5px solid var(--line)}
 .dot.pending{border:2px dashed var(--streak);}
+.dot.progress{background:conic-gradient(var(--streak) calc(var(--p,40)*1%),var(--line) 0);}
+.dot.progress::before{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--surface-raised)}
+.dot.progress > span{position:relative;font-size:11px;font-weight:600;color:var(--streak-ink)}
+.goal{display:flex;align-items:center;gap:0;border:1px solid var(--line-strong);border-radius:var(--radius-md);overflow:hidden;width:max-content}
+.goal button{font:inherit;width:36px;height:36px;border:0;background:var(--surface-raised);font-size:18px;color:var(--ink)}
+.goal span{min-width:56px;text-align:center;font-weight:600;border-left:1px solid var(--line);border-right:1px solid var(--line);line-height:36px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:16px 0;border-top:1px solid var(--line)}
+.tog{width:36px;height:20px;border-radius:10px;background:var(--accent);position:relative;flex:0 0 auto}.tog::after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
 .dot.ring::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--streak)}
 .inv{display:flex;flex-direction:column;gap:8px;min-width:220px}
 .slots{display:flex;gap:8px;align-items:center}
@@ -198,7 +206,7 @@ const I={
 /* ---------- Building blocks ---------- */
 const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 function dayDot(state,cls=""){
-  const inner={lit:flame(22,"lit"),auto:flame(22,"auto"),frozen:snow(20),missed:"",future:"",pending:""}[state]??"";
+  const inner={lit:flame(22,"lit"),auto:flame(22,"auto"),frozen:snow(20),missed:"",future:"",pending:"",progress:"<span>8/20</span>"}[state]??"";
   return `<div class="dot ${state} ${cls}">${inner}</div>`;
 }
 function week(states,todayIdx,opts={}){
@@ -238,8 +246,8 @@ function sideStreak(n,fz){
 const SCREENS={
 hub(){
   return header("Hi Ben, 42 cards are waiting today",12,1)+
-  streakCard({n:12,best:31,states:["lit","lit","lit","pending","future","future","future"],today:3,have:1,of:2,left:2,pct:86,
-    note:`<div class="notice auto" style="margin:16px 24px 0">${flame(18,"lit")}<span>Review today’s 42 due cards to make it <b>13 days</b>.</span></div>`})+
+  streakCard({n:12,best:31,states:["lit","lit","lit","progress","future","future","future"],today:3,have:1,of:2,left:2,pct:86,
+    note:`<div class="notice auto" style="margin:16px 24px 0">${flame(18,"lit")}<span><b>8 of 20 cards</b> for today’s goal. 12 more make it <b>13 days</b>.</span><div class="bar" style="flex:0 0 200px;margin-left:auto;background:#fff"><i style="width:40%;background:linear-gradient(90deg,var(--streak-tip),var(--streak))"></i></div></div>`})+
   stats()+cont();
 },
 popover(){
@@ -253,29 +261,29 @@ noDue(){
 },
 review(){
   return `<div class="done">
-  <div class="small muted">Review · Analysis II, Machine Learning · 42 of 42</div>
+  <div class="small muted">Review · Analysis II, Machine Learning · 20 of 42</div>
   <div class="panel done-card" style="box-shadow:var(--shadow-card)">
-    <div style="display:flex;align-items:center;gap:10px;color:var(--rate-good);font-weight:600">${I.check}<span>Today’s cards are done</span></div>
-    <div class="small muted">42 cards · 18 min · 88 % Good or Easy</div>
+    <div style="display:flex;align-items:center;gap:10px;color:var(--rate-good);font-weight:600">${I.check}<span>Daily goal reached</span></div>
+    <div class="small muted">20 cards · 9 min · 22 more due today</div>
     <div class="flame-stage"><div class="glow"></div>${flame(104,"lit")}</div>
     <div class="counter"><span class="roll num"><span>13</span></span><span style="font-size:20px;font-weight:600;color:var(--ink-muted)">day streak</span></div>
     ${week(["lit","lit","lit","lit","future","future","future"],3,{dot:(s,i)=>dayDot(s,i===3?"ring":"")})}
     <div class="next">${crystal(22,"full")}<div class="bar"><i style="width:93%"></i></div><span>Next freeze in 1 day</span></div>
   </div>
-  <div style="display:flex;gap:12px;justify-content:center"><a class="btn" href="#">Back to hub</a><a class="btn p" href="#">Continue learning ${I.arrow}</a></div>
+  <div style="display:flex;gap:12px;justify-content:center"><a class="btn" href="#">Back to hub</a><a class="btn p" href="#">Keep reviewing · 22 left ${I.arrow}</a></div>
   </div>`;
 },
 freezeEarned(){
   return `<div class="done">
-  <div class="small muted">Review · Analysis II · 18 of 18</div>
+  <div class="small muted">Review · Analysis II · 20 of 31</div>
   <div class="panel done-card" style="box-shadow:var(--shadow-card)">
-    <div style="display:flex;align-items:center;gap:10px;color:var(--rate-good);font-weight:600">${I.check}<span>Today’s cards are done</span></div>
+    <div style="display:flex;align-items:center;gap:10px;color:var(--rate-good);font-weight:600">${I.check}<span>Daily goal reached</span></div>
     <div class="counter" style="margin-top:4px">${flame(40,"lit")}<span class="roll num" style="font-size:44px;height:44px;line-height:44px"><span>14</span></span><span style="font-size:18px;font-weight:600;color:var(--ink-muted)">day streak</span></div>
     <div class="flame-stage" style="width:150px;height:150px"><div class="glow" style="background:radial-gradient(circle,rgba(116,192,252,.45),rgba(28,126,214,0) 70%)"></div>${crystal(104,"full")}</div>
     <div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:22px;line-height:28px;font-weight:600">Streak freeze earned</span><span class="muted">It covers one day you miss, automatically. You now hold 2 of 2.</span></div>
     <div class="slots" style="justify-content:center">${crystal(34)}${crystal(34)}</div>
   </div>
-  <div style="display:flex;gap:12px;justify-content:center"><a class="btn" href="#">Back to hub</a><a class="btn p" href="#">Continue learning ${I.arrow}</a></div>
+  <div style="display:flex;gap:12px;justify-content:center"><a class="btn" href="#">Back to hub</a><a class="btn p" href="#">Keep reviewing · 11 left ${I.arrow}</a></div>
   </div>`;
 },
 freezeUsed(){
@@ -289,6 +297,16 @@ lost(){
   streakCard({n:0,best:31,flameState:"ember",cap:"Your 23-day streak ended on Tuesday",states:["lit","missed","missed","pending","future","future","future"],today:3,have:0,of:2,left:14,pct:0,
     note:`<div class="notice lost" style="margin:16px 24px 0">${I.moon}<span>Two days were missed and there was no streak freeze left. Review today’s cards to start a new streak; your best is still 31 days.</span></div>`})+
   stats(37)+cont();
+},
+settings(){
+  return `<header><p style="margin:0;font:var(--text-small);color:var(--ink-muted)">Settings</p><h1>Learning</h1></header>
+  <section class="panel" style="padding:8px 24px 8px;max-width:760px">
+   <div class="row" style="border-top:0"><div style="display:flex;flex-direction:column;gap:2px"><b>Daily goal</b><span class="small muted">Cards to review per day to keep your streak. When fewer cards are due, reviewing all of them counts.</span></div>
+     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><div class="goal"><button>−</button><span class="num">20</span><button>+</button></div><span class="small muted">cards per day</span></div></div>
+   <div class="row"><div style="display:flex;flex-direction:column;gap:2px"><b>Show streak</b><span class="small muted">Flame in the sidebar and the streak card in the hub.</span></div><span class="tog"></span></div>
+   <div class="row"><div style="display:flex;flex-direction:column;gap:2px"><b>Streak animations</b><span class="small muted">Flame, counter and freeze animations. Off when your system asks for reduced motion.</span></div><span class="tog"></span></div>
+   <div class="row"><div style="display:flex;flex-direction:column;gap:2px"><b>Streak freezes</b><span class="small muted">One for every 14 days of streak, up to 2. A freeze covers a missed day automatically.</span></div><span style="display:flex;gap:6px;align-items:center">${crystal(26)}${crystal(26,"empty")}<span class="small muted">1 of 2</span></span></div>
+  </section>`;
 },
 icons(){
   const t=(title,ic,desc)=>`<div class="panel tile"><div class="ic">${ic}</div><b>${title}</b><span class="small muted">${desc}</span></div>`;
@@ -322,9 +340,9 @@ function popover(){
   <div class="kv"><div><span class="small muted">Current</span><b class="num">12</b></div><div><span class="small muted">Best</span><b class="num">31</b></div><div><span class="small muted">Freezes</span><b class="num" style="display:flex;align-items:center;gap:6px">1 of 2</b></div></div>
   <div style="display:flex;justify-content:space-between;align-items:center"><b>December 2026</b><span class="small muted">‹ ›</span></div>
   <div class="cal">${["Mo","Tu","We","Th","Fr","Sa","Su"].map(h=>`<span class="h">${h}</span>`).join("")}${cells}</div>
-  <div class="legend"><span>${flame(14)}Reviewed</span><span>${flame(14,"auto")}No cards due</span><span>${snow(13)}Freeze</span><span><i style="width:12px;height:12px;border-radius:3px;background:var(--surface-sunken)"></i>Missed</span></div>
+  <div class="legend"><span>${flame(14)}Goal reached</span><span>${flame(14,"auto")}No cards due</span><span>${snow(13)}Freeze</span><span><i style="width:12px;height:12px;border-radius:3px;background:var(--surface-sunken)"></i>Missed</span></div>
   <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:6px" class="small">
-    <span>A day counts once every card due that day is reviewed. Days without due cards count on their own.</span>
+    <span>A day counts once you reach your daily goal of 20 cards, or review every due card when fewer are due. Days without due cards count on their own.</span>
     <span>Every 14 days of streak earn a streak freeze; you can hold two. A freeze covers a missed day automatically.</span>
   </div></div>`;
 }
@@ -336,31 +354,31 @@ review(){
   const sparks=[...Array(10)].map((_,i)=>`<i class="spark" style="--a:${i*36+8}deg;animation:sparkOut 900ms var(--ease-out) ${1500+(i%3)*40}ms;${i%2?"background:var(--streak);width:5px;height:5px;margin:-2.5px":""}"></i>`).join("");
   return `<div style="position:relative">
   <div class="done" style="position:absolute;inset:0;animation:fadeOut 200ms linear 700ms">
-    <div class="small muted">Review · Machine Learning · Card 42 of 42</div>
+    <div class="small muted">Review · Machine Learning · Card 20 of 42</div>
     <div class="panel" style="padding:32px 40px;box-shadow:var(--shadow-card);animation:cardOut 420ms var(--ease-in-out) 520ms"><div class="chip">Bias–variance trade-off</div><p style="font-family:var(--font-serif);font-size:24px;line-height:32px;margin:16px 0">Why does a high-degree polynomial overfit small data sets?</p><div style="border-top:1px solid var(--line);padding-top:12px;font-family:var(--font-serif);font-size:17px;line-height:26px">It has low bias but high variance: it fits the noise of the few points instead of the trend.</div></div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">${[["Again","rate-again","< 1 min"],["Hard","rate-hard","6 min"],["Good","rate-good","2 days"],["Easy","rate-easy","5 days"]].map(([l,c,t],i)=>`<div class="panel" style="padding:12px;text-align:center;${i==2?"animation:press 260ms ease 300ms;border-color:var(--rate-good);":""}"><b style="color:var(--${c})">${l}</b><div class="small muted">${i+1} · ${t}</div></div>`).join("")}</div>
   </div>
   <div class="done">
-  <div class="small muted" style="animation:fadeUp 300ms var(--ease-out) 850ms">Review · Analysis II, Machine Learning · 42 of 42</div>
+  <div class="small muted" style="animation:fadeUp 300ms var(--ease-out) 850ms">Review · Analysis II, Machine Learning · 20 of 42</div>
   <div class="panel done-card" style="box-shadow:var(--shadow-card);animation:rise 520ms var(--ease-out) 850ms">
-    <div style="display:flex;align-items:center;gap:10px;color:var(--rate-good);font-weight:600;animation:fadeUp 300ms var(--ease-out) 1000ms">${I.check}<span>Today’s cards are done</span></div>
-    <div class="small muted" style="animation:fadeUp 300ms var(--ease-out) 1060ms">42 cards · 18 min · 88 % Good or Easy</div>
+    <div style="display:flex;align-items:center;gap:10px;color:var(--rate-good);font-weight:600;animation:fadeUp 300ms var(--ease-out) 1000ms">${I.check}<span>Daily goal reached</span></div>
+    <div class="small muted" style="animation:fadeUp 300ms var(--ease-out) 1060ms">20 cards · 9 min · 22 more due today</div>
     <div class="flame-stage"><div class="glow" style="animation:glowIn 700ms var(--ease-out) 1500ms"></div>${sparks}
       <div style="animation:ignite 900ms var(--ease-out) 1100ms;transform-origin:50% 90%;display:flex"><div style="animation:flicker 1400ms ease-in-out 2000ms 3;transform-origin:50% 90%;display:flex">${flame(104,"lit")}</div></div></div>
     <div class="counter"><span class="roll num"><span style="display:block;animation:rollUp 520ms var(--pop) 1650ms"><span>12</span><span>13</span></span></span><span style="font-size:20px;font-weight:600;color:var(--ink-muted)">day streak</span></div>
     ${week(["lit","lit","lit","pending","future","future","future"],3,{dot:(s,i)=>i===3?`<div class="dot pending" style="position:relative"><div style="position:absolute;inset:-2px;border-radius:50%;background:var(--streak-soft);display:flex;align-items:center;justify-content:center;animation:popIn 480ms var(--pop) 1900ms">${flame(22)}</div><div style="position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--streak);animation:ringPulse 700ms var(--ease-out) 2050ms;opacity:0"></div></div>`:dayDot(s)})}
     <div class="next" style="animation:fadeUp 300ms var(--ease-out) 2200ms">${crystal(22,"full")}<div class="bar"><i style="--from:86%;--to:93%;animation:fill 600ms var(--ease-out) 2400ms"></i></div><span>Next freeze in 1 day</span></div>
   </div>
-  <div style="display:flex;gap:12px;justify-content:center;animation:fadeUp 300ms var(--ease-out) 2500ms"><a class="btn" href="#">Back to hub</a><a class="btn p" href="#">Continue learning ${I.arrow}</a></div>
+  <div style="display:flex;gap:12px;justify-content:center;animation:fadeUp 300ms var(--ease-out) 2500ms"><a class="btn" href="#">Back to hub</a><a class="btn p" href="#">Keep reviewing · 22 left ${I.arrow}</a></div>
   </div></div>`;
 },
 // 2. Day 14: counter rolls, bar fills to the end, an ice crystal forms and flies into the second slot.
 freezeEarned(){
   const shards=[...Array(8)].map((_,i)=>`<i class="spark" style="--a:${i*45}deg;background:var(--freeze-light);animation:sparkOut 800ms var(--ease-out) ${2500}ms"></i>`).join("");
   return `<div class="done">
-  <div class="small muted">Review · Analysis II · 18 of 18</div>
+  <div class="small muted">Review · Analysis II · 20 of 31</div>
   <div class="panel done-card" style="box-shadow:var(--shadow-card);min-height:520px;box-sizing:border-box">
-    <div style="display:flex;align-items:center;gap:10px;color:var(--rate-good);font-weight:600">${I.check}<span>Today’s cards are done</span></div>
+    <div style="display:flex;align-items:center;gap:10px;color:var(--rate-good);font-weight:600">${I.check}<span>Daily goal reached</span></div>
     <div class="counter" style="margin-top:4px">${flame(40,"lit")}<span class="roll num" style="font-size:44px;height:44px;line-height:44px"><span style="display:block;animation:rollUp 480ms var(--pop) 300ms;--h:44px"><span style="height:44px">13</span><span style="height:44px">14</span></span></span><span style="font-size:18px;font-weight:600;color:var(--ink-muted)">day streak</span></div>
     <div class="next" style="max-width:360px;animation:fadeOut 250ms linear 1600ms forwards">${crystal(22,"full")}<div class="bar"><i style="--from:93%;--to:100%;animation:fill 500ms var(--ease-out) 800ms"></i></div><span>14 of 14</span></div>
     <div class="flame-stage" style="width:150px;height:150px;margin-top:-30px">
@@ -410,8 +428,9 @@ if(q.get("a")){
 }else{
   main.innerHTML=SCREENS[q.get("s")||"hub"]();
 }
-const st={hub:[12,1],popover:[12,1],noDue:[13,1],review:[13,1],freezeEarned:[14,2],freezeUsed:[23,0],lost:[0,0],icons:[12,1]};
+const st={settings:[12,1],hub:[12,1],popover:[12,1],noDue:[13,1],review:[13,1],freezeEarned:[14,2],freezeUsed:[23,0],lost:[0,0],icons:[12,1]};
 const key=q.get("a")||q.get("s")||"hub";
+if(key==="settings"){document.querySelector(".nav.on").classList.remove("on");document.querySelector('a[href="Settings.html"]').classList.add("on");}
 side.outerHTML=sideStreak(...(st[key]||[12,1]));
 </script>
 <style>@keyframes grow{to{grid-template-rows:1fr}}</style>
