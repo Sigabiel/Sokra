@@ -6,11 +6,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { Markdown } from "@/components/Markdown.tsx";
 import { Placeholder } from "@/components/Page.tsx";
+import { type GoalMoment, GoalReached, MilestoneDialog } from "@/components/streak/Celebrations.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
+import { markSeen, STREAK_KEY, seen, useStreak, useStreakSettings } from "@/hooks/useStreak.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { staggerIndex } from "@/lib/motion.ts";
+import { burst, celebrationsOn } from "@/lib/particles.ts";
 import { cn } from "@/lib/utils.ts";
 import { ConceptChip, formatInterval, RATING_STYLE } from "./shared.tsx";
 
@@ -24,6 +27,13 @@ export function ReviewView() {
   const [revealed, setRevealed] = useState(false);
   const [done, setDone] = useState(0);
   const shownAt = useRef(Date.now());
+  const startedAt = useRef(Date.now());
+  const animate = celebrationsOn(useStreakSettings().animations);
+  const streak = useStreak();
+  const lastStreak = useRef(streak.data);
+  if (!lastStreak.current && streak.data) lastStreak.current = streak.data;
+  const [moment, setMoment] = useState<GoalMoment | null>(null);
+  const [milestoneOpen, setMilestoneOpen] = useState(false);
   const queue = useQuery({
     queryKey: ["cards", "queue", moduleId ?? null],
     queryFn: () => api.reviewQueue(moduleId),
@@ -40,27 +50,49 @@ export function ReviewView() {
   const review = useMutation({
     mutationFn: (v: { card: ReviewCard; rating: Rating; durationMs: number }) =>
       api.reviewCard(v.card.id, { rating: v.rating, durationMs: v.durationMs }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setDone((d) => d + 1);
       setRevealed(false);
       setIndex((i) => i + 1);
       shownAt.current = Date.now();
       void queryClient.invalidateQueries({ queryKey: ["cards", "overview"] });
+      // Did this rating reach today's goal? Then the streak moment takes over the review for a moment.
+      const before = lastStreak.current;
+      const after = await queryClient.fetchQuery({ queryKey: STREAK_KEY, queryFn: api.streak, staleTime: 0 });
+      lastStreak.current = after;
+      if (before?.goal.state === "open" && after.goal.state === "done") {
+        const milestone = after.milestones.find((m) => m.reachedOn === after.today)?.days ?? null;
+        setMoment({
+          from: before.current,
+          to: after.current,
+          freezeEarned: after.freezes.lastEarned === after.today,
+          milestone,
+        });
+        if (milestone && !seen(`milestone-${milestone}-${after.today}`)) {
+          window.setTimeout(() => setMilestoneOpen(true), animate ? 2600 : 0);
+        }
+      }
     },
   });
 
   const rate = useCallback(
     (rating: Rating) => {
       if (!card || !revealed || review.isPending) return;
+      const button = document.querySelector(`[data-rating="${rating}"]`);
+      if (animate && rating === "easy" && button)
+        burst(button, [
+          { type: "spark", n: 12, dist: 60, gravity: 18, palette: "easy" },
+          { type: "glint", n: 3, delay: 40, spread: 200, dist: 34, palette: "easy" },
+        ]);
       review.mutate({ card, rating, durationMs: Math.min(Date.now() - shownAt.current, 3_600_000) });
     },
-    [card, revealed, review],
+    [card, revealed, review, animate],
   );
 
   // One listener for the whole review, reading the latest state from a ref: a listener that is
   // re-attached after every render can miss a key pressed right after the card appears.
-  const keys = useRef({ revealed, card, rate });
-  keys.current = { revealed, card, rate };
+  const keys = useRef({ revealed, card: moment ? undefined : card, rate });
+  keys.current = { revealed, card: moment ? undefined : card, rate };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable]")) return;
@@ -103,13 +135,13 @@ export function ReviewView() {
           <SidebarTrigger className="-ml-2 md:hidden" />
           <h1 className="type-body font-semibold">{t("review.title")}</h1>
           {scope && <span className="text-muted-foreground">· {scope}</span>}
-          {card && (
+          {card && !moment && (
             <span className="text-muted-foreground">
               · {t("review.progress", { current: index + 1, total })}
             </span>
           )}
           <span className="flex-1" />
-          {card && <TalkAboutCard card={card} />}
+          {card && !moment && <TalkAboutCard card={card} />}
           <Button asChild variant="ghost" size="sm">
             <Link to="/flashcards/edit" search={moduleId ? { moduleId } : {}}>
               {t("view.flashcards.edit")}
@@ -118,14 +150,43 @@ export function ReviewView() {
         </div>
         <div className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
           <div
-            className="h-full rounded-full bg-primary transition-all"
+            className="relative h-full overflow-hidden rounded-full bg-primary transition-all"
             style={{ width: `${total ? (index / total) * 100 : 0}%` }}
-          />
+          >
+            {animate && done > 0 && (
+              <span
+                key={done}
+                className="absolute inset-y-0 w-10 animate-sweep bg-gradient-to-r from-transparent via-white/90 to-transparent"
+              />
+            )}
+          </div>
         </div>
       </header>
 
       {queue.isPending && <p className="text-muted-foreground">{t("common.loading")}</p>}
-      {finished && (
+      {moment && streak.data && (
+        <GoalReached
+          streak={streak.data}
+          moment={moment}
+          reviewed={done}
+          minutes={Math.max(1, Math.round((Date.now() - startedAt.current) / 60000))}
+          left={total - index}
+          animate={animate}
+          onContinue={() => setMoment(null)}
+        />
+      )}
+      {milestoneOpen && moment?.milestone && streak.data && (
+        <MilestoneDialog
+          days={moment.milestone}
+          streak={streak.data}
+          animate={animate}
+          onClose={() => {
+            markSeen(`milestone-${moment.milestone}-${streak.data?.today}`);
+            setMilestoneOpen(false);
+          }}
+        />
+      )}
+      {finished && !moment && (
         <Finished
           reviewed={done}
           dueNow={queue.isFetching ? 0 : (queue.data?.cards.length ?? 0)}
@@ -134,7 +195,7 @@ export function ReviewView() {
           checking={queue.isFetching}
         />
       )}
-      {card && (
+      {card && !moment && (
         <>
           <ReviewCardView key={card.id} card={card} revealed={revealed} />
           {revealed ? (
@@ -233,6 +294,7 @@ function RatingButtons({
         <button
           key={rating}
           type="button"
+          data-rating={rating}
           disabled={disabled}
           onClick={() => onRate(rating)}
           className="flex animate-fade-up flex-col items-center gap-1 rounded-lg border bg-card px-3 py-3 transition-[color,background-color,border-color,scale] stagger hover:border-line-strong hover:bg-muted active:scale-[0.97] disabled:opacity-50"

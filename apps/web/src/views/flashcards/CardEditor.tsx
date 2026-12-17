@@ -8,8 +8,11 @@ import { Combobox, type ComboboxOption } from "@/components/Combobox.tsx";
 import { MathEditor } from "@/components/math-editor/MathEditor.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { useStreakSettings } from "@/hooks/useStreak.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
+import { flyCardsToFlashcards } from "@/lib/cardFlight.ts";
+import { celebrationsOn } from "@/lib/particles.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 
 const NONE = "none";
@@ -66,6 +69,7 @@ export function CardEditor({
   const changed = !card || front !== card.front || back !== card.back || conceptId !== card.conceptId;
   const valid = front.trim().length > 0 && back.trim().length > 0 && Boolean(moduleId);
 
+  const animate = celebrationsOn(useStreakSettings().animations);
   const save = useMutation({
     mutationFn: async (accept: boolean) => {
       if (!card) {
@@ -74,6 +78,9 @@ export function CardEditor({
       }
       if (changed) await api.updateCard(card.id, { front, back, conceptId });
       if (accept) await api.acceptCard(card.id);
+    },
+    onMutate: (accept) => {
+      if (accept && card && animate) flyCardsToFlashcards([card.id]);
     },
     onSuccess: onSaved,
   });

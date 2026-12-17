@@ -9,6 +9,7 @@ import { ModelsTable } from "./ModelsSection.tsx";
 import { ProvidersSection } from "./ProvidersSection.tsx";
 import { Section } from "./Section.tsx";
 import { SemanticSection } from "./SemanticSection.tsx";
+import { StreakSection } from "./StreakSection.tsx";
 import { UsageSection } from "./UsageSection.tsx";
 
 /** Section nav as in docs/mockups/Settings.html; sections marked later have no content yet. */
@@ -16,6 +17,7 @@ const NAV: { id: string; label: MessageKey; later?: boolean }[] = [
   { id: "providers", label: "settings.providers.title" },
   { id: "usage", label: "settings.usage.title" },
   { id: "semantic", label: "settings.semantic.title" },
+  { id: "streak", label: "settings.streak.title" },
   { id: "srs", label: "settings.srs.title", later: true },
   { id: "language", label: "settings.language.title" },
   { id: "sync", label: "settings.sync.title", later: true },
@@ -126,6 +128,7 @@ export function SettingsView() {
           </ProvidersSection>
           <UsageSection />
           <SemanticSection />
+          <StreakSection />
           <Section id="srs" title={t("settings.srs.title")} description={t("settings.srs.description")}>
             {null}
           </Section>

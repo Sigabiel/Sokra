@@ -8,6 +8,7 @@ import {
   type ModelSpec,
   PROVIDER_IDS,
   type ProviderStatus,
+  type StreakSettings,
   type UsageSummary,
 } from "@sokra/shared";
 import { type Context, Hono } from "hono";
@@ -41,6 +42,11 @@ const locale = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/);
 const languageUpdate = z.object({
   app: locale.optional(),
   agent: z.union([z.enum(["app", "material"]), locale]).optional(),
+});
+const streakUpdate = z.object({
+  dailyGoal: z.number().int().min(1).max(500).optional(),
+  show: z.boolean().optional(),
+  animations: z.boolean().optional(),
 });
 const budgetUpdate = z.object({
   monthlyLimitUsd: z.number().positive().max(100_000).nullable(),
@@ -133,6 +139,15 @@ export function settingsRoutes(ctx: AiContext) {
         return c.json<LanguageSettings>(
           settings.update((s) => (s.language = { ...s.language, ...change })).language,
         );
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
+    .get("/streak", (c) => c.json<StreakSettings>(settings.get().streak))
+    .put("/streak", async (c) => {
+      try {
+        const change = streakUpdate.parse(await c.req.json());
+        return c.json<StreakSettings>(settings.update((s) => (s.streak = { ...s.streak, ...change })).streak);
       } catch (error) {
         return fail(c, error);
       }
