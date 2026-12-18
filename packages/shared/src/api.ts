@@ -56,6 +56,10 @@ export interface ModuleTermDto {
   /** Named in the lecture's learning outcomes. */
   examHint: boolean;
   state: TermState;
+  /** In rotation and every card of the concept in this module at an interval of 21 days or more. */
+  learned: boolean;
+  /** In rotation, but its cards keep lapsing (3 or more "again" in 14 days): a repeat lecture helps. */
+  lapsing: boolean;
   /** How this module uses the concept, else its general definition. */
   definition: string | null;
   notation: string | null;
@@ -88,6 +92,34 @@ export interface ModuleDetail extends ModuleSummary {
   outline: OutlineNodeDto[];
   /** Proposals the learner dismissed; extraction does not propose them again unless restored. */
   dismissed: { id: string; label: string; chapter: string }[];
+  /** Concepts join the rotation one by one, through lectures or by hand (see TermState). */
+  unlocking: boolean;
+  progress: ConceptProgress;
+  /** Per chapter (top-level node, with its sections), in outline order. */
+  chapters: ChapterProgress[];
+  /** The chapter the next lecture teaches: the first one with concepts not covered yet. */
+  nextChapterId: string | null;
+  /** The newest lecture on the next chapter that has started, to continue it. */
+  continueLectureId: string | null;
+}
+
+/**
+ * Progress counted per concept (terms kept long term or until the exam, and known ones). Covered in
+ * lectures: in rotation or known. Learned with cards: learned or known.
+ */
+export interface ConceptProgress {
+  total: number;
+  known: number;
+  /** Includes the learned ones. */
+  inRotation: number;
+  learned: number;
+}
+
+export interface ChapterProgress extends ConceptProgress {
+  id: string;
+  /** "3", as numbered in the outline. */
+  number: string;
+  title: string;
 }
 
 export interface ModuleInput {
@@ -105,6 +137,8 @@ export interface ModuleUpdate {
   lecturer?: string | null;
   examDate?: string | null;
   archived?: boolean;
+  /** Switching it on puts concepts without any reviews back to "not covered yet" (cards suspended). */
+  unlocking?: boolean;
 }
 
 export type Move = "up" | "down";
@@ -128,6 +162,8 @@ export interface TermUpdate {
   label?: string;
   goal?: LearningGoal | null;
   move?: Move;
+  /** By hand: in rotation (cards scheduled), not covered (cards suspended), or known. */
+  state?: TermState;
 }
 
 export interface ApiError {
@@ -211,8 +247,12 @@ export interface SearchHit {
 
 // ---------- Sessions ----------
 
+/** A study session, or a lecture that teaches one chapter and unlocks its concepts. */
+export type SessionKind = "study" | "lecture";
+
 export interface SessionSummary {
   id: string;
+  kind: SessionKind;
   title: string;
   moduleId: string | null;
   moduleName: string | null;
@@ -228,8 +268,11 @@ export interface SessionSummary {
 
 export interface SessionInput {
   moduleId: string;
-  /** Chapter to learn; the whole module when omitted. */
+  /** Chapter to learn; the whole module when omitted. Lectures need one. */
   outlineNodeId?: string | null;
+  kind?: SessionKind;
+  /** A short repeat lecture on one concept whose cards keep lapsing. */
+  repeatTermId?: string | null;
 }
 
 /** A page the tutor put in front of the learner, with the passage it points at. */
@@ -276,13 +319,28 @@ export type ToolActivity =
   | { tool: "show_source"; source: SourceView }
   | { tool: "highlight"; source: SourceView }
   /** `visual` is null while it is drawn; `failed` when drawing it did not work. */
-  | { tool: "visualize"; topic: string; visual: SessionVisual | null; failed?: boolean };
+  | { tool: "visualize"; topic: string; visual: SessionVisual | null; failed?: boolean }
+  /** Lectures: the learner showed understanding; adding the concept to the rotation waits for them. */
+  | {
+      tool: "propose_unlock";
+      termId: string;
+      concept: string;
+      /** What the learner said or did that shows it. */
+      evidence: string;
+      /** The definition card improved instead of a new card, as before and after. */
+      definition: { cardId: string; before: string; after: string } | null;
+      status: "open" | "accepted" | "declined";
+    }
+  /** Lectures: a card that adds something the definition card does not, stored as a proposal. */
+  | { tool: "propose_card"; cardId: string; concept: string | null; front: string; back: string };
 
 export interface ChatMessageDto {
   id: string;
   role: "user" | "assistant";
   /** Typed or spoken. */
   channel: "text" | "voice";
+  /** Spoken, transcribed in the browser and sent as text (dictation mode). */
+  dictated?: boolean;
   text: string;
   activity: ToolActivity[];
   createdAt: string;
@@ -326,6 +384,80 @@ export interface ForkInput {
 /** A side question (/btw): the side conversation so far, ending with the new question. Not stored. */
 export interface AsideInput {
   messages: { role: "user" | "assistant"; text: string }[];
+  /** /deepen: go deeper on the current concept (details, other explanations, examples). Default btw. */
+  mode?: "btw" | "deepen";
+}
+
+/** A message from the learner; `dictated` when it was spoken and transcribed. */
+export interface MessageInput {
+  text: string;
+  dictated?: boolean;
+}
+
+// ---------- Lectures ----------
+
+export interface LectureConcept {
+  termId: string;
+  label: string;
+  state: TermState;
+  /** The concept being taught: the first one of the chapter not covered yet. */
+  now: boolean;
+  learned: boolean;
+  /** Active cards of the concept in this module (the definition card counts). */
+  cards: number;
+}
+
+/** Concepts of an earlier chapter that this one builds on and that are not covered yet. */
+export interface LecturePrerequisites {
+  chapterId: string;
+  chapterNumber: string;
+  chapterTitle: string;
+  concepts: string[];
+}
+
+/** One day of the due-cards forecast. */
+export interface ForecastDay {
+  /** YYYY-MM-DD in the learner's time zone. */
+  date: string;
+  without: number;
+  with: number;
+}
+
+/** How many lectures today, and what this one would add to the reviews of the next 14 days. */
+export interface LecturePace {
+  /** Lectures today before this one (the learner's local day). */
+  lecturesToday: number;
+  unlockedToday: number;
+  /** Concepts of this lecture not covered yet. */
+  newConcepts: number;
+  /** Cards this lecture is expected to add: definition cards plus the module's average per concept. */
+  newCards: number;
+  dailyGoal: number;
+  /** none; gentle after two lectures today; serious from the third. */
+  level: "none" | "gentle" | "serious";
+  forecast: ForecastDay[];
+}
+
+export interface LecturePlan {
+  sessionId: string;
+  moduleId: string;
+  moduleName: string;
+  chapterId: string;
+  chapterNumber: string;
+  chapterTitle: string;
+  chapterCount: number;
+  repeat: { termId: string; label: string } | null;
+  concepts: LectureConcept[];
+  prerequisites: LecturePrerequisites | null;
+  pace: LecturePace;
+}
+
+/** The learner's answer to an unlock proposal in a lecture message. */
+export interface UnlockDecision {
+  messageId: string;
+  /** Index of the proposal in the message's activity. */
+  index: number;
+  accept: boolean;
 }
 
 /** A tool the voice model may call, with its parameters as JSON Schema. */
@@ -578,6 +710,8 @@ export interface ConceptContextDto {
   cards: number;
   /** Share of recalls in the last 30 days that were not "again"; null without reviews. */
   retention: number | null;
+  /** Modules that unlock concepts one by one: where the concept stands, switchable by hand. */
+  rotation: { termId: string; state: TermState } | null;
 }
 
 export interface ConceptRelationDto {

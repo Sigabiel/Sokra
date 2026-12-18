@@ -2,7 +2,8 @@
  * "Create module": writes a reviewed research plan into the run's module. Chapters become outline
  * nodes (with the sources they were built from), concepts become terms linked to concepts of the
  * knowledge base, with their definition in this module, cited sections and quotes, relations, and a
- * definition card. Concepts the learner already knows get that card suspended. Runs once per run:
+ * definition card, suspended: known concepts keep it so, the others start "not covered" until a
+ * lecture (or the learner, by hand) unlocks them. The module unlocks concepts one by one. Runs once per run:
  * afterwards the plan never touches the module again.
  */
 import type { ResearchModuleInput, ResearchModuleResult, ResearchPlan, ResearchSource } from "@sokra/shared";
@@ -75,8 +76,18 @@ export async function createResearchModule(
     const module =
       existing ??
       (await tx.module.create({
-        data: { name: brief.topic, kind: "research", goal: brief.goal, depth: brief.depth, deviceId },
+        data: {
+          name: brief.topic,
+          kind: "research",
+          goal: brief.goal,
+          depth: brief.depth,
+          unlocking: true,
+          deviceId,
+        },
       }));
+    // Research modules unlock concepts one by one, through lectures.
+    if (!module.unlocking)
+      await tx.module.update({ where: { id: module.id }, data: { unlocking: true, deviceId } });
 
     const concepts = await tx.concept.findMany({
       where: LIVE,
@@ -172,7 +183,8 @@ export async function createResearchModule(
           });
         }
 
-        const state = wanted.known ? "known" : "in_rotation";
+        // Not covered until a lecture (or the learner, by hand) puts it into the rotation.
+        const state = wanted.known ? "known" : "not_covered";
         const term = terms.find(
           (t) => t.conceptId === conceptId || nameKey(t.label) === nameKey(wanted.name),
         );
@@ -211,7 +223,7 @@ export async function createResearchModule(
       });
     }
 
-    // Definition cards the one way every module gets them; known concepts get theirs suspended.
+    // Definition cards the one way every module gets them; suspended until the concept is unlocked.
     await syncDefinitionCards({ db: tx, deviceId }, module.id);
 
     for (const c of created) {

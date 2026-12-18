@@ -4,8 +4,10 @@
  * a whole research run work offline and the same way every time. Never on by default. Tests use the
  * same fakes through `withFakes`. See docs/architecture.md, "Fake mode".
  *
- * The scripted model recognises the research prompts by a phrase each of them contains; anything else
- * (a tutor session, a card proposal) gets a short note that this is the fake model.
+ * The scripted model recognises the research prompts by a phrase each of them contains, and lectures
+ * (teach a concept, ask a check question, propose unlocking it with evidence and an improved
+ * definition card, answer /deepen); anything else (a study session, a card proposal) gets a short
+ * note that this is the fake model.
  */
 import type {
   LanguageModelV4,
@@ -202,6 +204,11 @@ function script(options: LanguageModelV4CallOptions): Reply {
   if (system.includes("Merge their results into the module's outline")) return outlineReply(user.join("\n"));
   if (system.includes("You write the concepts of one chapter")) return writerReply(user.join("\n"));
   if (system.includes("You check the concepts of one chapter")) return verifierReply(user.join("\n"));
+  if (system.includes("This is /deepen")) return deepenReply(system);
+  if (system.includes("This is a side question (/btw)"))
+    return { text: "Short answer from the fake model: yes, and the lecture goes on where it was." };
+  if (system.includes("This session is a lecture") || system.includes("This is a short repeat lecture"))
+    return lectureReply(system, options.prompt, user);
   return { text: "This is Sokra's fake model (SOKRA_FAKE_AI=1). It only scripts the research flow." };
 }
 
@@ -397,5 +404,93 @@ function verifierReply(prompt: string): Reply {
   const names = [...prompt.matchAll(/^- (.+)$/gm)].map((m) => m[1] ?? "");
   return {
     text: JSON.stringify({ verdicts: names.map((name) => ({ name, verdict: "ok" })) }),
+  };
+}
+
+// ---------- Lectures ----------
+
+interface FakeConcept {
+  termId: string;
+  name: string;
+  state: string;
+  card: string | null;
+}
+
+function lectureConcepts(system: string): FakeConcept[] {
+  const block = system.split("Concepts of this chapter, as [term id]")[1] ?? "";
+  const out: FakeConcept[] = [];
+  for (const line of block.split("\n")) {
+    const concept = /^- \[(.+?)\] (.+?) \((not covered yet|in rotation|known[^)]*)\)/.exec(line);
+    if (concept)
+      out.push({ termId: concept[1] ?? "", name: concept[2] ?? "", state: concept[3] ?? "", card: null });
+    const card = /^ {2}definition card: "(.*)"$/.exec(line);
+    const last = out.at(-1);
+    if (card && last) last.card = card[1] ?? null;
+  }
+  return out;
+}
+
+const assistantTexts = (prompt: LanguageModelV4Prompt) =>
+  prompt.filter((m) => m.role === "assistant").map(textOf);
+
+function lectureReply(system: string, prompt: LanguageModelV4Prompt, user: string[]): Reply {
+  const concepts = lectureConcepts(system);
+  const current = concepts.find((c) => c.state === "not covered yet");
+  const last = prompt.at(-1);
+  const results = toolResults(prompt);
+  const said = user.at(-1) ?? "";
+  if (last?.role === "tool") {
+    const tool = results.at(-1)?.name;
+    if (tool === "propose_unlock")
+      return {
+        text: `Exactly, that is the core of ${current?.name ?? "it"}. Add it to your rotation below, then tell me when you are ready for the next concept.`,
+      };
+    return { text: teach(current) };
+  }
+  if (!current)
+    return {
+      text: "Every concept of this chapter is covered or known. Review your cards today, and start the next chapter tomorrow.",
+    };
+  if (said.includes("?"))
+    return {
+      text: `Good question, and it goes beyond the depth of this module. In short: ${current.name} works the same way at every scale. For the details, other explanations and more examples, try /deepen.`,
+    };
+  const asked = assistantTexts(prompt).some((t) => t.includes(`Quick check on ${current.name}`));
+  const words = said.trim().split(/\s+/).filter(Boolean).length;
+  if (asked && words >= 3)
+    return {
+      calls: [
+        {
+          name: "propose_unlock",
+          input: {
+            term_id: current.termId,
+            evidence: `You explained that ${said
+              .trim()
+              .replace(/[.!]+$/, "")
+              .slice(0, 160)}.`,
+            ...(current.card
+              ? { definition_back: `${current.card.replace(/\.$/, "")}, and it shows up in everyday work.` }
+              : {}),
+          },
+        },
+      ],
+    };
+  const section = /^- \[(.+?)\] .+ \(.+, p\. \d+\)$/m.exec(
+    system.split("Material of this chapter")[1]?.split("\n\n")[0] ?? "",
+  )?.[1];
+  if (section && !asked) return { calls: [{ name: "show_source", input: { section_id: section } }] };
+  return { text: teach(current) };
+}
+
+function teach(concept: FakeConcept | undefined): string {
+  if (!concept) return "Every concept of this chapter is covered.";
+  return `${concept.name}: ${concept.card ?? "the idea this part of the chapter is about"}. It matters because the rest of the chapter builds on it.\n\nQuick check on ${concept.name}: in your own words, what does it do, and where would you use it?`;
+}
+
+function deepenReply(system: string): Reply {
+  const current = lectureConcepts(system).find((c) => c.state === "not covered yet");
+  const name = current?.name ?? "this concept";
+  return {
+    text: `**Underneath.** ${name} rests on one mechanism that the module only names.\n\n**Analogy.** It is like a pair of glasses that shows only some rooms of a building: the rooms still exist.\n\n**Example.** Try it on a small case first, then on a real project.\n\n**Contrast.** A related idea solves a different problem; mixing them up is the usual mistake.`,
   };
 }

@@ -34,6 +34,9 @@ model Module {
   /// Research modules: what the learner wants to be able to do, and how deep it goes.
   goal      String?
   depth     ResearchDepth?
+  /// Concepts join the review rotation one by one, once a lecture covered them (see ModuleTerm.state).
+  /// On for research modules; material modules can switch it on in the module settings.
+  unlocking Boolean @default(false)
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -116,6 +119,8 @@ model ModuleTerm {
   /// Concept extraction found it in the lecture's learning outcomes, a hint that the exam asks for it.
   examHint      Boolean       @default(false)
   state         TermState     @default(in_rotation)
+  /// When the concept last joined the rotation (unlocked in a lecture or by hand); for the daily pace.
+  unlockedAt    DateTime?
   position      Float
 
   createdAt DateTime  @default(now())
@@ -391,6 +396,8 @@ model SectionMention {
 enum SessionKind {
   study
   interview
+  /// Teaches one chapter (outlineNodeId) and unlocks its concepts; see docs/architecture.md, Lectures.
+  lecture
 }
 
 model Session {
@@ -404,6 +411,8 @@ model Session {
   /// The session this one was copied from with /fork, if any.
   forkedFromId  String?
   kind          SessionKind @default(study)
+  /// Lectures only: a short repeat lecture on this term, whose cards keep lapsing.
+  repeatTermId  String?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt

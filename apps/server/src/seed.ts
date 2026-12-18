@@ -4,6 +4,9 @@ import type { DataContext } from "./db.ts";
 export const EXAMPLE_MODULE_ID = "019b0000-0000-7000-8000-000000000001";
 /** An interview for a research module, half way through, to show the research flow. */
 export const EXAMPLE_RESEARCH_ID = "019b0000-0000-7000-8000-000000000002";
+/** A research module that unlocks concepts through lectures, with one lecture on its second chapter. */
+export const EXAMPLE_LECTURE_MODULE_ID = "019b0000-0000-7000-8000-000000000003";
+export const EXAMPLE_LECTURE_ID = "019b0000-0000-7000-8000-000000000004";
 const id = (n: number) => `019b0000-0000-7000-8000-${String(n).padStart(12, "0")}`;
 
 type Goal = "long_term" | "until_exam" | "reference" | null;
@@ -129,6 +132,116 @@ export async function seedExample({ db, deviceId }: DataContext) {
   await insert(OUTLINE, null);
 
   await seedResearch({ db, deviceId });
+  await seedLectures({ db, deviceId });
+}
+
+/**
+ * "DevOps foundations": a researched module whose concepts are known or not covered yet (no card is
+ * scheduled, so the example adds nothing due), and an empty lecture on "Containers".
+ */
+async function seedLectures({ db, deviceId }: Pick<DataContext, "db" | "deviceId">) {
+  await db.module.upsert({
+    where: { id: EXAMPLE_LECTURE_MODULE_ID },
+    update: {},
+    create: {
+      id: EXAMPLE_LECTURE_MODULE_ID,
+      name: "DevOps foundations",
+      kind: "research",
+      goal: "Junior DevOps role. Done when the whole module is learned.",
+      depth: "working",
+      unlocking: true,
+      deviceId,
+    },
+  });
+  const chapters: { title: string; terms: [string, string, "known" | "not_covered"][] }[] = [
+    {
+      title: "Linux for operations",
+      terms: [
+        ["Linux file system hierarchy", "The standard layout of directories on a Linux system.", "known"],
+        ["Process", "A running program with its own memory and process ID.", "not_covered"],
+      ],
+    },
+    {
+      title: "Containers",
+      terms: [
+        [
+          "Container image",
+          "A read-only template of stacked layers that a container starts from.",
+          "not_covered",
+        ],
+        [
+          "Namespace",
+          "A Linux kernel feature that gives a process its own view of a resource.",
+          "not_covered",
+        ],
+        [
+          "cgroup",
+          "A Linux kernel feature that limits the resources a group of processes may use.",
+          "not_covered",
+        ],
+      ],
+    },
+    {
+      title: "CI/CD pipelines",
+      terms: [["Pipeline", "Automated steps from a commit to a deployment.", "not_covered"]],
+    },
+  ];
+  let n = 960;
+  for (const [i, chapter] of chapters.entries()) {
+    const nodeId = id(n++);
+    await db.moduleOutlineNode.upsert({
+      where: { id: nodeId },
+      update: {},
+      create: {
+        id: nodeId,
+        moduleId: EXAMPLE_LECTURE_MODULE_ID,
+        position: i + 1,
+        title: chapter.title,
+        deviceId,
+      },
+    });
+    for (const [j, [label, definition, state]] of chapter.terms.entries()) {
+      const conceptId = id(n++);
+      const termId = id(n++);
+      await db.concept.upsert({
+        where: { id: conceptId },
+        update: {},
+        create: { id: conceptId, name: label, shortDefinition: definition, lang: "en", deviceId },
+      });
+      await db.conceptContext.upsert({
+        where: { conceptId_moduleId: { conceptId, moduleId: EXAMPLE_LECTURE_MODULE_ID } },
+        update: {},
+        create: { conceptId, moduleId: EXAMPLE_LECTURE_MODULE_ID, definitionInContext: definition, deviceId },
+      });
+      await db.moduleTerm.upsert({
+        where: { id: termId },
+        update: {},
+        create: {
+          id: termId,
+          outlineNodeId: nodeId,
+          label,
+          conceptId,
+          goal: "long_term",
+          state,
+          position: j + 1,
+          deviceId,
+        },
+      });
+    }
+    if (i === 1)
+      await db.session.upsert({
+        where: { id: EXAMPLE_LECTURE_ID },
+        update: {},
+        create: {
+          id: EXAMPLE_LECTURE_ID,
+          kind: "lecture",
+          moduleId: EXAMPLE_LECTURE_MODULE_ID,
+          outlineNodeId: nodeId,
+          title: chapter.title,
+          deviceId,
+        },
+      });
+  }
 }
 
 /** The example research interview: the learner answered once, the depth is still open. */

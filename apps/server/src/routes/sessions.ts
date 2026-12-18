@@ -1,9 +1,11 @@
 import type {
   ApiError,
   ChatStreamEvent,
+  LecturePlan,
   SessionDetail,
   SessionSummary,
   SourceView,
+  ToolActivity,
   VoiceSetup,
   VoiceToolResult,
 } from "@sokra/shared";
@@ -13,6 +15,8 @@ import { z } from "zod";
 import { ProviderError } from "../ai/providers.ts";
 import type { AiContext } from "../ai/run.ts";
 import { recordUsage } from "../ai/usage.ts";
+import { learnerAnswered, lecturePlan } from "../lectures/lecture.ts";
+import { setTermState } from "../lectures/states.ts";
 import {
   historyMessages,
   lastSource,
@@ -25,8 +29,24 @@ import {
 import { runVoiceTool, UnknownTool, voiceSystemPrompt, voiceToolSpecs } from "../sessions/voice.ts";
 
 const LIVE = { deletedAt: null } as const;
-const sessionInput = z.object({ moduleId: z.string(), outlineNodeId: z.string().nullish() });
-const messageInput = z.object({ text: z.string().trim().min(1).max(20_000) });
+const sessionInput = z.object({
+  moduleId: z.string(),
+  outlineNodeId: z.string().nullish(),
+  kind: z.enum(["study", "lecture"]).optional(),
+  repeatTermId: z.string().nullish(),
+});
+const messageInput = z.object({
+  text: z.string().trim().min(1).max(20_000),
+  dictated: z.boolean().optional(),
+});
+const decisionInput = z.object({
+  messageId: z.string(),
+  index: z.number().int().min(0),
+  accept: z.boolean(),
+});
+/** Browser's Date.getTimezoneOffset(), in minutes. */
+const tzInput = z.coerce.number().int().min(-900).max(900).optional();
+const TEACHING = ["study", "lecture"] as const;
 const rewindInput = z.object({ messageId: z.string(), keep: z.boolean() });
 const forkInput = z.object({ upToMessageId: z.string().optional() });
 const voiceToolInput = z.object({
@@ -50,6 +70,7 @@ const voiceTurnsInput = z.object({
     .max(4 * 3600),
 });
 const asideInput = z.object({
+  mode: z.enum(["btw", "deepen"]).optional(),
   messages: z
     .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(20_000) }))
     .min(1)
@@ -57,9 +78,11 @@ const asideInput = z.object({
 });
 
 class NotFound extends Error {}
+class Invalid extends Error {}
 
 function fail(c: Context, error: unknown) {
   if (error instanceof NotFound) return c.json<ApiError>({ error: error.message }, 404);
+  if (error instanceof Invalid) return c.json<ApiError>({ error: error.message }, 400);
   if (error instanceof z.ZodError) return c.json<ApiError>({ error: "invalid_request" }, 400);
   if (error instanceof UnknownTool) return c.json<ApiError>({ error: "unknown_tool" }, 400);
   if (error instanceof ProviderError)
@@ -69,10 +92,12 @@ function fail(c: Context, error: unknown) {
 
 export function sessionRoutes(ctx: AiContext) {
   const { db, deviceId } = ctx;
+  /** The chat model, or the fake one in fake mode (SOKRA_FAKE_AI=1). */
+  const chatModel = () => ctx.settings.get().models.chat ?? ctx.fallbackModel ?? null;
 
   async function load(id: string) {
     const session = await db.session.findFirst({
-      where: { id, kind: "study", ...LIVE },
+      where: { id, kind: { in: [...TEACHING] }, ...LIVE },
       include: { module: true, _count: { select: { messages: { where: LIVE } } } },
     });
     if (!session) throw new NotFound("session_not_found");
@@ -84,6 +109,7 @@ export function sessionRoutes(ctx: AiContext) {
     const chapter = outline.find((l) => l.id === s.outlineNodeId);
     return {
       id: s.id,
+      kind: s.kind === "lecture" ? "lecture" : "study",
       title: s.title,
       moduleId: s.moduleId,
       moduleName: s.module?.name ?? null,
@@ -126,7 +152,7 @@ export function sessionRoutes(ctx: AiContext) {
       terms: terms.filter((t) => t.goal !== "reference").slice(0, 12),
       messages,
       source: lastSource(messages),
-      available: ctx.settings.get().models.chat !== null,
+      available: chatModel() !== null,
       voiceAvailable: ctx.settings.get().models.voice !== null,
     };
   }
@@ -158,7 +184,7 @@ export function sessionRoutes(ctx: AiContext) {
     .get("/", async (c) => {
       const moduleId = c.req.query("moduleId");
       const sessions = await db.session.findMany({
-        where: { ...LIVE, kind: "study", ...(moduleId ? { moduleId } : {}) },
+        where: { ...LIVE, kind: { in: [...TEACHING] }, ...(moduleId ? { moduleId } : {}) },
         orderBy: { updatedAt: "desc" },
         take: 100,
         include: { module: true, _count: { select: { messages: { where: LIVE } } } },
@@ -171,15 +197,28 @@ export function sessionRoutes(ctx: AiContext) {
         const module = await db.module.findFirst({ where: { id: body.moduleId, ...LIVE } });
         if (!module) throw new NotFound("module_not_found");
         let title = module.name;
-        if (body.outlineNodeId) {
+        let outlineNodeId = body.outlineNodeId ?? null;
+        const kind = body.kind ?? "study";
+        let repeatTermId: string | null = null;
+        if (kind === "lecture" && body.repeatTermId) {
+          // A repeat lecture teaches the chapter part that holds the concept.
+          const term = await db.moduleTerm.findFirst({
+            where: { id: body.repeatTermId, ...LIVE, outlineNode: { moduleId: module.id, ...LIVE } },
+          });
+          if (!term) throw new NotFound("term_not_found");
+          repeatTermId = term.id;
+          outlineNodeId = term.outlineNodeId;
+        }
+        if (kind === "lecture" && !outlineNodeId) throw new Invalid("lecture_needs_chapter");
+        if (outlineNodeId) {
           const node = await db.moduleOutlineNode.findFirst({
-            where: { id: body.outlineNodeId, moduleId: module.id, ...LIVE },
+            where: { id: outlineNodeId, moduleId: module.id, ...LIVE },
           });
           if (!node) throw new NotFound("outline_node_not_found");
           title = node.title;
         }
         const session = await db.session.create({
-          data: { moduleId: module.id, outlineNodeId: body.outlineNodeId ?? null, title, deviceId },
+          data: { moduleId: module.id, outlineNodeId, title, kind, repeatTermId, deviceId },
         });
         return c.json<SessionDetail>(await detail(session.id), 201);
       } catch (error) {
@@ -219,6 +258,8 @@ export function sessionRoutes(ctx: AiContext) {
             title: s.title,
             summary: s.summary,
             forkedFromId: s.id,
+            kind: s.kind,
+            repeatTermId: s.repeatTermId,
             deviceId,
           },
         });
@@ -266,7 +307,7 @@ export function sessionRoutes(ctx: AiContext) {
       } catch (error) {
         return fail(c, error);
       }
-      if (!ctx.settings.get().models.chat) return c.json<ApiError>({ error: "no_chat_model" }, 400);
+      if (!chatModel()) return c.json<ApiError>({ error: "no_chat_model" }, 400);
       if (!session.moduleId) return c.json<ApiError>({ error: "session_without_module" }, 400);
       const moduleId = session.moduleId;
       const main = await transcript(session.id);
@@ -274,11 +315,11 @@ export function sessionRoutes(ctx: AiContext) {
         const turn = await runTutorTurn(
           ctx,
           {
-            context: await tutorContext(ctx, { moduleId, outlineNodeId: session.outlineNodeId }),
+            context: await tutorContext(ctx, { ...session, moduleId }),
             history: body.messages.map((m) => ({ role: m.role, content: m.text })),
             current: null,
             abortSignal: c.req.raw.signal,
-            aside: { transcript: main },
+            aside: { transcript: main, mode: body.mode },
           },
           emit,
         );
@@ -301,7 +342,7 @@ export function sessionRoutes(ctx: AiContext) {
         const spec = ctx.settings.get().models.voice;
         if (!spec) return c.json<ApiError>({ error: "no_voice_model" }, 400);
         if (!s.moduleId) return c.json<ApiError>({ error: "session_without_module" }, 400);
-        const context = await tutorContext(ctx, { moduleId: s.moduleId, outlineNodeId: s.outlineNodeId });
+        const context = await tutorContext(ctx, { ...s, moduleId: s.moduleId });
         const live = await ctx.liveToken(ctx.settings, spec);
         return c.json<VoiceSetup>({
           ...live,
@@ -317,12 +358,13 @@ export function sessionRoutes(ctx: AiContext) {
         const s = await load(c.req.param("id"));
         if (!s.moduleId) return c.json<ApiError>({ error: "session_without_module" }, 400);
         const body = voiceToolInput.parse(await c.req.json());
-        const context = await tutorContext(ctx, { moduleId: s.moduleId, outlineNodeId: s.outlineNodeId });
+        const context = await tutorContext(ctx, { ...s, moduleId: s.moduleId });
         const messages = await transcript(s.id);
         const result = await runVoiceTool(ctx, context, {
           name: body.name,
           args: body.args,
           current: (body.current as SourceView | null) ?? null,
+          learnerAnswered: learnerAnswered(messages),
           recent: messages
             .slice(-6)
             .map((m) => `${m.role === "user" ? "Learner" : "Tutor"}: ${m.text.slice(0, 800)}`),
@@ -369,23 +411,86 @@ export function sessionRoutes(ctx: AiContext) {
         return fail(c, error);
       }
     })
-    .post("/:id/messages", async (c) => {
-      let session: Awaited<ReturnType<typeof load>>;
-      let text: string;
+    .get("/:id/lecture", async (c) => {
       try {
-        session = await load(c.req.param("id"));
-        text = messageInput.parse(await c.req.json()).text;
+        const s = await load(c.req.param("id"));
+        if (s.kind !== "lecture" || !s.moduleId || !s.outlineNodeId) throw new NotFound("lecture_not_found");
+        const tz = tzInput.parse(c.req.query("tz"));
+        const plan = await lecturePlan(
+          ctx,
+          { id: s.id, moduleId: s.moduleId, outlineNodeId: s.outlineNodeId, repeatTermId: s.repeatTermId },
+          await numberedOutline(ctx, s.moduleId),
+          tz ?? null,
+        );
+        return c.json<LecturePlan>(plan);
       } catch (error) {
         return fail(c, error);
       }
-      if (!ctx.settings.get().models.chat) return c.json<ApiError>({ error: "no_chat_model" }, 400);
+    })
+    .post("/:id/proposals", async (c) => {
+      try {
+        const s = await load(c.req.param("id"));
+        const body = decisionInput.parse(await c.req.json());
+        const message = await db.message.findFirst({
+          where: { id: body.messageId, sessionId: s.id, role: "assistant", ...LIVE },
+        });
+        if (!message) throw new NotFound("message_not_found");
+        const parts = (message.parts ?? {}) as { activity?: ToolActivity[] };
+        const proposal = parts.activity?.[body.index];
+        if (proposal?.tool !== "propose_unlock") throw new NotFound("proposal_not_found");
+        if (proposal.status !== "open") throw new Invalid("proposal_decided");
+        // Never unlock without evidence, even from a stored proposal.
+        if (body.accept && !proposal.evidence.trim()) throw new Invalid("no_evidence");
+        if (body.accept) {
+          const term = await db.moduleTerm.findFirst({
+            where: { id: proposal.termId, ...LIVE, outlineNode: { moduleId: s.moduleId ?? "", ...LIVE } },
+          });
+          if (!term) throw new NotFound("term_not_found");
+          if (proposal.definition) {
+            await db.card.updateMany({
+              where: { id: proposal.definition.cardId, kind: "definition", ...LIVE },
+              data: { back: proposal.definition.after, deviceId },
+            });
+          }
+          if (term.state !== "in_rotation") await setTermState(ctx, term.id, "in_rotation");
+        }
+        const activity = [...(parts.activity ?? [])];
+        activity[body.index] = { ...proposal, status: body.accept ? "accepted" : "declined" };
+        await db.message.update({
+          where: { id: message.id },
+          data: { parts: JSON.parse(JSON.stringify({ ...parts, activity })), deviceId },
+        });
+        return c.json<SessionDetail>(await detail(s.id));
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
+    .post("/:id/messages", async (c) => {
+      let session: Awaited<ReturnType<typeof load>>;
+      let text: string;
+      let dictated: boolean;
+      try {
+        session = await load(c.req.param("id"));
+        const body = messageInput.parse(await c.req.json());
+        text = body.text;
+        dictated = body.dictated ?? false;
+      } catch (error) {
+        return fail(c, error);
+      }
+      if (!chatModel()) return c.json<ApiError>({ error: "no_chat_model" }, 400);
       if (!session.moduleId) return c.json<ApiError>({ error: "session_without_module" }, 400);
       const moduleId = session.moduleId;
 
       const earlier = await transcript(session.id);
       const current = lastSource(earlier.map(messageDto));
       const user = await db.message.create({
-        data: { sessionId: session.id, role: "user", text, deviceId },
+        data: {
+          sessionId: session.id,
+          role: "user",
+          text,
+          parts: dictated ? { dictated: true } : undefined,
+          deviceId,
+        },
       });
 
       return ndjson(c, async (emit) => {
@@ -393,10 +498,11 @@ export function sessionRoutes(ctx: AiContext) {
         const turn = await runTutorTurn(
           ctx,
           {
-            context: await tutorContext(ctx, { moduleId, outlineNodeId: session.outlineNodeId }),
+            context: await tutorContext(ctx, { ...session, moduleId }),
             history: historyMessages([...earlier, user]),
             current,
             abortSignal: c.req.raw.signal,
+            learnerAnswered: learnerAnswered([...earlier, user]),
           },
           emit,
         );

@@ -282,6 +282,7 @@ export function researchRoutes(ctx: AiContext, runner: ResearchRunner) {
             kind: "research",
             goal: brief.goal,
             depth: brief.depth,
+            unlocking: true,
             deviceId,
           },
         });

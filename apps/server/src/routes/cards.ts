@@ -15,6 +15,7 @@ import type { AiContext } from "../ai/run.ts";
 import { NothingToPropose, proposeCards, UnreadableAnswer } from "../cards/propose.ts";
 import { endOfDay, preview } from "../cards/schedule.ts";
 import { inRotation, type LoadedCard, loadCard, loadCards, overview, retireExpired } from "../cards/store.ts";
+import { reconcileCards } from "../lectures/states.ts";
 import { agentLanguage } from "../settings/store.ts";
 
 const LIVE = { deletedAt: null } as const;
@@ -134,6 +135,24 @@ function queueRank(card: CardDto): number {
 export function cardRoutes(ctx: AiContext) {
   const { db, deviceId } = ctx;
 
+  /**
+   * Cards of a concept that is not in the rotation of a module that unlocks concepts stay
+   * suspended, also when they are accepted or written by hand; unlocking activates them.
+   */
+  async function followTermStates(ids: string[]) {
+    const rows = await db.card.findMany({
+      where: { id: { in: ids }, conceptId: { not: null }, module: { unlocking: true } },
+      select: { moduleId: true, conceptId: true },
+    });
+    const seen = new Set<string>();
+    for (const row of rows) {
+      const key = `${row.moduleId}:${row.conceptId}`;
+      if (!row.moduleId || !row.conceptId || seen.has(key)) continue;
+      seen.add(key);
+      await reconcileCards(ctx, row.moduleId, row.conceptId);
+    }
+  }
+
   async function card(id: string) {
     const loaded = await loadCard(ctx, id);
     if (!loaded) throw new NotFound("card_not_found");
@@ -223,6 +242,7 @@ export function cardRoutes(ctx: AiContext) {
               where: { ...where, status: "proposed" },
               data: { status: "active", deviceId },
             });
+            await followTermStates(body.ids);
             break;
           case "delete":
             await db.card.updateMany({ where, data: { deletedAt: new Date(), deviceId } });
@@ -311,6 +331,7 @@ export function cardRoutes(ctx: AiContext) {
           where: { id: { in: ids }, status: "proposed", ...LIVE },
           data: { status: "active", deviceId },
         });
+        await followTermStates(ids);
         return c.body(null, 204);
       } catch (error) {
         return fail(c, error);
@@ -335,6 +356,7 @@ export function cardRoutes(ctx: AiContext) {
             deviceId,
           },
         });
+        await followTermStates([created.id]);
         return c.json<CardDto>((await card(created.id)).dto, 201);
       } catch (error) {
         return fail(c, error);
@@ -365,6 +387,7 @@ export function cardRoutes(ctx: AiContext) {
       try {
         const current = await card(c.req.param("id"));
         await db.card.update({ where: { id: current.row.id }, data: { status: "active", deviceId } });
+        await followTermStates([current.row.id]);
         return c.json<CardDto>((await card(current.row.id)).dto);
       } catch (error) {
         return fail(c, error);

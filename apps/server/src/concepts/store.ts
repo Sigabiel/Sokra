@@ -152,7 +152,10 @@ export async function conceptDetail(ctx: DataContext, id: string, now = new Date
   const concept = await ctx.db.concept.findFirst({
     where: { id, ...LIVE },
     include: {
-      contexts: { where: { ...LIVE, module: LIVE }, include: { module: { select: { name: true } } } },
+      contexts: {
+        where: { ...LIVE, module: LIVE },
+        include: { module: { select: { name: true, unlocking: true } } },
+      },
       terms: {
         where: { ...LIVE, outlineNode: { ...LIVE, module: LIVE } },
         include: { outlineNode: { select: { id: true, moduleId: true } } },
@@ -204,6 +207,15 @@ export async function conceptDetail(ctx: DataContext, id: string, now = new Date
         retention: retention(
           moduleCards.flatMap((card) => card.replayed.recalls.filter((r) => r.at >= monthAgo)),
         ),
+        rotation:
+          c.module.unlocking && terms[0]
+            ? {
+                termId: terms[0].id,
+                state: terms.some((t) => t.state === "in_rotation")
+                  ? ("in_rotation" as const)
+                  : terms[0].state,
+              }
+            : null,
       };
     })
     .sort((a, b) => a.moduleName.localeCompare(b.moduleName));

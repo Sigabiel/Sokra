@@ -236,7 +236,7 @@ describe("interview and research run", () => {
     const core = module.outline[1];
     expect(core?.terms.map((t) => [t.label, t.state, t.goal])).toEqual([
       ["Core ideas fundamentals", "known", "long_term"],
-      ["Workflow basics", "in_rotation", "long_term"],
+      ["Workflow basics", "not_covered", "long_term"],
     ]);
     // Sources with their quote, on the concept and (all of them) on the chapter.
     const term = core?.terms[0];
@@ -258,11 +258,22 @@ describe("interview and research run", () => {
     expect(renamed.aliases).toContain(first.concepts[1]?.name);
     expect(renamed.relations.map((r) => r.concept.name)).toContain("Core ideas fundamentals");
 
-    // One definition card per concept; known ones suspended, the one without a definition has none.
+    // One definition card per concept, the one without a definition has none. All of them are
+    // suspended: known concepts for good, the others until a lecture unlocks them.
     const cards = await ctx.db.card.findMany({ where: { moduleId: run.moduleId, kind: "definition" } });
     expect(cards).toHaveLength(conceptCount - 1);
-    const suspended = cards.filter((c) => c.status === "suspended");
-    expect(suspended.map((c) => c.front)).toEqual(["Core ideas fundamentals"]);
+    expect(cards.every((c) => c.status === "suspended")).toBe(true);
+    expect(module.unlocking).toBe(true);
+    expect(module.progress).toEqual({ total: conceptCount, known: 2, inRotation: 0, learned: 0 });
+    expect(module.nextChapterId).toBe(module.outline[0]?.id);
+
+    // Unlocking a concept by hand activates its definition card.
+    const workflow = core?.terms[1];
+    await send("PATCH", `/modules/terms/${workflow?.id}`, { state: "in_rotation" });
+    const unlocked = await ctx.db.card.findFirstOrThrow({
+      where: { moduleId: run.moduleId, conceptId: workflow?.conceptId ?? "" },
+    });
+    expect(unlocked.status).toBe("active");
   });
 
   it("keeps suspended cards out of the review queue, due counts and the concept list", async () => {

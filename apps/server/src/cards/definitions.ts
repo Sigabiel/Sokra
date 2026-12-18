@@ -3,8 +3,8 @@
  * exam") gets one card per module with the concept's name on the front and its definition on the back.
  * They are made without asking, since choosing the goal already was the decision. A definition card
  * the learner deleted is not made again; one they edited is no longer kept in step with the concept.
- * A concept the learner already knows (every term of it in the module has state "known", as research
- * modules mark them) gets its card suspended: kept, but not scheduled.
+ * A concept that is not in the review rotation (no term of it in the module is "in rotation": it is
+ * known, or not covered by a lecture yet) gets its card suspended: kept, but not scheduled.
  */
 import type { DataContext } from "../db.ts";
 import type { Prisma } from "../generated/prisma/client.ts";
@@ -38,14 +38,14 @@ export async function syncDefinitionCards(
     },
     select: { conceptId: true, state: true, outlineNode: { select: { moduleId: true } } },
   });
-  const wanted = new Map<string, { moduleId: string; conceptId: string; known: boolean }>();
+  const wanted = new Map<string, { moduleId: string; conceptId: string; locked: boolean }>();
   for (const t of terms) {
     if (!t.conceptId) continue;
     const key = `${t.outlineNode.moduleId}:${t.conceptId}`;
     wanted.set(key, {
       moduleId: t.outlineNode.moduleId,
       conceptId: t.conceptId,
-      known: (wanted.get(key)?.known ?? true) && t.state === "known",
+      locked: (wanted.get(key)?.locked ?? true) && t.state !== "in_rotation",
     });
   }
   if (wanted.size === 0) return 0;
@@ -76,7 +76,7 @@ export async function syncDefinitionCards(
   });
   const byId = new Map(concepts.map((c) => [c.id, c]));
   let made = 0;
-  for (const { moduleId: module, conceptId, known } of wanted.values()) {
+  for (const { moduleId: module, conceptId, locked } of wanted.values()) {
     const concept = byId.get(conceptId);
     if (!concept) continue;
     const context = concept.contexts.find((c) => c.moduleId === module);
@@ -85,7 +85,7 @@ export async function syncDefinitionCards(
     const sources = Array.isArray(context?.sourceSectionIds) ? context.sourceSectionIds : [];
     await db.card.create({
       data: {
-        status: known ? "suspended" : "active",
+        status: locked ? "suspended" : "active",
         kind: "definition",
         moduleId: module,
         conceptId,
