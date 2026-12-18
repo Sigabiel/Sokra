@@ -51,7 +51,8 @@ export function GraphTab() {
           selectedId={selected}
           onSelect={(id) => setSearch({ id: id ?? undefined }, true)}
           leftInset={isMobile ? 0 : OVERLAY}
-          topInset={isMobile ? 160 : 0}
+          topInset={isMobile ? 170 : 0}
+          minFitScale={isMobile ? 1 : 0}
           bottomInset={isMobile && selected ? window.innerHeight * 0.5 : 0}
           rightInset={selected && !isMobile ? PANEL + 16 : 0}
           controls={(zoomBy, fit) => (
@@ -83,7 +84,7 @@ export function GraphTab() {
 
       {/* Phones: title, tabs and search across the top; module filter and legend stay on wider screens. */}
       <div
-        className="absolute top-4 left-4 flex flex-col gap-2.5 rounded-lg border bg-card p-3 shadow-sm max-md:top-2 max-md:right-3 max-md:left-3"
+        className="absolute top-4 left-4 flex flex-col gap-2.5 rounded-lg border bg-card p-3 shadow-sm max-md:inset-x-0 max-md:top-0 max-md:gap-0 max-md:rounded-none max-md:border-0 max-md:border-b max-md:bg-background max-md:px-4 max-md:pt-0 max-md:pb-3 max-md:shadow-none"
         style={isMobile ? undefined : { width: OVERLAY - 24 }}
       >
         <ConceptsHeader compact />

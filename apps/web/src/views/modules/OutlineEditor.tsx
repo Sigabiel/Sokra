@@ -188,10 +188,13 @@ function GoalPicker({
   term,
   value,
   onChange,
+  row,
 }: {
   term: string;
   value: LearningGoal | null;
   onChange: (goal: LearningGoal | null) => void;
+  /** On phones the row's menu lives in the same sheet, below the choice. */
+  row?: Omit<React.ComponentProps<typeof RowMenu>, "label" | "extra">;
 }) {
   const t = useT();
   const isMobile = useIsMobile();
@@ -257,6 +260,35 @@ function GoalPicker({
             </label>
           ))}
         </RadioGroup>
+        {row && (
+          <div className="mt-2 flex flex-col border-t-4 border-muted">
+            {(
+              [
+                [Pencil, t("outline.rename"), row.onRename, false],
+                [ArrowUp, t("outline.moveUp"), () => row.onMove("up"), row.first],
+                [ArrowDown, t("outline.moveDown"), () => row.onMove("down"), row.last],
+                [Trash2, t("outline.delete"), row.onDelete, false],
+              ] as const
+            ).map(([Icon, label, action, disabled], i) => (
+              <button
+                key={label}
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  setOpen(false);
+                  action();
+                }}
+                className={cn(
+                  "flex min-h-12 items-center gap-3 border-t px-4 text-left first:border-t-0 disabled:opacity-40",
+                  i === 3 && "text-rate-again",
+                )}
+              >
+                <Icon aria-hidden className="size-5 text-muted-foreground" />
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   );
@@ -351,6 +383,17 @@ function TermRow({
   const [renaming, setRenaming] = useState(false);
   const [source, setSource] = useState<ModuleTermDto["sources"][number] | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const isMobile = useIsMobile();
+  const rowMenu = {
+    first,
+    last,
+    onRename: () => setRenaming(true),
+    onMove: (move: "up" | "down") => actions.updateTerm.mutate({ id: term.id, move }),
+    onDelete: () =>
+      term.suggested && !localStorage.getItem(DELETE_NOTICE_KEY)
+        ? setConfirmDelete(true)
+        : actions.deleteTerm.mutate(term.id),
+  };
   return (
     <li
       className={cn(
@@ -397,6 +440,7 @@ function TermRow({
         term={term.label}
         value={term.goal}
         onChange={(goal) => actions.updateTerm.mutate({ id: term.id, goal })}
+        row={rowMenu}
       />
       {term.suggested && (
         <Button
@@ -410,18 +454,7 @@ function TermRow({
           <X />
         </Button>
       )}
-      <RowMenu
-        label={t("outline.termActions", { term: term.label })}
-        first={first}
-        last={last}
-        onRename={() => setRenaming(true)}
-        onMove={(move) => actions.updateTerm.mutate({ id: term.id, move })}
-        onDelete={() =>
-          term.suggested && !localStorage.getItem(DELETE_NOTICE_KEY)
-            ? setConfirmDelete(true)
-            : actions.deleteTerm.mutate(term.id)
-        }
-      />
+      {!isMobile && <RowMenu label={t("outline.termActions", { term: term.label })} {...rowMenu} />}
       {confirmDelete && (
         <DeleteSuggestionNotice
           term={term.label}
@@ -479,7 +512,9 @@ function NodeBlock({
 
   return (
     <section
-      className={cn(chapter ? "overflow-hidden rounded-lg border bg-card" : "")}
+      className={cn(
+        chapter ? "overflow-hidden rounded-lg border bg-card bleed! max-md:-mt-px max-md:bg-transparent" : "",
+      )}
       aria-label={`${number} ${node.title}`}
       data-testid={chapter ? "chapter" : "section"}
     >
@@ -652,10 +687,10 @@ export function OutlineEditor({
   const failed = Object.values(actions).some((a) => a.isError);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 max-md:gap-0">
       {failed && <p className="type-small text-rate-again">{t("module.saveError")}</p>}
       {foldable.length > 0 && (
-        <div className="-mb-1 flex justify-end">
+        <div className="-mb-1 flex justify-end max-md:hidden">
           <Button
             variant="ghost"
             size="sm"

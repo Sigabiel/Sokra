@@ -17,6 +17,8 @@
   "material.backToList": "Alle Dokumente",
   "view.more.title": "Mehr",
   "more.streakNote": "Bestwert {best, plural, one {# Tag} other {# Tage}} · {freezes, plural, one {# Freeze} other {# Freezes}}",
+  "more.conceptsNote": "{count, plural, one {# Konzept} other {# Konzepte}}",
+  "more.materialNote": "{count, plural, one {# Dokument} other {# Dokumente}}",
   "sidebar.toggle": "Seitenleiste ein- oder ausblenden",
   "sidebar.title": "Navigation",
   "sidebar.description": "Hauptnavigation von Sokra",

@@ -101,9 +101,12 @@ export function useDayLabel() {
 export function WeekStrip({
   streak,
   renderDot,
+  compact = false,
 }: {
   streak: StreakDto;
   renderDot?: (day: { day: string; state: DotState }, isToday: boolean) => ReactNode;
+  /** Small dots under one-letter weekdays, for the phone's streak row. */
+  compact?: boolean;
 }) {
   const t = useT();
   const intl = useIntl();
@@ -120,13 +123,18 @@ export function WeekStrip({
                 isToday ? "font-semibold text-foreground" : "text-muted-foreground",
               )}
             >
-              {isToday ? t("streak.today") : intl.formatDate(parseDay(d.day), { weekday: "short" })}
+              {compact
+                ? intl.formatDate(parseDay(d.day), { weekday: "narrow" })
+                : isToday
+                  ? t("streak.today")
+                  : intl.formatDate(parseDay(d.day), { weekday: "short" })}
             </span>
             {renderDot?.(d, isToday) ?? (
               <DayDot
                 state={d.state}
                 label={label(d.state)}
                 progress={isToday ? { done: streak.goal.reviews, target: streak.goal.target } : undefined}
+                className={compact ? "size-6 md:size-6 [&>span]:hidden [&>svg]:size-3.5" : undefined}
               />
             )}
           </li>

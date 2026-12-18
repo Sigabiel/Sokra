@@ -70,16 +70,16 @@ export function UploadZone({ moduleId: fixedModule }: { moduleId?: string }) {
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
       className={cn(
-        "flex flex-wrap items-center gap-4 rounded-lg border border-dashed border-line-strong p-4 md:p-5",
+        "flex flex-wrap items-center gap-4 rounded-lg border border-dashed border-line-strong p-4 max-md:gap-x-2 max-md:gap-y-0 max-md:border-0 max-md:p-0 md:p-5",
         dragging && "border-primary bg-accent",
       )}
     >
-      <span className="flex size-10 items-center justify-center rounded-md bg-accent text-primary">
+      <span className="flex size-10 items-center justify-center rounded-md bg-accent text-primary max-md:hidden">
         {upload.isPending ? <LoaderCircle aria-hidden className="animate-spin" /> : <Upload aria-hidden />}
       </span>
-      <div className="flex min-w-0 flex-1 flex-col md:min-w-60">
-        <p className="type-body font-medium">{t("material.upload.title")}</p>
-        <p className="type-small text-muted-foreground">{t("material.upload.note")}</p>
+      <div className="flex min-w-0 flex-1 flex-col max-md:order-last max-md:basis-full md:min-w-60">
+        <p className="type-body font-medium max-md:hidden">{t("material.upload.title")}</p>
+        <p className="type-small text-muted-foreground max-md:hidden">{t("material.upload.note")}</p>
         {upload.isError && <p className="type-small text-rate-again">{t("material.upload.error")}</p>}
         {rejected.length > 0 && (
           <p className="type-small text-rate-again">
@@ -89,7 +89,10 @@ export function UploadZone({ moduleId: fixedModule }: { moduleId?: string }) {
       </div>
       {!fixedModule && (
         <Select value={moduleId} onValueChange={setChosen}>
-          <SelectTrigger className="w-full max-md:h-11 md:w-56" aria-label={t("material.upload.module")}>
+          <SelectTrigger
+            className="w-full max-md:h-11 max-md:w-auto max-md:flex-1 md:w-56"
+            aria-label={t("material.upload.module")}
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -116,10 +119,11 @@ export function UploadZone({ moduleId: fixedModule }: { moduleId?: string }) {
       />
       <Button
         variant="outline"
-        className="max-md:h-11 max-md:w-full"
+        className="max-md:h-11 max-md:flex-1"
         onClick={() => input.current?.click()}
         disabled={upload.isPending}
       >
+        <Upload aria-hidden className="md:hidden" />
         {t("material.upload.choose")}
       </Button>
     </section>
@@ -173,9 +177,9 @@ export function DocumentsTable({
 }) {
   const t = useT();
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="bleed! overflow-hidden rounded-lg border bg-card max-md:bg-transparent">
       <table className="w-full text-left">
-        <thead>
+        <thead className="max-md:hidden">
           <tr className="border-b type-label text-muted-foreground">
             <th className="py-3 pl-4 font-normal">{t("material.table.document")}</th>
             {showModule && <th className="py-3 font-normal max-md:hidden">{t("material.table.module")}</th>}

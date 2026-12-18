@@ -12,6 +12,7 @@ import {
   WeekStrip,
 } from "@/components/streak/StreakWidgets.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { markSeen, seen, useStreak, useStreakSettings } from "@/hooks/useStreak.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { burst, celebrationsOn } from "@/lib/particles.ts";
@@ -43,6 +44,7 @@ export function StreakCard() {
   const crystal = useRef<HTMLDivElement>(null);
   const frozen = streak ? freshFreeze(streak) : null;
   const animate = celebrationsOn(settings.animations);
+  const isMobile = useIsMobile();
 
   // Opening the hub after a covered day: frost spreads over it, with a few shards.
   useEffect(() => {
@@ -138,6 +140,44 @@ export function StreakCard() {
     );
   }
 
+  // Phones: one row with the count and this week; today's progress as a bar below (docs/mockups/Mobile.html).
+  if (isMobile)
+    return (
+      <section className="flex flex-col gap-3 rounded-lg border bg-card p-4" aria-label={t("streak.title")}>
+        {goal.state !== "open" && notice}
+        <div className="flex items-center gap-3">
+          <Flame size={30} state={streak.current ? "lit" : "ember"} />
+          <div className="flex shrink-0 flex-col">
+            <span className="text-[22px] leading-6 font-bold tabular-nums">{streak.current}</span>
+            <span className="type-small text-muted-foreground">
+              {t("streak.unit", { count: streak.current })}
+            </span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <WeekStrip streak={streak} compact />
+          </div>
+        </div>
+        {goal.state === "open" && (
+          <div className="flex flex-col gap-1.5">
+            <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-streak-tip to-streak"
+                style={{ width: `${(goal.reviews / Math.max(1, goal.target)) * 100}%` }}
+              />
+            </div>
+            <p className="type-small text-muted-foreground">
+              {t("streak.notice.progress", {
+                done: goal.reviews,
+                target: goal.target,
+                left,
+                next: streak.current + 1,
+              })}
+            </p>
+          </div>
+        )}
+      </section>
+    );
+
   return (
     <section className="flex flex-col rounded-lg border bg-card" aria-label={t("streak.title")}>
       {notice && <div className="px-4 pt-4 md:px-6">{notice}</div>}
@@ -200,14 +240,14 @@ function Notice({
     <div
       role="status"
       className={cn(
-        "flex animate-fade-up items-center gap-3 rounded-md px-4 py-3 type-small",
+        "flex animate-fade-up flex-wrap items-center gap-3 rounded-md px-4 py-3 type-small",
         tone === "streak" && "bg-streak-soft",
         tone === "freeze" && "bg-freeze-soft",
         tone === "lost" && "bg-muted",
       )}
     >
       <span className="shrink-0">{icon}</span>
-      <span className="flex-1">{children}</span>
+      <span className="min-w-0 flex-1 basis-48">{children}</span>
       {action}
     </div>
   );

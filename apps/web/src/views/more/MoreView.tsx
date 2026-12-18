@@ -10,6 +10,7 @@ import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
+import { useDocuments } from "@/views/material/documents.tsx";
 
 const ENTRIES: { to: "/concepts" | "/material" | "/settings"; label: MessageKey; icon: LucideIcon }[] = [
   { to: "/concepts", label: "nav.concepts", icon: Network },
@@ -39,6 +40,12 @@ export function MoreView() {
   const modules = useQuery({ queryKey: ["modules"], queryFn: api.modules });
   const cards = useQuery({ queryKey: ["cards", "overview"], queryFn: api.cardOverview });
   const active = modules.data?.filter((m) => !m.archivedAt) ?? [];
+  const concepts = useQuery({ queryKey: ["concepts", "list", "", ""], queryFn: () => api.concepts({}) });
+  const documents = useDocuments();
+  const notes: Partial<Record<(typeof ENTRIES)[number]["to"], string>> = {
+    "/concepts": concepts.data && t("more.conceptsNote", { count: concepts.data.length }),
+    "/material": documents.data && t("more.materialNote", { count: documents.data.length }),
+  };
 
   return (
     <Page title={t("view.more.title")}>
@@ -49,7 +56,10 @@ export function MoreView() {
               <span className="flex size-9 items-center justify-center rounded-md bg-muted text-muted-foreground">
                 <Icon className="size-5" aria-hidden />
               </span>
-              <span className="flex-1 font-medium">{t(label)}</span>
+              <span className="flex flex-1 flex-col">
+                <span className="font-medium">{t(label)}</span>
+                {notes[to] && <span className="type-small text-muted-foreground">{notes[to]}</span>}
+              </span>
               <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
             </Link>
           </li>

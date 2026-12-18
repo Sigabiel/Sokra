@@ -35,7 +35,7 @@ export function HubView() {
           <span className="type-small text-muted-foreground">
             {intl.formatDate(new Date(), { weekday: "long", month: "long", day: "numeric" })}
           </span>
-          <h1 className="text-[28px] leading-[34px] font-semibold md:type-title">
+          <h1 className="text-[30px] leading-9 font-semibold md:type-title">
             {data ? t("hub.greeting", { count: data.due }) : t("view.hub.title")}
           </h1>
         </div>
@@ -60,7 +60,7 @@ export function HubView() {
 
       <StreakCard />
 
-      {data && <StatTiles overview={data} />}
+      {data && <StatTiles overview={data} phoneTwo />}
 
       {last && (
         <section

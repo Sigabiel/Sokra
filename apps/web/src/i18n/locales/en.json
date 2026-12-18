@@ -17,6 +17,8 @@
   "material.backToList": "All documents",
   "view.more.title": "More",
   "more.streakNote": "Best {best, plural, one {# day} other {# days}} · {freezes, plural, one {# freeze} other {# freezes}}",
+  "more.conceptsNote": "{count, plural, one {# concept} other {# concepts}}",
+  "more.materialNote": "{count, plural, one {# document} other {# documents}}",
   "sidebar.toggle": "Toggle sidebar",
   "sidebar.title": "Navigation",
   "sidebar.description": "Main navigation of Sokra",

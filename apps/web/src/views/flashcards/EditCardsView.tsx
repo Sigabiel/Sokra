@@ -11,6 +11,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, LoaderCircle, Play, Plus, Search, Sparkles } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
+import { appBarIcon } from "@/components/AppBar.tsx";
 import { Combobox } from "@/components/Combobox.tsx";
 import { MathText } from "@/components/MathText.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
@@ -43,6 +44,9 @@ const GRID =
  * All cards as a compact list: search and filters on top, one line per card, a card opens in place
  * for editing, and selected cards can be changed together.
  */
+/** The filters look like chips on phones. */
+const FILTER_CHIP = "max-md:h-9! max-md:w-auto max-md:rounded-full max-md:bg-card";
+
 export function EditCardsView() {
   const t = useT();
   const search = useSearch({ from: "/flashcards/edit" });
@@ -182,6 +186,20 @@ export function EditCardsView() {
       title={title}
       back="/flashcards"
       description={t("editCards.summary", { count: first?.all ?? 0 })}
+      mobileActions={
+        !sessionId && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className={appBarIcon}
+            aria-label={t("editCards.new")}
+            onClick={() => setOpen(NEW)}
+            disabled={!newModuleId}
+          >
+            <Plus className="text-primary" aria-hidden />
+          </Button>
+        )
+      }
       actions={
         <>
           {sessionId && (
@@ -207,7 +225,7 @@ export function EditCardsView() {
         </>
       }
     >
-      <div className="-mt-4 flex flex-col gap-4">
+      <div className="flex flex-col gap-4 md:-mt-4">
         {propose.isError && <p className="text-destructive">{proposeErrorText(propose.error, t)}</p>}
         {proposalCount > 0 && state !== "proposed" && (
           <ProposalBanner
@@ -234,14 +252,14 @@ export function EditCardsView() {
             />
           </div>
           {/* Phones: the filters scroll sideways in one row. */}
-          <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 md:contents [&>*]:shrink-0">
+          <div className="chip-row md:contents max-md:*:shrink-0">
             {!sessionId && (
               <Combobox
                 aria-label={t("sessions.module")}
                 value={moduleId ?? ALL}
                 onChange={(v) => setSearch({ moduleId: v === ALL ? undefined : v, conceptId: undefined })}
                 options={[{ value: ALL, label: t("editCards.allModules") }, ...moduleOptions]}
-                className={cn("w-40", moduleId && "border-primary/50")}
+                className={cn(FILTER_CHIP, "w-40", moduleId && "border-primary/50")}
               />
             )}
             <Combobox
@@ -257,7 +275,7 @@ export function EditCardsView() {
                 })),
               ]}
               searchPlaceholder={t("cards.searchConcept")}
-              className={cn("w-40", conceptId && "border-primary/50")}
+              className={cn(FILTER_CHIP, "w-40", conceptId && "border-primary/50")}
             />
             <Select
               value={state}
@@ -265,7 +283,7 @@ export function EditCardsView() {
             >
               <SelectTrigger
                 aria-label={t("editCards.state")}
-                className={cn("w-36", state !== "all" && "border-primary/50")}
+                className={cn(FILTER_CHIP, "w-36", state !== "all" && "border-primary/50")}
               >
                 <SelectValue />
               </SelectTrigger>
@@ -292,7 +310,7 @@ export function EditCardsView() {
                     hint: t("editCards.count", { count: s.count }),
                   })),
                 ]}
-                className="w-40"
+                className={cn(FILTER_CHIP, "w-40")}
               />
             )}
             {sessionId && (
@@ -304,7 +322,7 @@ export function EditCardsView() {
               value={sort}
               onValueChange={(v) => setSearch({ sort: v === "due" ? undefined : (v as CardSort) })}
             >
-              <SelectTrigger aria-label={t("editCards.sort")} className="w-40">
+              <SelectTrigger aria-label={t("editCards.sort")} className={cn(FILTER_CHIP, "w-40")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -354,8 +372,16 @@ export function EditCardsView() {
             </div>
           </Placeholder>
         ) : (
-          <section aria-label={t("editCards.list")} className="overflow-hidden rounded-lg border bg-card">
-            <div className={cn(GRID, "border-b bg-muted/60 px-4 py-2 type-label text-muted-foreground")}>
+          <section
+            aria-label={t("editCards.list")}
+            className="bleed! overflow-hidden rounded-lg border bg-card max-md:bg-transparent"
+          >
+            <div
+              className={cn(
+                GRID,
+                "border-b bg-muted/60 px-4 py-2 type-label text-muted-foreground max-md:hidden",
+              )}
+            >
               <span className="flex">
                 <Checkbox
                   checked={allSelected ? true : someSelected ? "indeterminate" : false}

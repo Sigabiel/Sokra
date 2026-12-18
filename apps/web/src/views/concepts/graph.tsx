@@ -254,7 +254,7 @@ type Simulation = ReturnType<typeof forceSimulation<SimNode>>;
  * reheats the simulation so its neighbours follow and the rest makes room. A new graph (a filter,
  * a new relation) keeps the positions of concepts that were already there.
  */
-export function useForceSimulation(nodes: GraphNodeData[], edges: GraphEdgeData[]) {
+export function useForceSimulation(nodes: GraphNodeData[], edges: GraphEdgeData[], compact = false) {
   const [, setFrame] = useState(0);
   const previous = useRef(new Map<string, SimNode>());
   const simulation = useMemo<Simulation>(() => {
@@ -272,10 +272,10 @@ export function useForceSimulation(nodes: GraphNodeData[], edges: GraphEdgeData[
         "link",
         forceLink<SimNode, { source: string; target: string }>(links)
           .id((d) => d.id)
-          .distance(150)
+          .distance(compact ? 110 : 150)
           .strength(0.6),
       )
-      .force("charge", forceManyBody().strength(-520))
+      .force("charge", forceManyBody().strength(compact ? -320 : -520))
       .force(
         "collide",
         forceCollide<SimNode>().radius((d) => d.w / 2 + 6),
@@ -286,7 +286,7 @@ export function useForceSimulation(nodes: GraphNodeData[], edges: GraphEdgeData[
     simulation.tick(old.size ? 60 : 300);
     previous.current = new Map(sim.map((n) => [n.id, n]));
     return simulation;
-  }, [nodes, edges]);
+  }, [nodes, edges, compact]);
 
   useEffect(() => {
     simulation.on("tick", () => setFrame((f) => f + 1));
@@ -333,10 +333,13 @@ export function ConceptGraphCanvas({
   leftInset,
   topInset = 0,
   bottomInset = 0,
+  minFitScale = 0,
   controls,
   title,
 }: {
   title: string;
+  /** "Fit" zooms out no further than this, so labels stay readable on small screens (the rest pans). */
+  minFitScale?: number;
   /** Room taken by panels over the canvas (phones: the header on top, the sheet at the bottom). */
   topInset?: number;
   bottomInset?: number;
@@ -351,7 +354,8 @@ export function ConceptGraphCanvas({
   const svg = useRef<SVGSVGElement>(null);
   const layer = useRef<SVGGElement>(null);
   const behavior = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
-  const { simulation, positions, drag, release } = useForceSimulation(nodes, edges);
+  // Phones: a tighter layout, so more of it fits at a readable size.
+  const { simulation, positions, drag, release } = useForceSimulation(nodes, edges, minFitScale >= 1);
   const latest = useRef(positions);
   latest.current = positions;
   // The concept being dragged, and whether the pointer moved far enough to not count as a click.
@@ -395,7 +399,7 @@ export function ConceptGraphCanvas({
     ];
     const width = el.clientWidth - leftInset - rightInset;
     const height = el.clientHeight - topInset - bottomInset;
-    const k = Math.min(1.2, width / (maxX - minX), height / (maxY - minY));
+    const k = Math.max(minFitScale, Math.min(1.2, width / (maxX - minX), height / (maxY - minY)));
     const t = zoomIdentity
       .translate(leftInset + width / 2, topInset + height / 2)
       .scale(k)

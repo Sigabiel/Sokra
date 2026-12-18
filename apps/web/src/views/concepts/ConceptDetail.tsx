@@ -72,7 +72,7 @@ export function ConceptDetailView({ id }: { id: string }) {
           </div>
         )}
         {!editing && (
-          <div className="flex shrink-0 flex-wrap gap-2">
+          <div className="flex shrink-0 flex-wrap gap-2 max-md:chip-row max-md:flex-nowrap max-md:*:h-9! max-md:*:shrink-0 max-md:*:rounded-full!">
             <Button variant="outline" onClick={() => setEditing(true)}>
               <Pencil aria-hidden />
               {t("concepts.edit")}

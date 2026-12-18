@@ -11,14 +11,16 @@ function Tile({
   value,
   note,
   tone,
+  className,
 }: {
   label: string;
   value: ReactNode;
   note: string;
   tone?: string;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border bg-card px-4 py-3 md:px-5 md:py-4">
+    <div className={cn("flex flex-col gap-1 rounded-lg border bg-card px-4 py-3 md:px-5 md:py-4", className)}>
       <span className="type-label text-muted-foreground">{label}</span>
       <span className={cn("text-[26px] leading-8 font-semibold tabular-nums md:type-display", tone)}>
         {value}
@@ -29,7 +31,7 @@ function Tile({
 }
 
 /** Due today, open proposals, retention: the numbers at the top of the hub and the flashcards view. */
-export function StatTiles({ overview }: { overview: CardOverview }) {
+export function StatTiles({ overview, phoneTwo = false }: { overview: CardOverview; phoneTwo?: boolean }) {
   const t = useT();
   const intl = useIntl();
   return (
@@ -44,11 +46,13 @@ export function StatTiles({ overview }: { overview: CardOverview }) {
         value={overview.proposals}
         note={t("overview.proposalsNote", { count: overview.proposalSessions.length })}
         tone={overview.proposals > 0 ? "text-concept" : undefined}
+        className={phoneTwo ? "max-md:hidden" : undefined}
       />
       <Tile
         label={t("overview.reviewsToday")}
         value={overview.reviewsToday}
         note={t("overview.reviewsTodayNote")}
+        className={phoneTwo ? "max-md:hidden" : undefined}
       />
       <Tile
         label={t("overview.retention")}

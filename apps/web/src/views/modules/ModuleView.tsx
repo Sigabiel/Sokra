@@ -1,14 +1,15 @@
 import type { ModuleDetail } from "@sokra/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { ChevronRight, Settings2 } from "lucide-react";
+import { ChevronRight, MoreVertical } from "lucide-react";
 import { useState } from "react";
-import { BackButton } from "@/components/BackButton.tsx";
+import { AppBar, appBarIcon } from "@/components/AppBar.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { ApiError, api } from "@/lib/api.ts";
@@ -31,6 +32,19 @@ function ExamLine({ module }: { module: ModuleDetail }) {
     parts.push(t("module.noExam"));
   }
   return <p className="text-muted-foreground">{parts.join(" · ")}</p>;
+}
+
+/** The app bar's second line on phones: lecturer and days until the exam. */
+function useShortExamLine(module: ModuleDetail) {
+  const t = useT();
+  const exam = useExamFormat();
+  const parts: string[] = [];
+  if (module.lecturer) parts.push(module.lecturer);
+  if (module.examDate) {
+    const days = exam.daysUntil(module.examDate);
+    parts.push(days >= 0 ? t("module.examIn", { days }) : t("module.examPassed"));
+  }
+  return parts.join(" · ");
 }
 
 /** "What you keep": counts per learning goal and what each one means for this module. */
@@ -86,16 +100,18 @@ function GoalFilterBar({
       value={value}
       onValueChange={(v) => v && onChange(v as GoalFilter)}
       aria-label={t("outline.filter")}
-      className="scrollbar-none max-w-full self-start overflow-x-auto rounded-md bg-muted p-0.5"
+      className="scrollbar-none max-w-full self-start overflow-x-auto rounded-md bg-muted p-0.5 max-md:chip-row max-md:w-auto max-md:max-w-none max-md:self-stretch max-md:rounded-none max-md:bg-transparent max-md:py-0"
     >
       {options.map((option) => (
         <ToggleGroupItem
           key={option}
           value={option}
-          className="shrink-0 px-2.5 type-small max-md:h-9 data-[state=on]:bg-card data-[state=on]:shadow-sm"
+          className="shrink-0 px-2.5 type-small data-[state=on]:bg-card data-[state=on]:shadow-sm max-md:chip! max-md:shadow-none!"
         >
           {option === "all" ? t("outline.filterAll") : t(`goal.${option}.label` as MessageKey)}{" "}
-          {option === "all" ? termCount(module.goals) : module.goals[option]}
+          <span className="max-md:text-muted-foreground">
+            {option === "all" ? termCount(module.goals) : module.goals[option]}
+          </span>
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
@@ -109,101 +125,116 @@ function ModuleContent({ module }: { module: ModuleDetail }) {
   const [pasting, setPasting] = useState(false);
   const [query, setQuery] = useState("");
   const empty = module.outline.length === 0;
+  const isMobile = useIsMobile();
+  const subtitle = useShortExamLine(module);
+
+  const tabs = (
+    <TabsList
+      variant="line"
+      className="scrollbar-none w-full justify-start overflow-x-auto border-b pb-1 max-md:-mx-4 max-md:w-[calc(100%+2rem)] max-md:px-2"
+    >
+      <TabsTrigger value="structure" className="flex-none px-3">
+        {t("module.tab.structure")}
+      </TabsTrigger>
+      <TabsTrigger value="material" className="flex-none px-3">
+        {t("module.tab.material")}
+      </TabsTrigger>
+      {(["sessions", "cards"] as const).map((tab) => (
+        <TabsTrigger key={tab} value={tab} disabled className="flex-none px-3">
+          {t(`module.tab.${tab}` as MessageKey)}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  );
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-3 pb-8 md:gap-6 md:px-10 md:py-8">
-      <div className="-mx-3 -mb-2 flex items-center justify-between md:hidden">
-        <BackButton fallback="/modules" />
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-11 rounded-full"
-          aria-label={t("module.settings.open")}
-          onClick={() => setSettings(true)}
+    <Tabs
+      defaultValue="structure"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pb-8 md:gap-6 md:px-10 md:py-8"
+    >
+      {isMobile ? (
+        <AppBar
+          back="/modules"
+          title={module.name}
+          subtitle={subtitle}
+          actions={
+            <Button
+              variant="ghost"
+              size="icon"
+              className={appBarIcon}
+              aria-label={t("module.settings.open")}
+              onClick={() => setSettings(true)}
+            >
+              <MoreVertical aria-hidden />
+            </Button>
+          }
         >
-          <Settings2 className="size-5" aria-hidden />
-        </Button>
-      </div>
-      <header className="flex items-start gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <nav
-            aria-label={t("module.breadcrumb")}
-            className="flex items-center gap-1 type-small text-muted-foreground"
-          >
-            <Link to="/modules" className="underline-offset-4 hover:underline">
-              {t("nav.modules")}
-            </Link>
-            {module.semester && (
-              <>
-                <ChevronRight aria-hidden className="size-3" />
-                <span>{module.semester}</span>
-              </>
-            )}
-          </nav>
-          <h1 className="flex flex-wrap items-center gap-x-3 text-[28px] leading-[34px] font-semibold md:type-title">
-            {module.name}
-            {module.archivedAt && <Badge variant="secondary">{t("module.archivedBadge")}</Badge>}
-          </h1>
-          <ExamLine module={module} />
-        </div>
-        <Button variant="outline" className="max-md:hidden" onClick={() => setSettings(true)}>
-          {t("module.settings.open")}
-        </Button>
-      </header>
-
-      <Tabs defaultValue="structure" className="gap-6">
-        <TabsList
-          variant="line"
-          className="scrollbar-none w-full justify-start overflow-x-auto border-b pb-1 max-md:-mx-4 max-md:w-[calc(100%+2rem)] max-md:px-2"
-        >
-          <TabsTrigger value="structure" className="flex-none px-3">
-            {t("module.tab.structure")}
-          </TabsTrigger>
-          <TabsTrigger value="material" className="flex-none px-3">
-            {t("module.tab.material")}
-          </TabsTrigger>
-          {(["sessions", "cards"] as const).map((tab) => (
-            <TabsTrigger key={tab} value={tab} disabled className="flex-none px-3">
-              {t(`module.tab.${tab}` as MessageKey)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value="structure">
-          {empty ? (
-            <div className="flex max-w-2xl flex-col gap-4">
-              <Placeholder>{t("outline.empty")}</Placeholder>
-              <OutlineEditor module={module} filter="all" onPaste={() => setPasting(true)} />
-            </div>
-          ) : (
-            <div className="grid items-start gap-6 lg:grid-cols-[1fr_18rem]">
-              <div className="flex min-w-0 flex-col gap-4">
-                <p className="max-w-prose text-muted-foreground">{t("outline.intro")}</p>
-                <GoalFilterBar module={module} value={filter} onChange={setFilter} />
-                <OutlineEditor module={module} filter={filter} onPaste={() => setPasting(true)} />
-              </div>
-              <div className="flex flex-col gap-4">
-                <KeepPanel module={module} />
-                <ExtractionPanel module={module} />
-              </div>
-            </div>
-          )}
-        </TabsContent>
-        <TabsContent value="material" className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
-            <p className="max-w-prose text-muted-foreground">{t("module.material.intro")}</p>
-            <SearchField value={query} onChange={setQuery} />
+          {tabs}
+        </AppBar>
+      ) : (
+        <header className="flex items-start gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <nav
+              aria-label={t("module.breadcrumb")}
+              className="flex items-center gap-1 type-small text-muted-foreground"
+            >
+              <Link to="/modules" className="underline-offset-4 hover:underline">
+                {t("nav.modules")}
+              </Link>
+              {module.semester && (
+                <>
+                  <ChevronRight aria-hidden className="size-3" />
+                  <span>{module.semester}</span>
+                </>
+              )}
+            </nav>
+            <h1 className="flex flex-wrap items-center gap-x-3 text-[28px] leading-[34px] font-semibold md:type-title">
+              {module.name}
+              {module.archivedAt && <Badge variant="secondary">{t("module.archivedBadge")}</Badge>}
+            </h1>
+            <ExamLine module={module} />
           </div>
-          {query.trim().length > 1 ? (
-            <SearchResults query={query} moduleId={module.id} />
-          ) : (
-            <MaterialBrowser moduleId={module.id} />
-          )}
-        </TabsContent>
-      </Tabs>
+          <Button variant="outline" onClick={() => setSettings(true)}>
+            {t("module.settings.open")}
+          </Button>
+        </header>
+      )}
+      {!isMobile && tabs}
+      <TabsContent value="structure">
+        {empty ? (
+          <div className="flex max-w-2xl flex-col gap-4">
+            <Placeholder>{t("outline.empty")}</Placeholder>
+            <OutlineEditor module={module} filter="all" onPaste={() => setPasting(true)} />
+          </div>
+        ) : (
+          <div className="grid items-start gap-6 lg:grid-cols-[1fr_18rem]">
+            <div className="flex min-w-0 flex-col gap-4">
+              <p className="max-w-prose text-muted-foreground max-md:hidden">{t("outline.intro")}</p>
+              <GoalFilterBar module={module} value={filter} onChange={setFilter} />
+              <OutlineEditor module={module} filter={filter} onPaste={() => setPasting(true)} />
+            </div>
+            <div className="flex flex-col gap-4">
+              <KeepPanel module={module} />
+              <ExtractionPanel module={module} />
+            </div>
+          </div>
+        )}
+      </TabsContent>
+      <TabsContent value="material" className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
+          <p className="max-w-prose text-muted-foreground">{t("module.material.intro")}</p>
+          <SearchField value={query} onChange={setQuery} />
+        </div>
+        {query.trim().length > 1 ? (
+          <SearchResults query={query} moduleId={module.id} />
+        ) : (
+          <MaterialBrowser moduleId={module.id} />
+        )}
+      </TabsContent>
 
       {settings && <ModuleSettingsDialog module={module} onClose={() => setSettings(false)} />}
       {pasting && <PasteOutlineDialog moduleId={module.id} onClose={() => setPasting(false)} />}
-    </div>
+    </Tabs>
   );
 }
 
