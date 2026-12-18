@@ -144,6 +144,26 @@ test("the browser's install offer appears in the sidebar and opens its dialog", 
     .toBe(true);
 });
 
+test("the installed app offers reminders in the sidebar and shows its state in Settings", async ({
+  page,
+}) => {
+  // Headless Chromium opens installed apps as tabs and denies notifications: report display-mode
+  // standalone as the app window does, and permission not yet asked.
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, "permission", { get: () => "default" });
+    const matchMedia = window.matchMedia.bind(window);
+    window.matchMedia = (query) => {
+      const list = matchMedia(query);
+      if (query.includes("display-mode: standalone")) Object.defineProperty(list, "matches", { value: true });
+      return list;
+    };
+  });
+  await page.goto("/");
+  await expect(page.getByTestId("app-notice")).toContainText(en["appNotice.reminders"]);
+  await page.goto("/settings#app");
+  await expect(page.getByTestId("install-state")).toHaveText(en["settings.app.installed"]);
+});
+
 test("an unknown module shows a not-found message", async ({ page }) => {
   await page.goto("/modules/019b0000-0000-7000-8000-00000000dead");
   await expect(page.getByText(en["view.module.notFound"])).toBeVisible();

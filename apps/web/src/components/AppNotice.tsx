@@ -33,7 +33,7 @@ export function AppNotice() {
           reminders.support === "ready" &&
           !reminders.loading &&
           !reminders.enabled &&
-          reminders.permission === "default"
+          reminders.permission !== "denied"
         ? "reminders"
         : null;
   if (!offer || closed.includes(offer)) return null;
@@ -62,6 +62,11 @@ export function AppNotice() {
           <X aria-hidden className="size-3.5" />
         </button>
       </div>
+      {offer === "reminders" && (reminders.failed || reminders.denied) && (
+        <p className="text-rate-again">
+          {t(reminders.denied ? "settings.reminders.denied" : "settings.reminders.failed")}
+        </p>
+      )}
       <Button
         size="sm"
         variant="outline"
