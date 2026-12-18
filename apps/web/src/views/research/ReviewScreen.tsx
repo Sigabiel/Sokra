@@ -258,9 +258,9 @@ export function ReviewScreen({
         <div className="flex max-w-[780px] flex-col gap-1.5">
           <p className="type-small text-muted-foreground">
             {t("research.ready.detail", {
-              chapters: run.chapters,
-              concepts: run.concepts,
-              sources: run.sourcesKept,
+              chapters: chapters.length,
+              concepts: concepts.length,
+              sources: sources.size,
               minutes,
               cost: format.usd(run.costUsd),
             })}

@@ -168,11 +168,15 @@ function PacePanel({ plan }: { plan: LecturePlan }) {
           </span>
           <span>
             <b className="text-[22px] tabular-nums">{pace.unlockedToday}</b>{" "}
-            <span className="type-small text-muted-foreground">{t("lecture.today.unlocked")}</span>
+            <span className="type-small text-muted-foreground">
+              {t("lecture.today.unlocked", { count: pace.unlockedToday })}
+            </span>
           </span>
           <span>
             <b className="text-[22px] tabular-nums">+{pace.newConcepts}</b>{" "}
-            <span className="type-small text-muted-foreground">{t("lecture.today.new")}</span>
+            <span className="type-small text-muted-foreground">
+              {t("lecture.today.new", { count: pace.newConcepts })}
+            </span>
           </span>
         </div>
       </section>
