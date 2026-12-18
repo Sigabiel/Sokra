@@ -19,7 +19,7 @@
   <img src="https://img.shields.io/badge/i18n-en%20%C2%B7%20de-5E6259?style=flat-square" alt="English and German">
 </p>
 
-Sokra is a learning harness for university courses. You talk a chapter through with an AI tutor that knows your lecture material, in text or by voice, until it makes sense. Then Sokra turns what you understood into flashcards and schedules them with FSRS, so you keep it until the exam or for good.
+Sokra is a learning harness for university courses. Finally a tool, that gives you the pace of AI with the depth of real learning. You can insert your learning materials and Sokra will destill the important concepts and cutting all the boilerplate. 
 
 It runs on your computer. Your material, notes and API keys stay in a local folder, and you bring your own model providers.
 
