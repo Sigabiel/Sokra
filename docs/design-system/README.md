@@ -59,6 +59,8 @@ At most one filled `accent` area per view. The rating colors also differ in ligh
 - Corners: `radius-md` for controls, `radius-lg` for flashcards and visuals, `radius-pill` only for the voice bar.
 - Shadows appear only twice in the system: the active flashcard and the floating voice bar (`shadow-card`).
 
+- **Mobile (below 768 px):** a bottom tab bar (Hub, Modules, Sessions, Flashcards, More) replaces the sidebar; one app bar per view; list views push their detail as a page; dialogs, popovers and selects open as bottom sheets; Session, Review and the card editor hide the tab bar and dock their controls at the bottom; touch targets at least 44 px. Every view on a phone: `docs/mockups/Mobile.html`.
+
 ## Motion
 
 Motion explains where something came from; it never decorates. Tokens: `duration-fast`, `duration-base`, `duration-slow`, `ease-out`, `ease-in-out`, `ease-panel`, `stagger`.

@@ -1,6 +1,16 @@
 import type { DocumentDetail, DocumentSummary, ModuleDetail, OutlineNodeDto } from "@sokra/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Circle, FileText, LoaderCircle, RotateCw, Trash2, TriangleAlert, Upload } from "lucide-react";
+import {
+  BookOpen,
+  Check,
+  Circle,
+  FileText,
+  LoaderCircle,
+  RotateCw,
+  Trash2,
+  TriangleAlert,
+  Upload,
+} from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -70,16 +80,16 @@ export function UploadZone({ moduleId: fixedModule }: { moduleId?: string }) {
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
       className={cn(
-        "flex flex-wrap items-center gap-4 rounded-lg border border-dashed border-line-strong p-5",
+        "flex flex-wrap items-center gap-4 rounded-lg border border-dashed border-line-strong p-4 max-md:gap-x-2 max-md:gap-y-0 max-md:border-0 max-md:p-0 md:p-5",
         dragging && "border-primary bg-accent",
       )}
     >
-      <span className="flex size-10 items-center justify-center rounded-md bg-accent text-primary">
+      <span className="flex size-10 items-center justify-center rounded-md bg-accent text-primary max-md:hidden">
         {upload.isPending ? <LoaderCircle aria-hidden className="animate-spin" /> : <Upload aria-hidden />}
       </span>
-      <div className="flex min-w-60 flex-1 flex-col">
-        <p className="type-body font-medium">{t("material.upload.title")}</p>
-        <p className="type-small text-muted-foreground">{t("material.upload.note")}</p>
+      <div className="flex min-w-0 flex-1 flex-col max-md:order-last max-md:basis-full md:min-w-60">
+        <p className="type-body font-medium max-md:hidden">{t("material.upload.title")}</p>
+        <p className="type-small text-muted-foreground max-md:hidden">{t("material.upload.note")}</p>
         {upload.isError && <p className="type-small text-rate-again">{t("material.upload.error")}</p>}
         {rejected.length > 0 && (
           <p className="type-small text-rate-again">
@@ -89,7 +99,10 @@ export function UploadZone({ moduleId: fixedModule }: { moduleId?: string }) {
       </div>
       {!fixedModule && (
         <Select value={moduleId} onValueChange={setChosen}>
-          <SelectTrigger className="w-56" aria-label={t("material.upload.module")}>
+          <SelectTrigger
+            className="w-full max-md:h-11 max-md:w-auto max-md:flex-1 md:w-56"
+            aria-label={t("material.upload.module")}
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -114,10 +127,36 @@ export function UploadZone({ moduleId: fixedModule }: { moduleId?: string }) {
           e.target.value = "";
         }}
       />
-      <Button variant="outline" onClick={() => input.current?.click()} disabled={upload.isPending}>
+      <Button
+        variant="outline"
+        className="max-md:h-11 max-md:flex-1"
+        onClick={() => input.current?.click()}
+        disabled={upload.isPending}
+      >
+        <Upload aria-hidden className="md:hidden" />
         {t("material.upload.choose")}
       </Button>
     </section>
+  );
+}
+
+/** Opens the uploaded PDF itself in a new tab, to page through the original slides. */
+function OpenOriginal({ doc }: { doc: DocumentSummary }) {
+  const t = useT();
+  const label = `${t("material.openOriginal")}: ${doc.title}`;
+  return (
+    <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
+      <a
+        href={api.documentFileUrl(doc.id)}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={label}
+        title={label}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <BookOpen aria-hidden />
+      </a>
+    </Button>
   );
 }
 
@@ -168,14 +207,17 @@ export function DocumentsTable({
 }) {
   const t = useT();
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="bleed! overflow-hidden rounded-lg border bg-card max-md:bg-transparent">
       <table className="w-full text-left">
-        <thead>
+        <thead className="max-md:hidden">
           <tr className="border-b type-label text-muted-foreground">
             <th className="py-3 pl-4 font-normal">{t("material.table.document")}</th>
-            {showModule && <th className="py-3 font-normal">{t("material.table.module")}</th>}
-            <th className="py-3 font-normal">{t("material.table.pages")}</th>
-            <th className="py-3 pr-4 font-normal">{t("material.table.status")}</th>
+            {showModule && <th className="py-3 font-normal max-md:hidden">{t("material.table.module")}</th>}
+            <th className="py-3 font-normal max-md:hidden">{t("material.table.pages")}</th>
+            <th className="py-3 font-normal">{t("material.table.status")}</th>
+            <th className="py-3 pr-4">
+              <span className="sr-only">{t("material.openOriginal")}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -206,10 +248,15 @@ export function DocumentsTable({
                   </span>
                 </button>
               </td>
-              {showModule && <td className="py-3 text-muted-foreground">{doc.moduleName ?? "–"}</td>}
-              <td className="py-3 type-mono">{doc.pageCount ?? "–"}</td>
-              <td className="py-3 pr-4">
+              {showModule && (
+                <td className="py-3 text-muted-foreground max-md:hidden">{doc.moduleName ?? "–"}</td>
+              )}
+              <td className="py-3 type-mono max-md:hidden">{doc.pageCount ?? "–"}</td>
+              <td className="py-3">
                 <StatusBadge doc={doc} />
+              </td>
+              <td className="w-px py-1 pr-2 text-right">
+                <OpenOriginal doc={doc} />
               </td>
             </tr>
           ))}
@@ -335,7 +382,13 @@ export function DocumentPanel({ id, onDeleted }: { id: string; onDeleted: () => 
         {d.status === "failed" && (
           <p className="type-small text-rate-again">{t("material.failed", { message: d.error ?? "" })}</p>
         )}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm">
+            <a href={api.documentFileUrl(d.id)} target="_blank" rel="noreferrer">
+              <BookOpen aria-hidden />
+              {t("material.openOriginal")}
+            </a>
+          </Button>
           <Button
             variant="outline"
             size="sm"

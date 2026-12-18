@@ -53,7 +53,7 @@ export function SignInSection() {
             <CardContent className="flex flex-col gap-3">
               <h3 className="type-heading">{t("settings.signIn.newAccounts")}</h3>
               <RadioGroup
-                className="grid grid-cols-3 gap-3"
+                className="grid grid-cols-1 gap-3 md:grid-cols-3"
                 value={data.registration}
                 onValueChange={(value) => update.mutate({ registration: value as RegistrationMode })}
               >
@@ -123,7 +123,7 @@ function ProvidersCard({
   return (
     <Card className="py-4 shadow-none">
       <CardContent className="flex flex-col gap-3">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex flex-1 flex-col gap-1">
             <h3 className="type-heading">{t("settings.signIn.oidc")}</h3>
             <p className="type-small text-muted-foreground">{t("settings.signIn.oidcDescription")}</p>
@@ -235,7 +235,7 @@ function ProviderForm({
 
   return (
     <form className="flex flex-col gap-4 rounded-md border p-4" onSubmit={submit}>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-label`}>{t("settings.signIn.label")}</Label>
           <Input id={`${id}-label`} required maxLength={40} placeholder="Authentik" {...field("label")} />

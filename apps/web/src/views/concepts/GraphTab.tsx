@@ -8,6 +8,7 @@ import { Combobox } from "@/components/Combobox.tsx";
 import { MathText } from "@/components/MathText.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { staggerIndex, useLastPresent } from "@/lib/motion.ts";
@@ -39,8 +40,9 @@ export function GraphTab() {
     return (graph.data?.edges ?? []).filter((e) => visible.has(e.from) && visible.has(e.to));
   }, [graph.data, nodes]);
 
+  const isMobile = useIsMobile();
   return (
-    <main className="relative h-svh min-h-0 overflow-hidden bg-[radial-gradient(circle,var(--line)_1px,transparent_1px)] bg-[length:22px_22px]">
+    <main className="relative h-app min-h-0 overflow-hidden bg-[radial-gradient(circle,var(--line)_1px,transparent_1px)] bg-[length:22px_22px]">
       {graph.data && nodes.length > 0 && (
         <ConceptGraphCanvas
           title={t("concepts.tab.graph")}
@@ -48,10 +50,13 @@ export function GraphTab() {
           edges={edges}
           selectedId={selected}
           onSelect={(id) => setSearch({ id: id ?? undefined }, true)}
-          leftInset={OVERLAY}
-          rightInset={selected ? PANEL + 16 : 0}
+          leftInset={isMobile ? 0 : OVERLAY}
+          topInset={isMobile ? 170 : 0}
+          minFitScale={isMobile ? 1 : 0}
+          bottomInset={isMobile && selected ? window.innerHeight * 0.5 : 0}
+          rightInset={selected && !isMobile ? PANEL + 16 : 0}
           controls={(zoomBy, fit) => (
-            <div className="absolute bottom-4 left-4 flex gap-1.5">
+            <div className={cn("absolute bottom-4 left-4 flex gap-1.5", isMobile && selected && "hidden")}>
               <Button
                 variant="outline"
                 size="icon"
@@ -77,11 +82,12 @@ export function GraphTab() {
         />
       )}
 
+      {/* Phones: title, tabs and search across the top; module filter and legend stay on wider screens. */}
       <div
-        className="absolute top-4 left-4 flex flex-col gap-2.5 rounded-lg border bg-card p-3 shadow-sm"
-        style={{ width: OVERLAY - 24 }}
+        className="absolute top-4 left-4 flex flex-col gap-2.5 rounded-lg border bg-card p-3 shadow-sm max-md:inset-x-0 max-md:top-0 max-md:gap-0 max-md:rounded-none max-md:border-0 max-md:border-b max-md:bg-background max-md:px-4 max-md:pt-0 max-md:pb-3 max-md:shadow-none"
+        style={isMobile ? undefined : { width: OVERLAY - 24 }}
       >
-        <ConceptsHeader />
+        <ConceptsHeader compact />
         <Combobox
           aria-label={t("concepts.findInGraph")}
           value={null}
@@ -93,16 +99,16 @@ export function GraphTab() {
         />
         <Combobox
           aria-label={t("sessions.module")}
+          className="w-full max-md:hidden"
           value={search.moduleId ?? ALL}
           onChange={(v) => setSearch({ moduleId: v === ALL ? undefined : v }, true)}
           options={[
             { value: ALL, label: t("editCards.allModules") },
             ...(graph.data?.modules ?? []).map((m) => ({ value: m.id, label: m.name })),
           ]}
-          className="w-full"
         />
-        <Legend modules={graph.data?.modules ?? []} />
-        <p className="type-small text-muted-foreground">
+        {!isMobile && <Legend modules={graph.data?.modules ?? []} />}
+        <p className="type-small text-muted-foreground max-md:hidden">
           {t("concepts.graphSummary", { concepts: nodes.length, relations: edges.length })}
         </p>
       </div>
@@ -120,9 +126,12 @@ export function GraphTab() {
         className={cn(
           "absolute top-4 right-4 bottom-4 flex flex-col overflow-hidden rounded-lg border bg-card shadow-xl",
           "transition-[translate,opacity] duration-(--duration-slow) ease-(--ease-panel)",
-          !selected && "pointer-events-none translate-x-[calc(100%+2rem)] opacity-0",
+          // Phones: a sheet from the bottom over the lower part of the graph.
+          "max-md:top-auto max-md:right-0 max-md:bottom-0 max-md:left-0 max-md:h-[50%] max-md:rounded-t-2xl max-md:rounded-b-none",
+          !selected &&
+            "pointer-events-none translate-x-[calc(100%+2rem)] opacity-0 max-md:translate-x-0 max-md:translate-y-full",
         )}
-        style={{ width: PANEL }}
+        style={isMobile ? undefined : { width: PANEL }}
         data-state={selected ? "open" : "closed"}
         data-testid="concept-aside"
       >

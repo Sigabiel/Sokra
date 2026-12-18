@@ -11,27 +11,31 @@ function Tile({
   value,
   note,
   tone,
+  className,
 }: {
   label: string;
   value: ReactNode;
   note: string;
   tone?: string;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-col gap-1 rounded-lg border bg-card px-5 py-4">
+    <div className={cn("flex flex-col gap-1 rounded-lg border bg-card px-4 py-3 md:px-5 md:py-4", className)}>
       <span className="type-label text-muted-foreground">{label}</span>
-      <span className={cn("type-display tabular-nums", tone)}>{value}</span>
+      <span className={cn("text-[26px] leading-8 font-semibold tabular-nums md:type-display", tone)}>
+        {value}
+      </span>
       <span className="type-small text-muted-foreground">{note}</span>
     </div>
   );
 }
 
 /** Due today, open proposals, retention: the numbers at the top of the hub and the flashcards view. */
-export function StatTiles({ overview }: { overview: CardOverview }) {
+export function StatTiles({ overview, phoneTwo = false }: { overview: CardOverview; phoneTwo?: boolean }) {
   const t = useT();
   const intl = useIntl();
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 md:gap-4 lg:grid-cols-4">
       <Tile
         label={t("overview.due")}
         value={overview.due}
@@ -42,11 +46,13 @@ export function StatTiles({ overview }: { overview: CardOverview }) {
         value={overview.proposals}
         note={t("overview.proposalsNote", { count: overview.proposalSessions.length })}
         tone={overview.proposals > 0 ? "text-concept" : undefined}
+        className={phoneTwo ? "max-md:hidden" : undefined}
       />
       <Tile
         label={t("overview.reviewsToday")}
         value={overview.reviewsToday}
         note={t("overview.reviewsTodayNote")}
+        className={phoneTwo ? "max-md:hidden" : undefined}
       />
       <Tile
         label={t("overview.retention")}
@@ -68,8 +74,10 @@ export function ProposalList({ overview }: { overview: CardOverview }) {
   return (
     <ul className="flex flex-col divide-y">
       {overview.proposalSessions.map((s) => (
-        <li key={s.sessionId} className="flex items-center gap-4 py-3">
-          <span className="w-16 type-small font-semibold text-concept">{t("overview.cardsKind")}</span>
+        <li key={s.sessionId} className="flex items-center gap-3 py-3 md:gap-4">
+          <span className="w-16 type-small font-semibold text-concept max-md:hidden">
+            {t("overview.cardsKind")}
+          </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate">{t("overview.proposalFrom", { count: s.count, title: s.title })}</span>
             {s.moduleName && <span className="type-small text-muted-foreground">{s.moduleName}</span>}
@@ -90,7 +98,7 @@ export function ModuleCardTile({ stats }: { stats: ModuleCardStats }) {
   const t = useT();
   const intl = useIntl();
   return (
-    <div className="flex flex-col gap-3 rounded-lg border bg-card p-5" data-testid="module-card-stats">
+    <div className="flex flex-col gap-3 rounded-lg border bg-card p-4 md:p-5" data-testid="module-card-stats">
       <Link
         to="/modules/$moduleId"
         params={{ moduleId: stats.moduleId }}
