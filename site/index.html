@@ -7,6 +7,7 @@
 <meta name="claude:search" content="Landing page for Sokra, a local learning app that pairs an AI tutor with spaced repetition. Visitors scroll through an animated concept graph, a forgetting curve drawn by scrolling, a live tutor demo with a gradient visual, and a flashcard deck they can flip and rate. Teal on warm paper or near-black, like a product site for a developer tool.">
 <meta name="description" content="Sokra is a learning harness that runs on your computer: learn your material with an AI tutor in text or voice, then keep it with FSRS spaced repetition.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" crossorigin="anonymous">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&display=swap" rel="stylesheet">
@@ -168,14 +169,16 @@ nav .btn{min-height:40px;padding:0 16px;font-size:14px}
 .msg.ai{background:var(--sunken);border-bottom-left-radius:4px}
 .msg .src{display:inline-flex;gap:6px;align-items:center;margin-top:10px;font-size:13px;color:var(--muted);border:1px solid var(--line);padding:3px 10px;border-radius:999px;background:var(--raised)}
 .msg .src::before{content:"";width:7px;height:9px;border:1.5px solid currentColor;border-radius:1.5px}
-.f{font:italic 400 1.08em var(--serif)}
+.tex .katex{font-size:1.08em}
+.tex.disp{display:block;margin:10px 0;text-align:center;overflow-x:auto;overflow-y:hidden}
+.vis .cap .tex .katex{font-size:20px}
 .caret{display:inline-block;width:2px;height:1.1em;vertical-align:-.2em;background:var(--accent);margin-left:1px;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 .demo .vis{position:relative;background:var(--bg);min-height:460px}
 #level{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
 .vis .cap{position:absolute;left:20px;top:18px;font-size:13px;color:var(--muted);pointer-events:none}
 .vis .cap b{display:block;font:italic 500 18px/1.3 var(--serif);color:var(--ink)}
-.vis .read{position:absolute;right:18px;bottom:16px;font:400 13px/1.5 var(--mono);color:var(--muted);text-align:right;pointer-events:none}
+.vis .read{position:absolute;right:18px;bottom:16px;font-size:15px;color:var(--ink);text-align:right;pointer-events:none}
 .vis .read b{color:var(--accent);font-weight:500}
 @media(max-width:860px){.demo{grid-template-columns:1fr}.demo .chat{border-right:0;border-bottom:1px solid var(--line);min-height:0}.demo .vis{min-height:360px}}
 
@@ -341,15 +344,15 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--ink)
     <div class="demo rv" style="--d:.2s" id="demo">
       <div class="chat" id="chat">
         <div class="top"><span class="dot"></span><b>Analysis II</b> · 3.2 Gradient and level sets</div>
-        <div class="msg me">Why is the gradient always perpendicular to the level sets?</div>
+        <div class="msg me">Why is the gradient <span class="tex" data-tex="\nabla f"></span> always perpendicular to the level sets <span class="tex" data-tex="\{f = c\}"></span>?</div>
         <div class="msg ai" id="aiMsg"><span id="aiText"></span><span class="caret"></span></div>
-        <div class="msg me">So it points where <span class="f">f</span> grows fastest?</div>
-        <div class="msg ai">Yes. Its length is that steepest rate of change, and along a level set the rate is zero.<br><span class="src">Script, page 42</span></div>
+        <div class="msg me">So it points where <span class="tex" data-tex="f"></span> grows fastest?</div>
+        <div class="msg ai">Yes. For every unit vector <span class="tex" data-tex="v"></span>, Cauchy–Schwarz gives<span class="tex disp" data-tex="D_v f = \nabla f \cdot v \le \lVert \nabla f \rVert,"></span>with equality for <span class="tex" data-tex="v = \nabla f / \lVert \nabla f \rVert"></span>.<br><span class="src">Script, page 42</span></div>
       </div>
       <div class="vis">
         <canvas id="level" aria-label="Interactive plot of the level sets of f(x, y) = x² + 2y² with the gradient at the pointer"></canvas>
-        <p class="cap"><b>f(x, y) = x² + 2y²</b>Level sets and the gradient at your pointer</p>
-        <p class="read" id="read">∇f = (<b>0.00</b>, <b>0.00</b>)</p>
+        <p class="cap"><b class="tex" data-tex="f(x, y) = x^2 + 2y^2"></b>Level sets and the gradient at your pointer</p>
+        <p class="read" id="read"></p>
       </div>
     </div>
   </div>
@@ -426,6 +429,7 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--ink)
   </div>
 </footer>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" crossorigin="anonymous"></script>
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -553,16 +557,20 @@ frame.addEventListener('pointermove',e=>{if(reduce)return;const r=frame.getBound
 
 /* session demo: typing + level sets */
 const msgs=$$('#chat .msg'),aiText=$('#aiText'),caret=$('#aiMsg .caret');
-const answer='Take a curve that stays inside one level set. Along it, f does not change, so the derivative of f along the curve is zero. By the chain rule that derivative is ∇f · γ\u2032, so the gradient is orthogonal to every direction you can move without leaving the level set.';
+const answer=[['t','Take a curve '],['m','\\gamma(t)'],['t',' that stays inside one level set, so '],['m','f(\\gamma(t)) = c'],['t','. Differentiate both sides with the chain rule:'],['d','\\nabla f(\\gamma(t)) \\cdot \\gamma\'(t) = 0'],['t','So '],['m','\\nabla f'],['t',' is orthogonal to every direction '],['m','\\gamma\''],['t',' you can move in without leaving the level set.']];
+const tex=(el,src,disp)=>{try{katex.render(src,el,{displayMode:!!disp,throwOnError:false})}catch{el.textContent=src}};
+$$('.tex[data-tex]').forEach(e=>tex(e,e.dataset.tex,e.classList.contains('disp')));
 let played=false;
 const playChat=async()=>{if(played)return;played=true;const wait=ms=>new Promise(r=>setTimeout(r,reduce?0:ms));
   msgs[0].classList.add('in');await wait(700);msgs[1].classList.add('in');
-  if(reduce)aiText.textContent=answer;else for(let i=0;i<=answer.length;i+=2){aiText.textContent=answer.slice(0,i);await wait(16)}
-  aiText.textContent=answer;caret.remove();await wait(900);msgs[2].classList.add('in');await wait(1100);msgs[3].classList.add('in')};
+  for(const [k,v] of answer){
+    if(k==='t'){const n=document.createTextNode('');aiText.append(n);if(reduce){n.data=v;continue}for(let i=0;i<=v.length;i+=2){n.data=v.slice(0,i);await wait(16)}n.data=v}
+    else{const e=document.createElement('span');e.className=k==='d'?'tex disp':'tex';aiText.append(e);tex(e,v,k==='d');e.animate?.([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:reduce?0:350,easing:'ease-out'});await wait(250)}}
+  caret.remove();await wait(900);msgs[2].classList.add('in');await wait(1100);msgs[3].classList.add('in')};
 const chatObs=new IntersectionObserver(es=>{if(es[0].isIntersecting){playChat();chatObs.disconnect()}},{threshold:.4});chatObs.observe($('#demo'));
 
 const lv=$('#level'),lx=lv.getContext('2d'),read=$('#read');
-let lw=0,lh=0,lp={x:.62,y:.38},lt={x:.62,y:.38},auto=true,ang=0,lvOn=false;
+let lastRead='',lw=0,lh=0,lp={x:.62,y:.38},lt={x:.62,y:.38},auto=true,ang=0,lvOn=false;
 const sizeLevel=()=>{const d=Math.min(devicePixelRatio||1,2);lw=lv.clientWidth;lh=lv.clientHeight;lv.width=lw*d;lv.height=lh*d;lx.setTransform(d,0,0,d,0,0)};
 const levelRO=new ResizeObserver(sizeLevel);levelRO.observe(lv);
 const lvObs=new IntersectionObserver(es=>{lvOn=es[0].isIntersecting});lvObs.observe(lv);
@@ -591,7 +599,7 @@ const drawLevel=()=>{requestAnimationFrame(drawLevel);if(!lvOn||!lw)return;
   const an=Math.atan2(ey-py,ex-px);lx.beginPath();lx.moveTo(ex+Math.cos(an)*4,ey+Math.sin(an)*4);lx.lineTo(ex-Math.cos(an-.45)*12,ey-Math.sin(an-.45)*12);lx.lineTo(ex-Math.cos(an+.45)*12,ey-Math.sin(an+.45)*12);lx.fill();
   lx.beginPath();lx.arc(px,py,5,0,7);lx.fill();lx.globalAlpha=.2;lx.beginPath();lx.arc(px,py,14,0,7);lx.fill();lx.globalAlpha=1;
   lx.font='italic 500 16px "Source Serif 4",serif';lx.fillStyle=acc;lx.fillText('∇f',ex+8,ey-6);
-  read.innerHTML=`f = <b>${fv.toFixed(2)}</b><br>∇f = (<b>${gx.toFixed(2)}</b>, <b>${gy.toFixed(2)}</b>)`;
+  const rk=fv.toFixed(2)+gx.toFixed(2)+gy.toFixed(2);if(rk!==lastRead){lastRead=rk;tex(read,`\\begin{aligned}f&=${fv.toFixed(2)}\\\\ \\nabla f&=(${gx.toFixed(2)},\\ ${gy.toFixed(2)})\\end{aligned}`,false)}
 };
 drawLevel();
 

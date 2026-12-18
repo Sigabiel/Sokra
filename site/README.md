@@ -1,6 +1,6 @@
 # sokra.dev landing page
 
-Static landing page for sokra.dev: one `index.html` with inline CSS and JS, screenshots in `assets/` (WebP, made from `.github/readme/`). No build step; Google Fonts is the only external resource.
+Static landing page for sokra.dev: one `index.html` with inline CSS and JS, screenshots in `assets/` (WebP, made from `.github/readme/`). No build step; Google Fonts and KaTeX (cdnjs) are the only external resources.
 
 Preview locally:
 
