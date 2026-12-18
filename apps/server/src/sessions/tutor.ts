@@ -232,7 +232,14 @@ export function createTutorTools(
     });
     if (!doc) return null;
     const clamped = Math.min(Math.max(1, Math.round(page)), doc.pageCount ?? page);
-    return { documentId: doc.id, documentTitle: doc.title, page: clamped, pageCount: doc.pageCount, quote };
+    return {
+      documentId: doc.id,
+      documentTitle: doc.title,
+      page: clamped,
+      pageCount: doc.pageCount,
+      quote,
+      ...(doc.url ? { url: doc.url } : {}),
+    };
   };
 
   const allTools = {

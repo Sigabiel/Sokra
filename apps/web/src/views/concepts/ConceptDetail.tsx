@@ -2,11 +2,22 @@ import type { ConceptContextDto, ConceptDetail, ConceptGraph, RelationType } fro
 import { RELATION_TYPES } from "@sokra/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { GitMerge, Network, Pencil, Plus, Split, X } from "lucide-react";
+import {
+  ExternalLink,
+  FileText,
+  GitMerge,
+  LoaderCircle,
+  Network,
+  Pencil,
+  Plus,
+  Split,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { Combobox } from "@/components/Combobox.tsx";
 import { MathText } from "@/components/MathText.tsx";
 import { MathEditor } from "@/components/math-editor/MathEditor.tsx";
+import { SiteLabel, TrustBadge } from "@/components/sources.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
@@ -15,9 +26,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
-import { api } from "@/lib/api.ts";
+import { ApiError, api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
 import { ConfirmDialog } from "@/views/flashcards/ConfirmDialog.tsx";
+import { PageDialog, WEB_ERRORS } from "@/views/material/documents.tsx";
 import { useConceptsSearch } from "./ConceptsView.tsx";
 import { EgoGraph, type GraphNodeData } from "./graph.tsx";
 
@@ -289,6 +301,148 @@ function MergeButton({ concept }: { concept: ConceptDetail }) {
   );
 }
 
+/** Where a concept's definition in a module comes from: sections of the material or saved web pages. */
+function ContextSources({ conceptId, context }: { conceptId: string; context: ConceptContextDto }) {
+  const t = useT();
+  const invalidate = useInvalidateConcepts();
+  const queryClient = useQueryClient();
+  const [adding, setAdding] = useState(false);
+  const [url, setUrl] = useState("");
+  const [open, setOpen] = useState<ConceptContextDto["sources"][number] | null>(null);
+  const done = () => {
+    invalidate();
+    void queryClient.invalidateQueries({ queryKey: ["documents"] });
+  };
+  const add = useMutation({
+    mutationFn: () => api.addConceptSource(conceptId, { moduleId: context.moduleId, url: url.trim() }),
+    onSuccess: () => {
+      setUrl("");
+      setAdding(false);
+      done();
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (sectionId: string) => api.removeConceptSource(conceptId, sectionId, context.moduleId),
+    onSuccess: done,
+  });
+  const code = add.error instanceof ApiError ? add.error.code : "failed";
+  const error = add.error ? (WEB_ERRORS.find((e) => e === code) ?? "failed") : null;
+  return (
+    <section className="flex flex-col gap-2" aria-label={t("sources.title")} data-testid="concept-sources">
+      <div className="flex items-center justify-between gap-2">
+        <span className="type-label text-muted-foreground uppercase">{t("sources.title")}</span>
+        {!adding && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 text-muted-foreground"
+            onClick={() => setAdding(true)}
+          >
+            <Plus aria-hidden />
+            {t("sources.add")}
+          </Button>
+        )}
+      </div>
+      {context.sources.length === 0 && !adding && (
+        <p className="type-small text-muted-foreground">{t("sources.none")}</p>
+      )}
+      <ul className="flex flex-col divide-y rounded-md border">
+        {context.sources.map((source) => (
+          <li key={source.sectionId} className="group flex gap-3 px-3 py-2.5">
+            <span className="mt-0.5 text-muted-foreground">
+              {source.url ? null : <FileText aria-hidden className="size-4" />}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <button
+                type="button"
+                className="text-left font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                onClick={() => setOpen(source)}
+              >
+                {source.url ? source.label : source.title}
+              </button>
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 type-small text-muted-foreground">
+                {source.url ? (
+                  <>
+                    <SiteLabel site={source.site ?? ""} />
+                    <TrustBadge trust={source.trust} />
+                    {source.title !== source.label && <span>· {source.title}</span>}
+                  </>
+                ) : (
+                  t("editCards.meta.sourceValue", { document: source.label, page: source.page })
+                )}
+              </span>
+              {source.excerpt && (
+                <q className="line-clamp-3 border-l-2 pl-2.5 type-small text-foreground/80 before:content-none after:content-none">
+                  {source.excerpt}
+                </q>
+              )}
+            </div>
+            <div className="flex shrink-0 items-start gap-1 opacity-60 group-hover:opacity-100">
+              {source.url && (
+                <a
+                  href={source.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+                  aria-label={t("sources.openSite")}
+                >
+                  <ExternalLink className="size-4" />
+                </a>
+              )}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7 text-muted-foreground"
+                aria-label={t("sources.remove", { title: source.title })}
+                onClick={() => remove.mutate(source.sectionId)}
+              >
+                <X />
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {adding && (
+        <form
+          className="flex flex-col gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (url.trim()) add.mutate();
+          }}
+        >
+          <div className="flex gap-2">
+            <Input
+              type="url"
+              autoFocus
+              placeholder={t("material.web.placeholder")}
+              aria-label={t("sources.urlLabel")}
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+            <Button type="submit" variant="outline" disabled={!url.trim() || add.isPending}>
+              {add.isPending && <LoaderCircle aria-hidden className="animate-spin" />}
+              {t("sources.save")}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
+              {t("common.cancel")}
+            </Button>
+          </div>
+          <p className={cn("type-small", error ? "text-rate-again" : "text-muted-foreground")}>
+            {error ? t(`sources.error.${error}`) : t("sources.addHint")}
+          </p>
+        </form>
+      )}
+      {open && (
+        <PageDialog
+          doc={{ id: open.documentId, title: open.label, url: open.url }}
+          page={open.page}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </section>
+  );
+}
+
 function ContextCard({
   conceptId,
   context,
@@ -346,16 +500,6 @@ function ContextCard({
             <dd>{context.terms.map((term) => term.chapter || term.label).join(" · ")}</dd>
           </>
         )}
-        {context.sources.length > 0 && (
-          <>
-            <dt className="text-muted-foreground">{t("editCards.meta.source")}</dt>
-            <dd>
-              {context.sources
-                .map((s) => t("editCards.meta.sourceValue", { document: s.label, page: s.page }))
-                .join(", ")}
-            </dd>
-          </>
-        )}
         <dt className="text-muted-foreground">{t("concepts.cardsLabel")}</dt>
         <dd>
           {retention === null
@@ -363,6 +507,7 @@ function ContextCard({
             : t("concepts.cardsRetention", { count: context.cards, retention })}
         </dd>
       </dl>
+      <ContextSources conceptId={conceptId} context={context} />
       {retention !== null && (
         <span className="block h-1.5 rounded-full bg-muted">
           <span

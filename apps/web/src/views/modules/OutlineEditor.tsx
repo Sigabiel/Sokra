@@ -290,7 +290,7 @@ function TermRow({
       )}
       {source && (
         <PageDialog
-          doc={{ id: source.documentId, title: source.documentTitle }}
+          doc={{ id: source.documentId, title: source.documentTitle, url: source.documentUrl }}
           page={source.page}
           onClose={() => setSource(null)}
         />

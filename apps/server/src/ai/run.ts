@@ -18,6 +18,8 @@ export interface AiContext extends DataContext {
   liveToken: LiveTokenFactory;
   /** Local embeddings; absent in tests that do not need them. */
   semantic?: SemanticIndex;
+  /** Web requests (search, page reader, saving pages); swapped in tests. */
+  fetch?: typeof fetch;
 }
 
 export function aiContext(data: DataContext, settings: SettingsStore, prices: PriceCatalog): AiContext {

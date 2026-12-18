@@ -83,7 +83,9 @@ async function sourcesFor(ctx: DataContext, sectionIds: string[]): Promise<Map<s
       id: true,
       documentId: true,
       pageStart: true,
-      document: { select: { title: true, deletedAt: true } },
+      title: true,
+      text: true,
+      document: { select: { title: true, deletedAt: true, url: true, site: true, trust: true } },
     },
   });
   return new Map(
@@ -91,9 +93,33 @@ async function sourcesFor(ctx: DataContext, sectionIds: string[]): Promise<Map<s
       .filter((s) => !s.document.deletedAt)
       .map((s) => [
         s.id,
-        { sectionId: s.id, documentId: s.documentId, label: s.document.title, page: s.pageStart },
+        {
+          sectionId: s.id,
+          documentId: s.documentId,
+          label: s.document.title,
+          page: s.pageStart,
+          title: s.title,
+          excerpt: excerptOf(s.text),
+          url: s.document.url,
+          site: s.document.site,
+          trust: s.document.trust,
+        },
       ]),
   );
+}
+
+/** The first sentences of a section, without Markdown marks, for a source's quote. */
+export function excerptOf(text: string, max = 220): string {
+  const plain = text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/^#+\s+/gm, "")
+    .replace(/[*_`>|]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (plain.length <= max) return plain;
+  const cut = plain.slice(0, max);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "));
+  return end > max / 2 ? cut.slice(0, end + 1) : `${cut.replace(/\s+\S*$/, "")} …`;
 }
 
 /** Top-level chapter title of an outline node, for "where the concept sits". */

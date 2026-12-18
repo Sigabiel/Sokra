@@ -237,10 +237,19 @@ enum DocumentStatus {
   failed
 }
 
-/// How a document is read: scripts by their text layer, slides page by page through the vision model.
+/// How a document is read: scripts by their text layer, slides page by page through the vision model,
+/// web pages as a saved copy of their readable text.
 enum DocumentKind {
   script
   slides
+  web
+}
+
+/// How far a web source can be trusted (see SourceTrust in packages/shared).
+enum SourceTrust {
+  primary
+  reference
+  unrated
 }
 
 model Document {
@@ -257,6 +266,11 @@ model Document {
   /// Derived: pages done so far while indexing.
   progress  Int            @default(0)
   error     String?
+  /// Web pages: the address the copy was saved from (source data; the blob holds the copy as Markdown).
+  url       String?
+  site      String?
+  fetchedAt DateTime?
+  trust     SourceTrust?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt

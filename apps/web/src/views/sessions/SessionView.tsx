@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, LoaderCircle, SquareStack } from "lucide-rea
 import { useEffect, useState } from "react";
 import { MathText } from "@/components/MathText.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
+import { WebPageView } from "@/components/sources.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
@@ -127,10 +128,11 @@ function PageFlip({ source, rects }: { source: SourceView; rects: Rect[] }) {
 function SourcePanel({ source, onPage }: { source: SourceView | null; onPage: (page: number) => void }) {
   const t = useT();
   const quote = source?.quote ?? null;
+  const web = Boolean(source?.url);
   const highlight = useQuery({
     queryKey: ["highlight", source?.documentId, source?.page, quote],
     queryFn: () => api.pageHighlight(source?.documentId ?? "", source?.page ?? 1, quote ?? ""),
-    enabled: Boolean(source && quote),
+    enabled: Boolean(source && quote && !web),
     staleTime: Number.POSITIVE_INFINITY,
   });
   if (!source) {
@@ -149,7 +151,13 @@ function SourcePanel({ source, onPage }: { source: SourceView | null; onPage: (p
     >
       <header className="flex items-center gap-2">
         <span className="type-label text-muted-foreground uppercase">
-          {t("session.source.title", { document: source.documentTitle, page: source.page })}
+          {web
+            ? t("session.source.webTitle", {
+                document: source.documentTitle,
+                page: source.page,
+                count: source.pageCount ?? 1,
+              })
+            : t("session.source.title", { document: source.documentTitle, page: source.page })}
         </span>
         <span className="flex-1" />
         <Button
@@ -173,18 +181,28 @@ function SourcePanel({ source, onPage }: { source: SourceView | null; onPage: (p
           <ChevronRight />
         </Button>
         <a
-          href={`${api.documentFileUrl(source.documentId)}#page=${source.page}`}
+          href={source.url ?? `${api.documentFileUrl(source.documentId)}#page=${source.page}`}
           target="_blank"
           rel="noreferrer"
           className="type-small text-primary underline-offset-4 hover:underline"
         >
-          {t("session.source.open")}
+          {web ? t("sources.openSite") : t("session.source.open")}
         </a>
       </header>
       <div className="min-h-0 flex-1 overflow-auto overflow-x-hidden">
-        <PageFlip source={source} rects={rects} />
+        {web ? (
+          <WebPageView
+            key={`${source.documentId}:${source.page}`}
+            documentId={source.documentId}
+            page={source.page}
+            quote={quote}
+            className="mx-auto max-w-3xl"
+          />
+        ) : (
+          <PageFlip source={source} rects={rects} />
+        )}
       </div>
-      {quote && highlight.isSuccess && rects.length === 0 && (
+      {!web && quote && highlight.isSuccess && rects.length === 0 && (
         <p className="animate-fade-up rounded-md border-l-4 border-primary bg-card px-3 py-2 type-small">
           <span className="text-muted-foreground">{t("session.source.quote")} </span>
           <MathText text={quote} />

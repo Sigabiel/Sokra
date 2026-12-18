@@ -1,7 +1,19 @@
 import type { DocumentDetail, DocumentSummary, ModuleDetail, OutlineNodeDto } from "@sokra/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Circle, FileText, LoaderCircle, RotateCw, Trash2, TriangleAlert, Upload } from "lucide-react";
-import { type DragEvent, useRef, useState } from "react";
+import {
+  Check,
+  Circle,
+  ExternalLink,
+  FileText,
+  Globe,
+  LoaderCircle,
+  RotateCw,
+  Trash2,
+  TriangleAlert,
+  Upload,
+} from "lucide-react";
+import { type DragEvent, type FormEvent, useRef, useState } from "react";
+import { SiteLabel, TrustBadge, WebPageView } from "@/components/sources.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
@@ -11,9 +23,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog.tsx";
+import { Input } from "@/components/ui/input.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
-import { api } from "@/lib/api.ts";
+import { ApiError, api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
 import { SectionList } from "./SectionList.tsx";
 
@@ -121,6 +134,75 @@ export function UploadZone({ moduleId: fixedModule }: { moduleId?: string }) {
   );
 }
 
+/** Saves a web page as material of a module: its text is kept as a copy, searchable and citable. */
+export function WebPageForm({ moduleId: fixedModule }: { moduleId?: string }) {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const modules = useQuery({ queryKey: ["modules"], queryFn: api.modules, enabled: !fixedModule });
+  const active = modules.data?.filter((m) => !m.archivedAt) ?? [];
+  const [chosen, setChosen] = useState<string | null>(null);
+  const moduleId = fixedModule ?? chosen ?? active[0]?.id ?? null;
+  const [url, setUrl] = useState("");
+  const save = useMutation({
+    mutationFn: () => api.addWebPage(url.trim(), moduleId ?? ""),
+    onSuccess: () => {
+      setUrl("");
+      void queryClient.invalidateQueries({ queryKey: ["documents"] });
+    },
+  });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (url.trim() && moduleId) save.mutate();
+  };
+  const code = save.error instanceof ApiError ? save.error.code : "failed";
+  const error = save.error ? (WEB_ERRORS.find((e) => e === code) ?? "failed") : null;
+  return (
+    <form
+      onSubmit={submit}
+      aria-label={t("material.web.label")}
+      className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-5 py-4"
+    >
+      <span className="flex size-10 items-center justify-center rounded-md bg-accent text-primary">
+        {save.isPending ? <LoaderCircle aria-hidden className="animate-spin" /> : <Globe aria-hidden />}
+      </span>
+      <div className="flex min-w-60 flex-1 flex-col gap-1">
+        <Input
+          type="url"
+          inputMode="url"
+          placeholder={t("material.web.placeholder")}
+          aria-label={t("material.web.placeholder")}
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          data-testid="web-url"
+        />
+        <p className={cn("type-small", error ? "text-rate-again" : "text-muted-foreground")}>
+          {error ? t(`sources.error.${error}`) : t("material.web.note")}
+        </p>
+      </div>
+      {!fixedModule && active.length > 0 && (
+        <Select value={moduleId ?? undefined} onValueChange={setChosen}>
+          <SelectTrigger className="w-56" aria-label={t("material.upload.module")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {active.map((m) => (
+              <SelectItem key={m.id} value={m.id}>
+                {m.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      <Button type="submit" variant="outline" disabled={!url.trim() || !moduleId || save.isPending}>
+        {t("material.web.add")}
+      </Button>
+    </form>
+  );
+}
+
+/** Reasons a web page could not be saved, each with its own message. */
+export const WEB_ERRORS = ["not_allowed", "blocked", "not_readable", "fetch_failed", "failed"] as const;
+
 export function StatusBadge({ doc }: { doc: DocumentSummary }) {
   const t = useT();
   if (doc.status === "ready") {
@@ -147,13 +229,15 @@ export function StatusBadge({ doc }: { doc: DocumentSummary }) {
 }
 
 const methodLabel = (t: ReturnType<typeof useT>, doc: DocumentSummary) =>
-  doc.kind === null
-    ? t("material.kind.pending")
-    : doc.kind === "slides"
-      ? doc.visionPages > 0
-        ? t("material.kind.slidesVision")
-        : t("material.kind.slides")
-      : t("material.kind.script");
+  doc.kind === "web"
+    ? t("material.kind.web", { site: doc.site ?? "" })
+    : doc.kind === null
+      ? t("material.kind.pending")
+      : doc.kind === "slides"
+        ? doc.visionPages > 0
+          ? t("material.kind.slidesVision")
+          : t("material.kind.slides")
+        : t("material.kind.script");
 
 export function DocumentsTable({
   documents,
@@ -199,7 +283,11 @@ export function DocumentsTable({
                   }}
                   aria-pressed={selected === doc.id}
                 >
-                  <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                  {doc.kind === "web" ? (
+                    <Globe aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                  ) : (
+                    <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                  )}
                   <span className="flex flex-col">
                     <span className="font-medium">{doc.title}</span>
                     <span className="type-small text-muted-foreground">{methodLabel(t, doc)}</span>
@@ -248,7 +336,7 @@ export function PageDialog({
   page,
   onClose,
 }: {
-  doc: { id: string; title: string };
+  doc: { id: string; title: string; url?: string | null };
   page: number;
   onClose: () => void;
 }) {
@@ -257,23 +345,29 @@ export function PageDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>{t("material.page.title", { document: doc.title, page })}</DialogTitle>
+          <DialogTitle>
+            {doc.url ? doc.title : t("material.page.title", { document: doc.title, page })}
+          </DialogTitle>
           <DialogDescription>
             <a
-              href={api.documentFileUrl(doc.id)}
+              href={doc.url ?? api.documentFileUrl(doc.id)}
               target="_blank"
               rel="noreferrer"
               className="underline-offset-4 hover:underline"
             >
-              {t("material.page.openPdf")}
+              {doc.url ? t("sources.openSite") : t("material.page.openPdf")}
             </a>
           </DialogDescription>
         </DialogHeader>
-        <img
-          src={api.pageImageUrl(doc.id, page)}
-          alt={t("material.page.alt", { document: doc.title, page })}
-          className="w-full rounded-md border"
-        />
+        {doc.url ? (
+          <WebPageView documentId={doc.id} page={page} />
+        ) : (
+          <img
+            src={api.pageImageUrl(doc.id, page)}
+            alt={t("material.page.alt", { document: doc.title, page })}
+            className="w-full rounded-md border"
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -319,19 +413,50 @@ export function DocumentPanel({ id, onDeleted }: { id: string; onDeleted: () => 
         <h2 id="document-title" className="type-heading">
           {d.title}
         </h2>
-        <ul className="flex flex-col gap-2 type-small">
-          <Step state={d.pageCount ? "done" : d.status === "failed" ? "warn" : "running"}>
-            {d.pageCount ? t("material.step.opened", { pages: d.pageCount }) : t("material.step.opening")}
-          </Step>
-          <Step state={ready ? "done" : reading ? "running" : "todo"}>
-            {t("material.step.pages", { done: d.progress, total: d.pageCount ?? 0 })}
-          </Step>
-          <Step state={ready ? "done" : "todo"}>{t("material.step.vision", { count: d.visionPages })}</Step>
-          <Step state={ready ? "done" : "todo"}>
-            {t("material.step.sections", { count: d.sectionCount, linked: d.linkedSections })}
-          </Step>
-          <Step state="todo">{t("material.step.later")}</Step>
-        </ul>
+        {d.kind === "web" && d.url && (
+          <div className="flex flex-col gap-2 type-small">
+            <div className="flex flex-wrap items-center gap-2">
+              <SiteLabel site={d.site ?? ""} />
+              <TrustBadge trust={d.trust} />
+            </div>
+            <a
+              href={d.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 break-all text-primary underline-offset-4 hover:underline"
+            >
+              <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+              {d.url}
+            </a>
+          </div>
+        )}
+        {d.kind === "web" ? (
+          <ul className="flex flex-col gap-2 type-small">
+            <Step state={ready ? "done" : d.status === "failed" ? "warn" : "running"}>
+              {t("material.web.saved", {
+                parts: d.pageCount ?? 0,
+                date: Date.parse(d.fetchedAt ?? d.createdAt),
+              })}
+            </Step>
+            <Step state={ready ? "done" : "todo"}>
+              {t("material.step.sections", { count: d.sectionCount, linked: d.linkedSections })}
+            </Step>
+          </ul>
+        ) : (
+          <ul className="flex flex-col gap-2 type-small">
+            <Step state={d.pageCount ? "done" : d.status === "failed" ? "warn" : "running"}>
+              {d.pageCount ? t("material.step.opened", { pages: d.pageCount }) : t("material.step.opening")}
+            </Step>
+            <Step state={ready ? "done" : reading ? "running" : "todo"}>
+              {t("material.step.pages", { done: d.progress, total: d.pageCount ?? 0 })}
+            </Step>
+            <Step state={ready ? "done" : "todo"}>{t("material.step.vision", { count: d.visionPages })}</Step>
+            <Step state={ready ? "done" : "todo"}>
+              {t("material.step.sections", { count: d.sectionCount, linked: d.linkedSections })}
+            </Step>
+            <Step state="todo">{t("material.step.later")}</Step>
+          </ul>
+        )}
         {d.status === "failed" && (
           <p className="type-small text-rate-again">{t("material.failed", { message: d.error ?? "" })}</p>
         )}

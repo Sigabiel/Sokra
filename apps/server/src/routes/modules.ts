@@ -216,7 +216,7 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
             title: true,
             pageStart: true,
             documentId: true,
-            document: { select: { title: true } },
+            document: { select: { title: true, url: true } },
           },
         })
       : [];
@@ -229,6 +229,7 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
           documentTitle: s.document.title,
           title: s.title,
           page: s.pageStart,
+          documentUrl: s.document.url,
         },
       ]),
     );

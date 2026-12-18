@@ -94,6 +94,12 @@
   font: var(--text-reading);
 }
 
+/* The passage the tutor quotes in a saved web page (CSS Custom Highlight API, see components/sources.tsx). */
+::highlight(sokra-quote) {
+  background-color: var(--concept-soft);
+  color: var(--ink);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

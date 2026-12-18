@@ -15,6 +15,7 @@ import { SignInSection } from "./SignInSection.tsx";
 import { StreakSection } from "./StreakSection.tsx";
 import { UsageSection } from "./UsageSection.tsx";
 import { UsersSection } from "./UsersSection.tsx";
+import { WebSection } from "./WebSection.tsx";
 
 /** Section nav as in docs/mockups/Settings.html; sections marked later have no content yet. */
 const NAV: { id: string; label: MessageKey; later?: boolean; admin?: boolean }[] = [
@@ -24,6 +25,7 @@ const NAV: { id: string; label: MessageKey; later?: boolean; admin?: boolean }[]
   { id: "providers", label: "settings.providers.title" },
   { id: "usage", label: "settings.usage.title" },
   { id: "semantic", label: "settings.semantic.title" },
+  { id: "web", label: "settings.web.title" },
   { id: "streak", label: "settings.streak.title" },
   { id: "srs", label: "settings.srs.title", later: true },
   { id: "language", label: "settings.language.title" },
@@ -141,6 +143,7 @@ export function SettingsView() {
           </ProvidersSection>
           <UsageSection />
           <SemanticSection />
+          <WebSection />
           <StreakSection />
           <Section id="srs" title={t("settings.srs.title")} description={t("settings.srs.description")}>
             {null}

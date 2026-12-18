@@ -1,6 +1,7 @@
 import {
   type AccountDto,
   type AccountUpdate,
+  type AddSourceRequest,
   type AdminUserDto,
   type AdminUserUpdate,
   API_PREFIX,
@@ -72,6 +73,9 @@ import {
   type VoiceToolInput,
   type VoiceToolResult,
   type VoiceTurnsInput,
+  type WebPageText,
+  type WebSettings,
+  type WebStatus,
 } from "@sokra/shared";
 
 export class ApiError extends Error {
@@ -234,6 +238,10 @@ export const api = {
     request<{ ok: true }>(`/sections/${sectionId}`, { method: "PATCH", body }),
   search: (q: string, moduleId?: string) =>
     request<SearchHit[]>(`/search?${new URLSearchParams({ q, ...(moduleId ? { moduleId } : {}) })}`),
+  addWebPage: (url: string, moduleId: string) =>
+    request<DocumentSummary>("/documents/web", { method: "POST", body: { url, moduleId } }),
+  webPageText: (documentId: string, page: number) =>
+    request<WebPageText>(`/documents/${documentId}/text/${page}`),
   pageImageUrl: (documentId: string, page: number) => `${API_PREFIX}/documents/${documentId}/pages/${page}`,
   documentFileUrl: (documentId: string) => `${API_PREFIX}/documents/${documentId}/file`,
   restoreTerm: (termId: string) =>
@@ -302,6 +310,12 @@ export const api = {
     request<ConceptDetail>(`/concepts/${id}/relations/${relationId}`, { method: "DELETE" }),
   mergeConcept: (id: string, body: ConceptMergeInput) =>
     request<ConceptDetail>(`/concepts/${id}/merge`, { method: "POST", body }),
+  addConceptSource: (id: string, body: AddSourceRequest) =>
+    request<ConceptDetail>(`/concepts/${id}/sources`, { method: "POST", body }),
+  removeConceptSource: (id: string, sectionId: string, moduleId: string) =>
+    request<ConceptDetail>(`/concepts/${id}/sources/${sectionId}?moduleId=${encodeURIComponent(moduleId)}`, {
+      method: "DELETE",
+    }),
   splitConcept: (id: string, moduleId: string) =>
     request<ConceptDetail>(`/concepts/${id}/split`, { method: "POST", body: { moduleId } }),
   conceptMatches: () => request<ConceptMatchState>("/concepts/matches"),
@@ -323,6 +337,9 @@ export const api = {
     request<CardDto>(`/cards/${id}/review`, { method: "POST", body }),
   usage: (range: UsageRange) => request<UsageSummary>(`/usage?range=${range}`),
   streak: () => request<StreakDto>("/streak"),
+  webSettings: () => request<WebStatus>("/settings/web"),
+  setWebSettings: (change: Partial<WebSettings>) =>
+    request<WebStatus>("/settings/web", { method: "PUT", body: change }),
   streakSettings: () => request<StreakSettings>("/settings/streak"),
   setStreakSettings: (change: Partial<StreakSettings>) =>
     request<StreakSettings>("/settings/streak", { method: "PUT", body: change }),

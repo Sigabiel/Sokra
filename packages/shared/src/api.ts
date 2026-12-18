@@ -26,6 +26,8 @@ export interface TermSource {
   documentTitle: string;
   title: string;
   page: number;
+  /** Set when the document is a saved web page. */
+  documentUrl: string | null;
 }
 
 export interface ModuleTermDto {
@@ -117,7 +119,14 @@ export interface ApiError {
 // ---------- Documents (raw material) ----------
 
 export type DocumentStatus = "queued" | "processing" | "ready" | "failed";
-export type DocumentKind = "script" | "slides";
+export type DocumentKind = "script" | "slides" | "web";
+
+/**
+ * How far a web source can be trusted. primary: official documentation, standards, specifications,
+ * university courses, papers. reference: established books, encyclopedias, well-known authors.
+ * unrated: neither list knows the site; the learner judges it.
+ */
+export type SourceTrust = "primary" | "reference" | "unrated";
 
 export interface DocumentSummary {
   id: string;
@@ -136,6 +145,11 @@ export interface DocumentSummary {
   /** Sections hung off the module outline. */
   linkedSections: number;
   createdAt: string;
+  /** Web pages only: where the saved copy came from, and when. */
+  url: string | null;
+  site: string | null;
+  trust: SourceTrust | null;
+  fetchedAt: string | null;
 }
 
 /** content: material to learn; frame: title slide, learning outcomes, recap, reading list and the like. */
@@ -173,6 +187,8 @@ export interface SearchHit {
   pageEnd: number;
   /** Excerpt with hits between \u0002 and \u0003. */
   snippet: string;
+  /** Set when the document is a saved web page. */
+  documentUrl: string | null;
 }
 
 // ---------- Sessions ----------
@@ -205,6 +221,21 @@ export interface SourceView {
   page: number;
   pageCount: number | null;
   quote: string | null;
+  /** Set for a saved web page: its "pages" are parts of the text, shown as text, not as images. */
+  url?: string | null;
+}
+
+/** One part of a saved web page, as the source panel shows it. */
+export interface WebPageText {
+  documentId: string;
+  page: number;
+  pageCount: number;
+  title: string;
+  /** Markdown. */
+  text: string;
+  url: string;
+  site: string;
+  fetchedAt: string;
 }
 
 /**
@@ -484,8 +515,24 @@ export interface ConceptListItem {
 export interface ConceptSource {
   sectionId: string;
   documentId: string;
+  /** Document title. */
   label: string;
   page: number;
+  /** Title of the section. */
+  title: string;
+  /** The start of the section's text. */
+  excerpt: string;
+  /** Web pages only. */
+  url: string | null;
+  site: string | null;
+  trust: SourceTrust | null;
+}
+
+export interface AddSourceRequest {
+  moduleId: string;
+  /** A section of the module's material, or a web page to fetch and save. */
+  sectionId?: string;
+  url?: string;
 }
 
 /** How a concept appears in one module. */
