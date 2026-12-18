@@ -139,11 +139,6 @@ function ModuleContent({ module }: { module: ModuleDetail }) {
       <TabsTrigger value="material" className="flex-none px-3">
         {t("module.tab.material")}
       </TabsTrigger>
-      {(["sessions", "cards"] as const).map((tab) => (
-        <TabsTrigger key={tab} value={tab} disabled className="flex-none px-3">
-          {t(`module.tab.${tab}` as MessageKey)}
-        </TabsTrigger>
-      ))}
     </TabsList>
   );
 

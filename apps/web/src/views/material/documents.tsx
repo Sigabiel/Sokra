@@ -1,6 +1,16 @@
 import type { DocumentDetail, DocumentSummary, ModuleDetail, OutlineNodeDto } from "@sokra/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Circle, FileText, LoaderCircle, RotateCw, Trash2, TriangleAlert, Upload } from "lucide-react";
+import {
+  BookOpen,
+  Check,
+  Circle,
+  FileText,
+  LoaderCircle,
+  RotateCw,
+  Trash2,
+  TriangleAlert,
+  Upload,
+} from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -130,6 +140,26 @@ export function UploadZone({ moduleId: fixedModule }: { moduleId?: string }) {
   );
 }
 
+/** Opens the uploaded PDF itself in a new tab, to page through the original slides. */
+function OpenOriginal({ doc }: { doc: DocumentSummary }) {
+  const t = useT();
+  const label = `${t("material.openOriginal")}: ${doc.title}`;
+  return (
+    <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
+      <a
+        href={api.documentFileUrl(doc.id)}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={label}
+        title={label}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <BookOpen aria-hidden />
+      </a>
+    </Button>
+  );
+}
+
 export function StatusBadge({ doc }: { doc: DocumentSummary }) {
   const t = useT();
   if (doc.status === "ready") {
@@ -184,7 +214,10 @@ export function DocumentsTable({
             <th className="py-3 pl-4 font-normal">{t("material.table.document")}</th>
             {showModule && <th className="py-3 font-normal max-md:hidden">{t("material.table.module")}</th>}
             <th className="py-3 font-normal max-md:hidden">{t("material.table.pages")}</th>
-            <th className="py-3 pr-4 font-normal">{t("material.table.status")}</th>
+            <th className="py-3 font-normal">{t("material.table.status")}</th>
+            <th className="py-3 pr-4">
+              <span className="sr-only">{t("material.openOriginal")}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -219,8 +252,11 @@ export function DocumentsTable({
                 <td className="py-3 text-muted-foreground max-md:hidden">{doc.moduleName ?? "–"}</td>
               )}
               <td className="py-3 type-mono max-md:hidden">{doc.pageCount ?? "–"}</td>
-              <td className="py-3 pr-4">
+              <td className="py-3">
                 <StatusBadge doc={doc} />
+              </td>
+              <td className="w-px py-1 pr-2 text-right">
+                <OpenOriginal doc={doc} />
               </td>
             </tr>
           ))}
@@ -346,7 +382,13 @@ export function DocumentPanel({ id, onDeleted }: { id: string; onDeleted: () => 
         {d.status === "failed" && (
           <p className="type-small text-rate-again">{t("material.failed", { message: d.error ?? "" })}</p>
         )}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm">
+            <a href={api.documentFileUrl(d.id)} target="_blank" rel="noreferrer">
+              <BookOpen aria-hidden />
+              {t("material.openOriginal")}
+            </a>
+          </Button>
           <Button
             variant="outline"
             size="sm"
