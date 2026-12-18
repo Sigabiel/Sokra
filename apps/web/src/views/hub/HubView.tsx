@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Play, Upload } from "lucide-react";
 import { useIntl } from "react-intl";
+import { AppNotice } from "@/components/AppNotice.tsx";
 import { StreakPill } from "@/components/streak/StreakWidgets.tsx";
 import { Button } from "@/components/ui/button.tsx";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { ModuleCardTile, ProposalList, StatTiles } from "@/views/flashcards/Overview.tsx";
@@ -13,6 +15,7 @@ import { StreakCard } from "./StreakCard.tsx";
 export function HubView() {
   const t = useT();
   const intl = useIntl();
+  const isMobile = useIsMobile();
   const overview = useQuery({ queryKey: ["cards", "overview"], queryFn: api.cardOverview });
   const sessions = useQuery({ queryKey: ["sessions"], queryFn: () => api.sessions() });
   const data = overview.data;
@@ -57,6 +60,9 @@ export function HubView() {
           </Button>
         </div>
       </header>
+
+      {/* Phones have no sidebar: the offer to install or turn on reminders sits here instead. */}
+      {isMobile && <AppNotice />}
 
       <StreakCard />
 

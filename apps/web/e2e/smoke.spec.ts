@@ -160,6 +160,58 @@ test("a newer release shows an update notice in the sidebar", async ({ page }) =
   await expect(notice.getByRole("link")).toHaveAttribute("href", /releases\/tag\/v0\.2\.0$/);
 });
 
+test("the app is installable: manifest, icons and service worker", async ({ page, request }) => {
+  const manifest = await (await request.get("/manifest.webmanifest")).json();
+  expect(manifest).toMatchObject({ name: "Sokra", start_url: "/", display: "standalone" });
+  for (const icon of manifest.icons as { src: string }[]) {
+    expect((await request.get(icon.src)).headers()["content-type"]).toBe("image/png");
+  }
+  await page.goto("/");
+  const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+  expect(new URL(scope).pathname).toBe("/");
+});
+
+test("the browser's install offer appears in the sidebar and opens its dialog", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("app-notice")).toHaveCount(0);
+  // Chrome fires beforeinstallprompt only when its install criteria and heuristics are met.
+  await page.evaluate(() => {
+    const event = Object.assign(new Event("beforeinstallprompt"), {
+      prompt: async () => {
+        (window as Window & { prompted?: boolean }).prompted = true;
+      },
+      userChoice: Promise.resolve({ outcome: "dismissed" }),
+    });
+    window.dispatchEvent(event);
+  });
+  const notice = page.getByTestId("app-notice");
+  await expect(notice).toContainText(en["appNotice.install"]);
+  await notice.getByRole("button", { name: en["appNotice.installButton"] }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as Window & { prompted?: boolean }).prompted))
+    .toBe(true);
+});
+
+test("the installed app offers reminders in the sidebar and shows its state in Settings", async ({
+  page,
+}) => {
+  // Headless Chromium opens installed apps as tabs and denies notifications: report display-mode
+  // standalone as the app window does, and permission not yet asked.
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, "permission", { get: () => "default" });
+    const matchMedia = window.matchMedia.bind(window);
+    window.matchMedia = (query) => {
+      const list = matchMedia(query);
+      if (query.includes("display-mode: standalone")) Object.defineProperty(list, "matches", { value: true });
+      return list;
+    };
+  });
+  await page.goto("/");
+  await expect(page.getByTestId("app-notice")).toContainText(en["appNotice.reminders"]);
+  await page.goto("/settings#app");
+  await expect(page.getByTestId("install-state")).toHaveText(en["settings.app.installed"]);
+});
+
 test("an unknown module shows a not-found message", async ({ page }) => {
   await page.goto("/modules/019b0000-0000-7000-8000-00000000dead");
   await expect(page.getByText(en["view.module.notFound"])).toBeVisible();

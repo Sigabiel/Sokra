@@ -110,6 +110,10 @@ volumes:
 
 **What the public address changes.** The host guard also accepts the public host; Better Auth uses it as its base URL and trusted origin; session cookies are `Secure` (`__Secure-sokra.session_token`) when the address is HTTPS; every API request except health, sign-in state and sign-in itself needs a session. Sessions last 30 days and are extended on use. Sign-in is limited to 5 attempts per minute and client address. The cookie signing secret is created on first start in `auth-secret` in the data folder (or set `BETTER_AUTH_SECRET`).
 
+## Installing the app and reminders
+
+Sokra can be installed from the browser as an app and send a daily reminder when cards are due (Settings, App and reminders; details in `docs/architecture.md`). Both need a secure address: `http://localhost:8787` counts, so a local install and an SSH tunnel work; a plain `http://` address on the network does not, so online Sokra needs its HTTPS address (above). Reminders are sent by the server through the browser's push service, so it needs outbound HTTPS to it (for Chrome `fcm.googleapis.com`, Firefox `updates.push.services.mozilla.com`, Safari `*.push.apple.com`), and Sokra must be running at reminder time. The VAPID key pair is in `vapid.json` in the data folder, each user's subscribed devices in `push.json` in their workspace; a new key pair means every device turns reminders on again. `SOKRA_VAPID_SUBJECT` (a `mailto:` or `https:` URL) sets the contact the push services see; it defaults to the project page.
+
 ## Versions and releases
 
 The version lives in the root `package.json`. To release, raise it in a PR; when that is merged to main, `.github/workflows/release.yml` sees a version without a tag, creates the tag `vX.Y.Z` and a GitHub release with generated notes, and publishes the Docker image. `sokra update` installs the latest GitHub release; before the first release it falls back to main. `/api/health` reports the running version.
