@@ -1,0 +1,118 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
+import { useEffect } from "react";
+import { Page, Placeholder } from "@/components/Page.tsx";
+import { Button } from "@/components/ui/button.tsx";
+import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
+import { useT } from "@/i18n/LocaleProvider.tsx";
+import { ApiError, api } from "@/lib/api.ts";
+import { InterviewScreen } from "./InterviewScreen.tsx";
+import { ProgressActions, ProgressScreen } from "./ProgressScreen.tsx";
+import { isActive } from "./parts.tsx";
+
+/**
+ * A research module in the making (docs/mockups/Research.html): the interview with its brief, then
+ * the research run's progress. Polls the run while it is going; the run itself lives on the server.
+ */
+export function ResearchView() {
+  const t = useT();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { runId } = useParams({ from: "/research/$runId" });
+  const run = useQuery({
+    queryKey: ["research", runId],
+    queryFn: () => api.researchRun(runId),
+    refetchInterval: (q) => (isActive(q.state.data) ? 1_500 : false),
+    retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
+  });
+  const cancel = useMutation({
+    mutationFn: () => api.deleteResearch(runId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["research"], exact: true });
+      navigate({ to: "/modules" });
+    },
+  });
+  const data = run.data;
+
+  // Seeing the finished run here counts as seeing its notification.
+  const done = data?.status === "done" && !data.seen;
+  useEffect(() => {
+    if (!done) return;
+    api
+      .researchSeen(runId)
+      .then(() => queryClient.invalidateQueries({ queryKey: ["research"], exact: true }))
+      .catch(() => {});
+  }, [done, runId, queryClient]);
+
+  // The list (sidebar, notification) follows the run when its status changes.
+  const status = data?.status;
+  useEffect(() => {
+    if (status) queryClient.invalidateQueries({ queryKey: ["research"], exact: true });
+  }, [status, queryClient]);
+
+  if (!data) {
+    const notFound = run.error instanceof ApiError && run.error.status === 404;
+    return (
+      <Page title={t("research.title")} description={t("research.description")}>
+        {notFound && <Placeholder>{t("research.notFound")}</Placeholder>}
+      </Page>
+    );
+  }
+
+  const interview = data.status === "interview";
+  return (
+    <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-5 px-10 pt-7 pb-8">
+      <header className="flex items-end justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <SidebarTrigger className="-ml-2 mt-0.5 md:hidden" />
+          <div className="flex flex-col gap-0.5">
+            <nav
+              aria-label={t("module.breadcrumb")}
+              className="flex items-center gap-1 type-small text-muted-foreground"
+            >
+              <Link to="/modules" className="hover:text-foreground">
+                {t("nav.modules")}
+              </Link>
+              <ChevronRight className="size-3.5" />
+              {interview ? (
+                <>
+                  <span>{t("modules.new")}</span>
+                  <ChevronRight className="size-3.5" />
+                  <span>{t("module.structure.research")}</span>
+                </>
+              ) : data.moduleId ? (
+                <Link
+                  to="/modules/$moduleId"
+                  params={{ moduleId: data.moduleId }}
+                  className="hover:text-foreground"
+                >
+                  {data.topic}
+                </Link>
+              ) : (
+                <span>{data.topic}</span>
+              )}
+            </nav>
+            <h1 className="type-title text-[28px] leading-[34px] font-semibold">
+              {interview
+                ? data.topic
+                : data.status === "done"
+                  ? data.topic
+                  : t("research.researching", { topic: data.topic })}
+            </h1>
+          </div>
+        </div>
+        <div className="flex items-center gap-2.5">
+          {interview ? (
+            <Button variant="ghost" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
+              {t("common.cancel")}
+            </Button>
+          ) : (
+            <ProgressActions run={data} />
+          )}
+        </div>
+      </header>
+      {interview ? <InterviewScreen run={data} /> : <ProgressScreen run={data} />}
+    </div>
+  );
+}

@@ -29,6 +29,11 @@ model Module {
   lecturer  String?
   examDate  DateTime?
   archivedAt DateTime?
+  /// How the module was made: from lecture material, or researched from the web (see ResearchRun).
+  kind      ModuleKind @default(material)
+  /// Research modules: what the learner wants to be able to do, and how deep it goes.
+  goal      String?
+  depth     ResearchDepth?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -40,6 +45,19 @@ model Module {
   documents Document[]
   cards     Card[]
   sessions  Session[]
+  research  ResearchRun[]
+}
+
+enum ModuleKind {
+  material
+  research
+}
+
+/// How deep a research module goes: overview, working knowledge, or formal (specs and theory).
+enum ResearchDepth {
+  overview
+  working
+  formal
 }
 
 /// One chapter or section of a module's outline, as the professor structures it. Tree via parentId.
@@ -353,6 +371,12 @@ model SectionMention {
 
 // ---------- Sessions ----------
 
+/// A tutoring session on a module, or the interview that comes before a research run.
+enum SessionKind {
+  study
+  interview
+}
+
 model Session {
   id            String    @id @default(uuid(7))
   moduleId      String?
@@ -363,6 +387,7 @@ model Session {
   endedAt       DateTime?
   /// The session this one was copied from with /fork, if any.
   forkedFromId  String?
+  kind          SessionKind @default(study)
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -373,6 +398,7 @@ model Session {
   outlineNode ModuleOutlineNode? @relation(fields: [outlineNodeId], references: [id])
   messages    Message[]
   cards       Card[]
+  research    ResearchRun[]
 
   @@index([moduleId])
 }
@@ -486,6 +512,8 @@ enum UsagePurpose {
   visual
   ingestion
   cards
+  /// Research interviews and runs.
+  research
 }
 
 model UsageLog {
@@ -533,4 +561,133 @@ model StreakDay {
 
   createdAt DateTime @default(now())
   deviceId  String
+}
+
+// ---------- Research modules (see architecture, "Research modules") ----------
+
+enum ResearchStatus {
+  /// The interview is still going; the brief can change.
+  interview
+  /// Started, waiting for the runner (also after a restart).
+  queued
+  running
+  done
+  failed
+  /// Stopped by the learner or by the budget; can be resumed.
+  stopped
+}
+
+enum ResearchPhase {
+  plan
+  explore
+  outline
+  concepts
+  check
+}
+
+/**
+ * One research run: the interview's brief, then the background job that researches it. The module
+ * is created when the research starts, so kept pages can be saved as its material. Derived from the
+ * learner's brief but expensive to redo, so it is kept like source data (no sync columns needed yet:
+ * a run happens on one device).
+ */
+model ResearchRun {
+  id          String         @id @default(uuid(7))
+  /// The interview transcript (a Session of kind interview).
+  sessionId   String
+  /// Set once the research starts.
+  moduleId    String?
+  status      ResearchStatus @default(interview)
+  phase       ResearchPhase?
+  /// ResearchBrief (packages/shared), filled by the interview and the learner.
+  brief       Json
+  /// ResearchPlan (packages/shared): chapters and concepts with their sources, once the run is done.
+  plan        Json?
+  /// Spending limit of this run in US dollars.
+  budgetUsd   Float
+  costUsd     Float          @default(0)
+  inputTokens  Int           @default(0)
+  outputTokens Int           @default(0)
+  error       String?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  /// When the learner saw the "ready" notification.
+  seenAt      DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  deviceId  String
+
+  session Session        @relation(fields: [sessionId], references: [id])
+  module  Module?        @relation(fields: [moduleId], references: [id])
+  tasks   ResearchTask[]
+  pages   ResearchPage[]
+
+  @@index([status])
+}
+
+enum ResearchRole {
+  lead
+  researcher
+  writer
+  verifier
+}
+
+enum ResearchTaskStatus {
+  queued
+  running
+  done
+  failed
+}
+
+/// One agent of a run: the lead, a researcher per topic, a writer per chapter, the verifier.
+model ResearchTask {
+  id        String             @id @default(uuid(7))
+  runId     String
+  role      ResearchRole
+  position  Int
+  title     String
+  status    ResearchTaskStatus @default(queued)
+  /// What the agent does right now, for the progress view ("Reading …").
+  activity  String?
+  /// search | read | judge | write | verify | think
+  activityKind String?
+  activityUrl  String?
+  /// The task as the lead wrote it (questions, out of scope) for researchers; the chapter for writers.
+  input     Json?
+  /// The agent's structured result.
+  result    Json?
+  pagesRead Int                @default(0)
+  pagesKept Int                @default(0)
+  costUsd   Float              @default(0)
+  startedAt  DateTime?
+  finishedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  run   ResearchRun    @relation(fields: [runId], references: [id])
+  pages ResearchPage[]
+
+  @@index([runId, role, position])
+}
+
+/// A page a researcher read: kept (saved as a web document of the module) or rejected with a reason.
+model ResearchPage {
+  id         String       @id @default(uuid(7))
+  runId      String
+  taskId     String
+  url        String
+  site       String
+  title      String
+  kept       Boolean
+  trust      SourceTrust?
+  reason     String?
+  documentId String?
+  createdAt  DateTime     @default(now())
+
+  run  ResearchRun  @relation(fields: [runId], references: [id])
+  task ResearchTask @relation(fields: [taskId], references: [id])
+
+  @@index([runId, createdAt])
 }

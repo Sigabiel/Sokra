@@ -50,6 +50,10 @@ import {
   type ProviderStatus,
   type ProviderUpdate,
   type RegisterInput,
+  type ResearchBriefUpdate,
+  type ResearchPlan,
+  type ResearchRunDetail,
+  type ResearchRunSummary,
   type ResetLink,
   type ReviewInput,
   type ReviewQueue,
@@ -337,6 +341,21 @@ export const api = {
     request<CardDto>(`/cards/${id}/review`, { method: "POST", body }),
   usage: (range: UsageRange) => request<UsageSummary>(`/usage?range=${range}`),
   streak: () => request<StreakDto>("/streak"),
+  researchRuns: () => request<ResearchRunSummary[]>("/research"),
+  researchRun: (id: string) => request<ResearchRunDetail>(`/research/${encodeURIComponent(id)}`),
+  createResearch: (topic: string) =>
+    request<ResearchRunDetail>("/research", { method: "POST", body: { topic } }),
+  deleteResearch: (id: string) => request<void>(`/research/${id}`, { method: "DELETE" }),
+  sendInterview: (id: string, text: string) =>
+    request<ResearchRunDetail>(`/research/${id}/messages`, { method: "POST", body: { text } }),
+  updateBrief: (id: string, body: ResearchBriefUpdate) =>
+    request<ResearchRunDetail>(`/research/${id}/brief`, { method: "PATCH", body }),
+  startResearch: (id: string) => request<ResearchRunDetail>(`/research/${id}/start`, { method: "POST" }),
+  stopResearch: (id: string) => request<ResearchRunDetail>(`/research/${id}/stop`, { method: "POST" }),
+  resumeResearch: (id: string, budgetUsd?: number) =>
+    request<ResearchRunDetail>(`/research/${id}/resume`, { method: "POST", body: { budgetUsd } }),
+  researchSeen: (id: string) => request<void>(`/research/${id}/seen`, { method: "POST" }),
+  researchPlan: (id: string) => request<ResearchPlan>(`/research/${id}/plan`),
   webSettings: () => request<WebStatus>("/settings/web"),
   setWebSettings: (change: Partial<WebSettings>) =>
     request<WebStatus>("/settings/web", { method: "PUT", body: change }),

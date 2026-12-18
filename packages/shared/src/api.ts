@@ -3,6 +3,8 @@
 export const LEARNING_GOALS = ["long_term", "until_exam", "reference"] as const;
 export type LearningGoal = (typeof LEARNING_GOALS)[number];
 
+export type ModuleKind = "material" | "research";
+
 /** How many terms of a module have which goal; `unassigned` until the learner chooses. */
 export type GoalCounts = Record<LearningGoal | "unassigned", number>;
 
@@ -14,6 +16,8 @@ export interface ModuleSummary {
   /** Calendar date of the exam (YYYY-MM-DD). */
   examDate: string | null;
   archivedAt: string | null;
+  /** From lecture material, or researched from the web. */
+  kind: ModuleKind;
   /** Top-level outline nodes (chapters). */
   chapterCount: number;
   goals: GoalCounts;
@@ -686,4 +690,187 @@ export interface StreakDto {
   milestones: { days: number; reachedOn: string | null }[];
   /** Every day from the first review on, oldest first. */
   days: { day: string; state: StreakDayState }[];
+}
+
+// ---------- Research modules ----------
+
+export const RESEARCH_DEPTHS = ["overview", "working", "formal"] as const;
+/** How deep a research module goes: overview, working knowledge, or formal (specs and theory). */
+export type ResearchDepth = (typeof RESEARCH_DEPTHS)[number];
+
+/** What the interview found out; the research run works from it. */
+export interface ResearchBrief {
+  topic: string;
+  /** What the learner wants to be able to do afterwards. */
+  goal: string | null;
+  /** Concept names the learner already knows: they become concepts without cards. */
+  known: string[];
+  depth: ResearchDepth | null;
+  /** Topics this module covers. */
+  inScope: string[];
+  /** Topics left for later modules of their own. */
+  later: string[];
+  /** How much time the learner has, as they said it ("about 5 hours a week"). */
+  timePerWeek: string | null;
+  /** The interview agent's estimate of the module's size. */
+  chapters: { min: number; max: number } | null;
+  /** Spending limit for the research run in US dollars; null takes the default. */
+  budgetUsd: number | null;
+}
+
+export interface ResearchEstimate {
+  chapters: { min: number; max: number } | null;
+  minutes: { min: number; max: number } | null;
+  /** Null when the model's price is unknown. */
+  costUsd: number | null;
+  /** The model the research would run on, or null when none is chosen. */
+  model: string | null;
+}
+
+export type ResearchStatus = "interview" | "queued" | "running" | "done" | "failed" | "stopped";
+export const RESEARCH_PHASES = ["plan", "explore", "outline", "concepts", "check"] as const;
+export type ResearchPhase = (typeof RESEARCH_PHASES)[number];
+export type ResearchRole = "lead" | "researcher" | "writer" | "verifier";
+export type ResearchTaskStatus = "queued" | "running" | "done" | "failed";
+/**
+ * What an agent is doing; the progress view words it (with `activity` as the detail: a query, a page
+ * title, a count). Researchers: search, read, judge, report, done. Lead: plan, wait, merge, write, verify.
+ */
+export type ResearchActivityKind =
+  | "queued"
+  | "search"
+  | "read"
+  | "judge"
+  | "report"
+  | "plan"
+  | "wait"
+  | "merge"
+  | "write"
+  | "verify"
+  | "done"
+  | "failed";
+
+export interface InterviewChoice {
+  label: string;
+  note: string | null;
+  recommended: boolean;
+}
+
+/** One turn of the interview. Assistant turns may carry a scope pushback and choices to click. */
+export interface InterviewMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  pushback: string | null;
+  /** "depth" choices are shown as the three depth levels; others list their options. */
+  choices: { kind: "depth" | "scope" | "other"; options: InterviewChoice[] } | null;
+  createdAt: string;
+}
+
+export interface ResearchTaskDto {
+  id: string;
+  role: ResearchRole;
+  title: string;
+  status: ResearchTaskStatus;
+  activity: string | null;
+  activityKind: ResearchActivityKind | null;
+  activityUrl: string | null;
+  pagesRead: number;
+  pagesKept: number;
+  /** Sites of the pages read, in order, for the trail of small icons. */
+  trail: { site: string; kept: boolean; trust: SourceTrust | null }[];
+}
+
+export interface ResearchPageDto {
+  id: string;
+  /** Title of the researcher's topic. */
+  topic: string;
+  url: string;
+  site: string;
+  title: string;
+  kept: boolean;
+  trust: SourceTrust | null;
+  /** Why a page was rejected (or, for kept pages, why it was kept). */
+  reason: string | null;
+  documentId: string | null;
+  createdAt: string;
+}
+
+export interface ResearchRunSummary {
+  id: string;
+  topic: string;
+  moduleId: string | null;
+  status: ResearchStatus;
+  phase: ResearchPhase | null;
+  /** 0–100. */
+  progress: number;
+  costUsd: number;
+  budgetUsd: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  /** The learner has seen the "ready" notification. */
+  seen: boolean;
+  chapters: number;
+  concepts: number;
+  sourcesKept: number;
+  sourcesRejected: number;
+  error: string | null;
+}
+
+export interface ResearchRunDetail extends ResearchRunSummary {
+  brief: ResearchBrief;
+  /** Topic, goal, depth and scope are set: the research can start. */
+  briefComplete: boolean;
+  estimate: ResearchEstimate;
+  messages: InterviewMessage[];
+  tasks: ResearchTaskDto[];
+  /** Newest first, at most 60. */
+  pages: ResearchPageDto[];
+  /** Web search is set up (or faked in dev). */
+  searchReady: boolean;
+}
+
+export interface ResearchInput {
+  topic: string;
+}
+
+export interface InterviewInput {
+  text: string;
+}
+
+export type ResearchBriefUpdate = Partial<Omit<ResearchBrief, "chapters">>;
+
+export interface ResearchSource {
+  sectionId: string;
+  documentId: string;
+  url: string;
+  site: string;
+  title: string;
+  trust: SourceTrust | null;
+  quote: string;
+}
+
+export interface ResearchConcept {
+  name: string;
+  shortDefinition: string;
+  definitionInContext: string;
+  /** The learner already knows it: a concept without an active card. */
+  known: boolean;
+  relations: { type: "prerequisite" | "is_a" | "related"; target: string }[];
+  sources: ResearchSource[];
+}
+
+export interface ResearchChapter {
+  title: string;
+  summary: string;
+  concepts: ResearchConcept[];
+}
+
+/** What a finished run proposes; reviewed and turned into the module in the next step. */
+export interface ResearchPlan {
+  chapters: ResearchChapter[];
+  /** Concepts left out, with the reason (no reliable source, out of scope, failed the check). */
+  dropped: { name: string; reason: string }[];
+  /** Known concepts from the brief. */
+  known: string[];
 }

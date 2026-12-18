@@ -159,6 +159,7 @@ type ModuleRow = {
   lecturer: string | null;
   examDate: Date | null;
   archivedAt: Date | null;
+  kind: "material" | "research";
   outline: (Row & { terms: TermRow[] })[];
 };
 
@@ -170,6 +171,7 @@ function summary(m: ModuleRow): ModuleSummary {
     lecturer: m.lecturer,
     examDate: toDay(m.examDate),
     archivedAt: iso(m.archivedAt),
+    kind: m.kind,
     chapterCount: m.outline.filter((n) => !n.parentId).length,
     goals: countGoals(m.outline.flatMap((n) => n.terms)),
   };

@@ -8,6 +8,9 @@ const env = {
   SOKRA_DATA_DIR: join(tmpdir(), "sokra-e2e"),
   SOKRA_PORT: "8788",
   SOKRA_WEB_PORT: String(webPort),
+  // Scripted model and web pages, so the research flow runs without keys (see architecture, Fake mode).
+  SOKRA_FAKE_AI: "1",
+  SOKRA_FAKE_DELAY_MS: "400",
 };
 
 export default defineConfig({

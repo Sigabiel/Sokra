@@ -4,6 +4,8 @@ import en from "../src/i18n/locales/en.json" with { type: "json" };
 
 /** ID of the example module from apps/server/src/seed.ts, seeded into the e2e database. */
 const EXAMPLE_MODULE_ID = "019b0000-0000-7000-8000-000000000001";
+/** The example research interview from the same seed. */
+const EXAMPLE_RESEARCH_ID = "019b0000-0000-7000-8000-000000000002";
 
 /** The hub's title with nothing due: the "=0" branch of the plural message. */
 const nothingDue = (messages: typeof en) => /=0 \{([^}]*)\}/.exec(messages["hub.greeting"])?.[1] ?? "";
@@ -13,6 +15,7 @@ const VIEWS: { path: string; title: keyof typeof en | { text: string } | ((m: ty
   { path: "/", title: nothingDue },
   { path: "/modules", title: "view.modules.title" },
   { path: `/modules/${EXAMPLE_MODULE_ID}`, title: { text: "Analysis II" } },
+  { path: `/research/${EXAMPLE_RESEARCH_ID}`, title: { text: "DevOps" } },
   { path: "/sessions", title: "view.session.title" },
   { path: "/flashcards", title: "view.flashcards.title" },
   { path: "/flashcards/edit", title: "view.editCards.title" },

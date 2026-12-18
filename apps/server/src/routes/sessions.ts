@@ -72,7 +72,7 @@ export function sessionRoutes(ctx: AiContext) {
 
   async function load(id: string) {
     const session = await db.session.findFirst({
-      where: { id, ...LIVE },
+      where: { id, kind: "study", ...LIVE },
       include: { module: true, _count: { select: { messages: { where: LIVE } } } },
     });
     if (!session) throw new NotFound("session_not_found");
@@ -158,7 +158,7 @@ export function sessionRoutes(ctx: AiContext) {
     .get("/", async (c) => {
       const moduleId = c.req.query("moduleId");
       const sessions = await db.session.findMany({
-        where: { ...LIVE, ...(moduleId ? { moduleId } : {}) },
+        where: { ...LIVE, kind: "study", ...(moduleId ? { moduleId } : {}) },
         orderBy: { updatedAt: "desc" },
         take: 100,
         include: { module: true, _count: { select: { messages: { where: LIVE } } } },

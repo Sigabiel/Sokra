@@ -13,6 +13,7 @@ import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { ApiError, api } from "@/lib/api.ts";
 import { MaterialBrowser, SearchField, SearchResults } from "@/views/material/MaterialView.tsx";
+import { useResearchRuns } from "@/views/research/parts.tsx";
 import { ExtractionPanel } from "./ExtractionPanel.tsx";
 import { ModuleSettingsDialog, PasteOutlineDialog } from "./ModuleSettingsDialog.tsx";
 import { type GoalFilter, OutlineEditor } from "./OutlineEditor.tsx";
@@ -31,6 +32,28 @@ function ExamLine({ module }: { module: ModuleDetail }) {
     parts.push(t("module.noExam"));
   }
   return <p className="text-muted-foreground">{parts.join(" · ")}</p>;
+}
+
+/** Research modules: where their research run is, and a link to it. */
+function ResearchLine({ moduleId }: { moduleId: string }) {
+  const t = useT();
+  const runs = useResearchRuns();
+  const run = runs.data?.find((r) => r.moduleId === moduleId);
+  if (!run) return <p className="text-muted-foreground">{t("module.research")}</p>;
+  return (
+    <p className="text-muted-foreground">
+      {t("module.research")} ·{" "}
+      <Link
+        to="/research/$runId"
+        params={{ runId: run.id }}
+        className="text-primary underline-offset-4 hover:underline"
+      >
+        {run.status === "done"
+          ? t("module.research.plan")
+          : t("module.research.progress", { value: run.progress })}
+      </Link>
+    </p>
+  );
 }
 
 /** "What you keep": counts per learning goal and what each one means for this module. */
@@ -130,7 +153,7 @@ function ModuleContent({ module }: { module: ModuleDetail }) {
             {module.name}
             {module.archivedAt && <Badge variant="secondary">{t("module.archivedBadge")}</Badge>}
           </h1>
-          <ExamLine module={module} />
+          {module.kind === "research" ? <ResearchLine moduleId={module.id} /> : <ExamLine module={module} />}
         </div>
         <Button variant="outline" onClick={() => setSettings(true)}>
           {t("module.settings.open")}

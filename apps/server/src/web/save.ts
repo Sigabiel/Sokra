@@ -4,7 +4,7 @@ import { linkSections } from "../ingest/link.ts";
 import { moduleOutline } from "../ingest/outline.ts";
 import { indexSections } from "../ingest/search.ts";
 import { WebError } from "./ollama.ts";
-import { readPage } from "./reader.ts";
+import { type ReadPage, readPage } from "./reader.ts";
 import { splitMarkdown } from "./split.ts";
 import { judgeSource, siteOf } from "./trust.ts";
 
@@ -29,7 +29,8 @@ export function normalUrl(url: string): string {
  */
 export async function saveWebPage(
   ctx: AiContext,
-  input: { moduleId: string; url: string },
+  /** `page`: already read (research), so it is not fetched twice. */
+  input: { moduleId: string; url: string; page?: ReadPage },
   resolve?: Parameters<typeof readPage>[2],
 ) {
   const { db, deviceId, dataDir } = ctx;
@@ -41,7 +42,7 @@ export async function saveWebPage(
   });
   if (existing) return { document: existing, created: false };
 
-  const page = await readPage(ctx, input.url, resolve);
+  const page = input.page ?? (await readPage(ctx, input.url, resolve));
   const url = normalUrl(page.url);
   const trust = judgeSource(url, web);
   if (trust === "blocked") throw new WebError("blocked", "This site is blocked in Settings");

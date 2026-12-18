@@ -9,6 +9,7 @@ import { openData } from "./db.ts";
 import { IngestQueue } from "./ingest/queue.ts";
 import { ensureSearchIndex } from "./ingest/search.ts";
 import { migrateWorkspace, workspaceDir, workspaceIds } from "./layout.ts";
+import { ResearchRunner } from "./research/runner.ts";
 import type { Embedder } from "./semantic/embedder.ts";
 import { SemanticIndex } from "./semantic/index.ts";
 import { VectorStore } from "./semantic/vectors.ts";
@@ -28,6 +29,7 @@ export interface Workspace {
   userId: string;
   ctx: AiContext;
   queue: IngestQueue;
+  research: ResearchRunner;
   /** The user's API (modules, material, sessions, cards, settings, …) under /api. */
   api: Hono;
 }
@@ -46,7 +48,10 @@ export async function openWorkspace(shared: Shared, userId: string): Promise<Wor
   }
   const queue = new IngestQueue(ctx);
   await queue.resume();
-  return { userId, ctx, queue, api: workspaceApi(ctx, queue, new ConceptExtractor(ctx)) };
+  // Research runs that were going when the server stopped continue from their last finished step.
+  const research = new ResearchRunner(ctx);
+  await research.resume();
+  return { userId, ctx, queue, research, api: workspaceApi(ctx, queue, new ConceptExtractor(ctx), research) };
 }
 
 /** Open workspaces by user ID; each opens once, on first use. */

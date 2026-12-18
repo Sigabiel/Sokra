@@ -2,6 +2,8 @@ import type { DataContext } from "./db.ts";
 
 /** Fixed IDs, so seeding twice updates the example instead of duplicating it. */
 export const EXAMPLE_MODULE_ID = "019b0000-0000-7000-8000-000000000001";
+/** An interview for a research module, half way through, to show the research flow. */
+export const EXAMPLE_RESEARCH_ID = "019b0000-0000-7000-8000-000000000002";
 const id = (n: number) => `019b0000-0000-7000-8000-${String(n).padStart(12, "0")}`;
 
 type Goal = "long_term" | "until_exam" | "reference" | null;
@@ -125,4 +127,51 @@ export async function seedExample({ db, deviceId }: DataContext) {
     }
   };
   await insert(OUTLINE, null);
+
+  await seedResearch({ db, deviceId });
+}
+
+/** The example research interview: the learner answered once, the depth is still open. */
+async function seedResearch({ db, deviceId }: Pick<DataContext, "db" | "deviceId">) {
+  const sessionId = id(950);
+  await db.session.upsert({
+    where: { id: sessionId },
+    update: {},
+    create: { id: sessionId, kind: "interview", title: "DevOps", deviceId },
+  });
+  const messages = [
+    {
+      id: id(951),
+      role: "user" as const,
+      text: "I finish my CS degree in spring. Git and Bash I use daily, I know Linux and HTTP from uni, Python too. Docker I have only used by copying commands. I want to apply for junior DevOps jobs.",
+      parts: undefined,
+    },
+    {
+      id: id(952),
+      role: "assistant" as const,
+      text: "Then Git, Bash, the Linux file system, HTTP and Python go into the module as concepts you know: no cards for them. Docker we start from scratch.\n\nHow deep should it go?",
+      parts: { choices: { kind: "depth", options: [] }, pushback: null },
+    },
+  ];
+  for (const [i, m] of messages.entries())
+    await db.message.upsert({
+      where: { id: m.id },
+      update: {},
+      create: { ...m, sessionId, deviceId, createdAt: new Date(Date.UTC(2026, 11, 18, 9, i)) },
+    });
+  await db.researchRun.upsert({
+    where: { id: EXAMPLE_RESEARCH_ID },
+    update: {},
+    create: {
+      id: EXAMPLE_RESEARCH_ID,
+      sessionId,
+      brief: {
+        topic: "DevOps",
+        goal: "Junior DevOps role. Done when the whole module is learned.",
+        known: ["Git basics", "Bash scripting", "Linux file system", "HTTP", "Python"],
+      },
+      budgetUsd: 3,
+      deviceId,
+    },
+  });
 }

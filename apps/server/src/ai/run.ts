@@ -4,7 +4,9 @@ import type { DataContext } from "../db.ts";
 import type { UsagePurpose } from "../generated/prisma/enums.ts";
 import type { SemanticIndex } from "../semantic/index.ts";
 import type { SettingsStore } from "../settings/store.ts";
+import type { WebTools } from "../web/tools.ts";
 import type { PriceCatalog } from "./catalog.ts";
+import { fakeMode, withFakes } from "./fake.ts";
 import { createLiveToken, type LiveTokenFactory } from "./live.ts";
 import { languageModel, ProviderError } from "./providers.ts";
 import { recordUsage } from "./usage.ts";
@@ -20,20 +22,26 @@ export interface AiContext extends DataContext {
   semantic?: SemanticIndex;
   /** Web requests (search, page reader, saving pages); swapped in tests. */
   fetch?: typeof fetch;
+  /** Web search and page reading for research; swapped in tests and the dev fake mode. */
+  web?: WebTools;
+  /** Used when no model is chosen for a purpose (only the dev fake mode sets it). */
+  fallbackModel?: ModelSpec;
 }
 
 export function aiContext(data: DataContext, settings: SettingsStore, prices: PriceCatalog): AiContext {
-  return {
+  const ctx: AiContext = {
     ...data,
     settings,
     prices,
     model: (spec) => languageModel(settings, spec),
     liveToken: createLiveToken,
   };
+  // Development only: scripted model and web (see docs/architecture.md, "Fake mode").
+  return fakeMode() ? withFakes(ctx) : ctx;
 }
 
 export function chosenModel(ctx: AiContext, purpose: ModelPurpose): ModelSpec {
-  const spec = ctx.settings.get().models[purpose];
+  const spec = ctx.settings.get().models[purpose] ?? ctx.fallbackModel;
   if (!spec) throw new ProviderError("not_configured", `No model chosen for ${purpose}`);
   return spec;
 }

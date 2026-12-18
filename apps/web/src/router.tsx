@@ -11,6 +11,8 @@ import { HubView } from "@/views/hub/HubView.tsx";
 import { MaterialView } from "@/views/material/MaterialView.tsx";
 import { ModulesView } from "@/views/modules/ModulesView.tsx";
 import { ModuleView } from "@/views/modules/ModuleView.tsx";
+import { ResearchNotifier } from "@/views/research/ResearchNotifier.tsx";
+import { ResearchView } from "@/views/research/ResearchView.tsx";
 import { SessionsView } from "@/views/sessions/SessionsView.tsx";
 import { SessionView } from "@/views/sessions/SessionView.tsx";
 import { SettingsView } from "@/views/settings/SettingsView.tsx";
@@ -23,6 +25,7 @@ const rootRoute = createRootRoute({
         <SidebarInset className="min-w-0">
           <ViewFade />
         </SidebarInset>
+        <ResearchNotifier />
       </SidebarProvider>
     </AuthGate>
   ),
@@ -66,6 +69,7 @@ const routeTree = rootRoute.addChildren([
   createRoute({ ...parent, path: "/", component: HubView }),
   createRoute({ ...parent, path: "/modules", component: ModulesView }),
   createRoute({ ...parent, path: "/modules/$moduleId", component: ModuleView }),
+  createRoute({ ...parent, path: "/research/$runId", component: ResearchView }),
   createRoute({ ...parent, path: "/sessions", component: SessionsView }),
   createRoute({
     ...parent,
