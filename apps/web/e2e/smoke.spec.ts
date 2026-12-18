@@ -95,7 +95,11 @@ test.describe("on a phone", () => {
       ["nav.settings", "view.settings.title"],
     ] as const) {
       await page.goto("/more");
-      await page.getByRole("main").getByRole("link", { name: en[label], exact: true }).click();
+      // The row's name also holds its note ("3 concepts") once that has loaded, so match the start only.
+      await page
+        .getByRole("main")
+        .getByRole("link", { name: new RegExp(`^${en[label]}\\b`) })
+        .click();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(en[title]);
       await expect(tabs.getByRole("link", { name: en["nav.more"] })).toHaveAttribute("aria-current", "page");
     }
