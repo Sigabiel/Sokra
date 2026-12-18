@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../design-system/logo/favicon.svg" type="image/svg+xml">
+<title>Lecture · guided sessions that unlock concepts</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../design-system/tokens.css">
+<link rel="stylesheet" href="../design-system/components.css">
+<style>
+body{margin:0;background:var(--surface)}
+a{color:var(--accent)}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;line-height:20px}
+.nav:hover{background:var(--surface-sunken)}
+.nav.on{background:var(--accent-soft);font-weight:600}
+.lbl{font:var(--text-label);color:var(--ink-muted);letter-spacing:.02em;text-transform:uppercase}
+.muted{color:var(--ink-muted)}.small{font:var(--text-small)}.num{font-variant-numeric:tabular-nums}
+.btn{font:inherit;font-size:14px;line-height:20px;font-weight:500;min-height:36px;padding:0 14px;border-radius:var(--radius-md);border:1px solid var(--line-strong);background:var(--surface-raised);color:var(--ink);display:inline-flex;align-items:center;gap:8px;cursor:pointer;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.btn.p{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.g{border-color:transparent;background:transparent;color:var(--ink-muted)}
+.btn.sm{min-height:30px;padding:0 10px;font-size:13px}
+.panel{background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.chip{display:inline-flex;align-items:center;gap:6px;font:var(--text-small);font-weight:500;padding:2px 8px;border-radius:var(--radius-sm);background:var(--concept-soft);color:var(--concept);white-space:nowrap}
+.app{display:flex;min-height:900px;background:var(--surface);color:var(--ink);font-family:var(--font-sans);font-size:15px;line-height:22px;position:relative}
+h1{margin:0;font:var(--text-title);font-size:28px;line-height:34px;font-weight:600}
+h2{margin:0;font:var(--text-heading)}
+
+/* Session layout: work panel + chat, as in the app */
+.ses{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 440px;min-width:0}
+.work{padding:20px 24px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.crumbs{display:flex;align-items:center;gap:8px;font:var(--text-small);color:var(--ink-muted)}
+.crumbs b{color:var(--ink);font-weight:500}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tabs span{padding:8px 12px;font-size:14px;color:var(--ink-muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs span.on{color:var(--ink);font-weight:600;border-bottom-color:var(--accent)}
+.chat{border-left:1px solid var(--line);background:var(--surface-raised);display:flex;flex-direction:column;position:relative}
+.chat .hd{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mode{display:inline-flex;align-items:center;gap:6px;font:var(--text-label);padding:2px 8px;border-radius:var(--radius-pill);background:var(--accent-soft);color:var(--accent)}
+.msgs{flex:1;padding:16px 20px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+.m .who{font:var(--text-label);color:var(--ink-muted);display:block;margin-bottom:4px}
+.m.ai .who{color:var(--accent)}
+.m p{margin:0 0 8px}
+.m p:last-child{margin:0}
+.tool{display:flex;gap:6px;align-items:center;font:var(--text-small);color:var(--ink-muted);margin-bottom:6px}
+.composer{margin:12px 16px 16px;border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.composer .ph{color:var(--ink-muted);font-size:14px}
+.composer .row{display:flex;align-items:center;gap:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden;font-size:12px}
+.seg span{padding:3px 9px;display:inline-flex;gap:5px;align-items:center;color:var(--ink-muted)}
+.seg span.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.wave{display:flex;gap:2px;align-items:center;height:14px}.wave i{width:2px;background:var(--live);border-radius:1px;animation:wv 900ms ease-in-out infinite}
+
+/* Concept states */
+.cs{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;flex:none;box-sizing:border-box}
+.cs.todo{border:1.5px dashed var(--line-strong)}
+.cs.now{border:2px solid var(--accent);position:relative}
+.cs.now::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 1.6s ease-in-out infinite}
+.cs.rot{background:var(--accent);color:var(--on-accent)}
+.cs.learned{background:var(--rate-good);color:#fff}
+.cs.known{background:var(--surface-sunken);border:1.5px solid var(--line-strong);color:var(--ink-muted)}
+.plan{display:flex;flex-direction:column}
+.pr{display:grid;grid-template-columns:18px 1fr auto;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
+.pr:first-child{border-top:0}
+.pr .n{font-weight:500}
+.pr.now{background:var(--accent-soft)}
+.pr .st{font:var(--text-small);color:var(--ink-muted)}
+.pr.known .n{color:var(--ink-muted)}
+
+/* Proposal: mark understood */
+.prop{border:1px solid var(--accent);border-radius:var(--radius-md);padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:linear-gradient(180deg,var(--accent-soft),var(--surface-raised) 70%);animation:rise 500ms var(--ease-out) both}
+.prop .ev{font:var(--text-small);color:var(--ink-muted);border-left:2px solid var(--line);padding-left:10px}
+.prop .acts{display:flex;gap:8px}
+.cardd{border:1px solid var(--line);border-radius:var(--radius-md);padding:10px 12px;display:flex;flex-direction:column;gap:6px;font:var(--text-small)}
+.diff del{background:var(--diff-remove);text-decoration:line-through;color:var(--ink-muted)}
+.diff ins{background:var(--diff-add);text-decoration:none}
+.notice{border-left:3px solid var(--concept);background:var(--concept-soft);padding:12px 14px;border-radius:0 var(--radius-md) var(--radius-md) 0;display:flex;flex-direction:column;gap:8px}
+.notice.serious{border-left-color:var(--rate-again);background:var(--diff-remove)}
+
+/* Deepen panel (like /btw) */
+.deep{position:absolute;left:12px;right:12px;top:64px;bottom:96px;background:var(--surface-raised);border:1px solid var(--line-strong);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);display:flex;flex-direction:column;animation:rise 420ms var(--ease-panel) both;z-index:2}
+.deep .hd2{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.ex{border:1px solid var(--line);border-radius:var(--radius-md);padding:10px 12px;font:var(--text-small)}
+.ex b{font-weight:600}
+
+/* Module page */
+main{flex:1 1 560px;min-width:0;box-sizing:border-box;padding:28px 40px 32px;display:flex;flex-direction:column;gap:20px}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.bar2{padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.track{height:10px;border-radius:5px;background:var(--surface-sunken);display:flex;overflow:hidden}
+.track i{display:block;height:100%}
+.big{font-size:32px;line-height:36px;font-weight:700;letter-spacing:-.02em}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:var(--text-small);color:var(--ink-muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block}
+.hatch{background:repeating-linear-gradient(135deg,var(--line-strong) 0 2px,var(--surface-sunken) 2px 5px)}
+.chs{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+.chap{display:grid;grid-template-columns:28px 1fr 200px auto;gap:14px;align-items:center;padding:14px 18px;border-top:1px solid var(--line)}
+.chap:first-child{border-top:0}
+.chap .t{font-weight:600}
+.mini{display:flex;flex-direction:column;gap:4px}
+.mini .track{height:6px}
+.tg{width:32px;height:18px;border-radius:9px;background:var(--line-strong);position:relative;flex:none}
+.tg::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.tg.on{background:var(--accent)}.tg.on::after{left:16px}
+
+@keyframes wv{0%,100%{height:3px}50%{height:14px}}
+@keyframes pulse{0%,100%{scale:.7;opacity:.6}50%{scale:1;opacity:1}}
+@keyframes rise{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<nav aria-label="Main navigation" style="flex:0 1 232px;box-sizing:border-box;padding:20px 12px;border-right:1px solid #DEDAD0;background:#EFECE5;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:10px;padding:0 10px 16px"><span style="display:flex;color:#0B6E69"><svg width="36" height="17" viewBox="0 0 48 22.7" fill="none" aria-hidden="true"><path d="M4.70 2.00C4.57 2.05 4.19 2.10 3.95 2.28C3.71 2.47 3.47 2.76 3.26 3.12C3.05 3.48 2.85 3.94 2.69 4.45C2.52 4.97 2.38 5.57 2.27 6.21C2.16 6.84 2.08 7.55 2.04 8.27C2.00 9.00 1.99 9.77 2.02 10.53C2.05 11.29 2.12 12.08 2.23 12.83C2.33 13.59 2.48 14.35 2.65 15.05C2.83 15.75 3.05 16.44 3.29 17.04C3.53 17.65 3.81 18.22 4.11 18.69C4.40 19.17 4.73 19.58 5.07 19.90C5.40 20.21 5.77 20.45 6.13 20.58C6.49 20.72 6.87 20.76 7.24 20.71C7.61 20.66 7.98 20.51 8.34 20.27C8.70 20.04 9.06 19.70 9.40 19.30C9.73 18.89 10.05 18.39 10.34 17.84C10.64 17.29 10.91 16.65 11.15 15.99C11.39 15.32 11.60 14.59 11.78 13.85C11.96 13.12 12.11 12.33 12.22 11.57C12.33 10.81 12.41 10.02 12.45 9.28C12.50 8.53 12.51 7.79 12.49 7.11C12.47 6.43 12.42 5.77 12.35 5.20C12.27 4.63 12.17 4.10 12.05 3.66C11.94 3.23 11.80 2.86 11.65 2.59C11.51 2.33 11.34 2.14 11.19 2.06C11.03 1.97 10.86 1.98 10.71 2.09C10.56 2.19 10.40 2.39 10.27 2.68C10.14 2.96 10.02 3.34 9.92 3.79C9.83 4.24 9.75 4.78 9.71 5.37C9.67 5.96 9.66 6.62 9.68 7.31C9.70 8.00 9.75 8.75 9.85 9.50C9.94 10.24 10.07 11.03 10.23 11.80C10.40 12.56 10.61 13.34 10.85 14.07C11.09 14.80 11.37 15.53 11.68 16.18C11.99 16.83 12.33 17.46 12.70 18.00C13.07 18.54 13.47 19.02 13.88 19.41C14.30 19.80 14.74 20.12 15.19 20.34C15.64 20.56 16.11 20.69 16.57 20.73C17.03 20.76 17.51 20.70 17.97 20.54C18.43 20.39 18.89 20.13 19.33 19.80C19.77 19.47 20.21 19.04 20.62 18.55C21.02 18.06 21.42 17.48 21.78 16.86C22.14 16.25 22.47 15.55 22.77 14.84C23.07 14.13 23.35 13.37 23.58 12.61C23.82 11.86 24.02 11.06 24.19 10.31C24.36 9.55 24.50 8.78 24.60 8.06C24.71 7.35 24.78 6.65 24.82 6.02C24.87 5.40 24.88 4.81 24.88 4.30C24.87 3.80 24.84 3.36 24.80 3.01C24.77 2.67 24.70 2.40 24.64 2.23C24.59 2.06 24.51 1.98 24.45 2.00C24.39 2.02 24.32 2.14 24.27 2.34C24.22 2.55 24.18 2.85 24.16 3.23C24.14 3.61 24.14 4.08 24.17 4.61C24.20 5.14 24.25 5.75 24.33 6.40C24.42 7.04 24.54 7.76 24.69 8.49C24.85 9.21 25.03 9.99 25.26 10.75C25.49 11.51 25.76 12.31 26.06 13.06C26.36 13.81 26.70 14.56 27.08 15.26C27.45 15.95 27.86 16.63 28.30 17.22C28.74 17.82 29.21 18.37 29.70 18.83C30.19 19.29 30.71 19.69 31.24 19.99C31.77 20.29 32.32 20.50 32.88 20.62C33.43 20.74 34.00 20.77 34.56 20.70C35.11 20.63 35.68 20.46 36.23 20.20C36.77 19.95 37.32 19.60 37.84 19.17C38.36 18.75 38.87 18.24 39.34 17.67C39.82 17.11 40.28 16.46 40.70 15.79C41.12 15.12 41.52 14.38 41.88 13.64C42.24 12.90 42.57 12.11 42.87 11.35C43.16 10.58 43.42 9.80 43.65 9.06C43.88 8.32 44.07 7.58 44.24 6.91C44.40 6.24 44.53 5.59 44.65 5.03C44.76 4.47 44.84 3.96 44.91 3.54C44.98 3.12 45.03 2.77 45.07 2.52C45.11 2.27 45.14 2.10 45.17 2.04C45.20 1.97 45.22 2.00 45.26 2.12C45.30 2.24 45.33 2.46 45.39 2.76C45.46 3.06 45.53 3.46 45.63 3.93C45.73 4.39 45.94 5.28 46.00 5.54" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span style="font-weight:600;font-size:16px">Sokra</span></div>
+<a class="nav" href="Main.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Learning Hub</span></a><a class="nav" href="Modules.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg><span>Modules</span></a><a class="nav on" href="Session.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Sessions</span></a><a class="nav" href="Quiz.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg><span>Flashcards</span></a><a class="nav" href="Konzepte.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.3 7l7.4.6M7.2 8.2l2 7.4M16.6 10l-5 6.3"/></svg><span>Concepts</span></a><a class="nav" href="Material.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Raw material</span></a>
+<div class="lbl" style="padding:20px 10px 6px">Modules · due</div>
+<a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:#8A5A00"></span><span style="flex:1">Analysis II</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5E6259">18</span></a><a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:#8A5A00"></span><span style="flex:1">Machine Learning</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5E6259">21</span></a><a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:#8A5A00"></span><span style="flex:1">Linear Algebra</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5E6259">3</span></a>
+<a class="nav" href="Lecture.html?s=module" id="side-mod"><span style="width:8px;height:8px;border-radius:2px;background:#8A5A00"></span><span style="flex:1">DevOps foundations</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5E6259">4</span></a>
+<div style="flex:1"></div>
+<a class="nav" href="Settings.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
+<div style="padding:10px;border-top:1px solid #DEDAD0;margin-top:8px;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:18px">
+<span style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:#067647"></span>Gemini Live connected</span>
+<span style="color:#5E6259">Local · nothing synced</span>
+</div>
+</nav>
+<div id="view" style="display:contents"></div>
+</div>
+<script>
+const svg=(d,sz=16,sw=1.6)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I={
+  check:svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>',12,2.4),
+  mic:svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',13),
+  type:svg('<path d="M4 7V5h16v2M12 5v14M9 19h6"/>',13),
+  voice:svg('<path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"/>',13),
+  send:svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  page:svg('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>',14),
+  card:svg('<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>',14),
+  deep:svg('<path d="M12 3v14M6 11l6 6 6-6M5 21h14"/>',15),
+  x:svg('<path d="M6 6l12 12M18 6 6 18"/>',15),
+  play:svg('<path d="M7 4l13 8-13 8z"/>'),
+  warn:svg('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',15),
+};
+const state={todo:"",now:"",rot:I.check,learned:I.check,known:"–"};
+const dot=s=>`<span class="cs ${s}">${state[s]}</span>`;
+const plan=[
+  ["Container image","rot","In rotation · 2 cards"],
+  ["Image layer","rot","In rotation · definition card"],
+  ["Namespace","now","Being taught"],
+  ["cgroup","todo","Not covered yet"],
+  ["Linux file system hierarchy","known","Known · no card"],
+  ["Bridge network","todo","Not covered yet"],
+  ["Volume","todo","Not covered yet"],
+  ["Container runtime","todo","Not covered yet"],
+  ["Copy-on-write","todo","Not covered yet"],
+];
+const planPanel=(p=plan)=>`<div class="tabs"><span class="on">Lecture plan</span><span>Source</span><span>Visual</span></div>
+  <div style="display:flex;justify-content:space-between;align-items:baseline"><h2>3 · Containers</h2><span class="small muted num">3 of 9 concepts covered · 1 known</span></div>
+  <div class="track" style="height:6px"><i style="width:22%;background:var(--accent)"></i><i class="hatch" style="width:11%"></i></div>
+  <section class="panel plan">${p.map(([n,s,t])=>`<div class="pr ${s==="now"?"now":""} ${s==="known"?"known":""}">${dot(s)}<span class="n">${n}</span><span class="st">${t}</span></div>`).join("")}</section>
+  <p class="small muted" style="margin:0">Concepts unlock one by one. Pause any time or start a fresh session: the next lecture continues with what is not covered yet.</p>`;
+const composer=(mode="dictate")=>`<div class="composer">${mode==="dictate"?`<div class="row"><span class="wave">${[0,1,2,3,4,5].map(i=>`<i style="animation-delay:${i*100}ms"></i>`).join("")}</span><span style="font-size:14px;flex:1">so the namespace only changes what the process can see, not what it is allowed to use…</span></div>`:`<span class="ph">Message · /deepen to go deeper, /btw for a side question</span>`}
+  <div class="row"><span class="seg"><span class="${mode==="type"?"on":""}">${I.type}Type</span><span class="${mode==="dictate"?"on":""}">${I.mic}Dictate</span><span>${I.voice}Voice</span></span><span class="small muted" style="flex:1">${mode==="dictate"?"Sent as text":""}</span><a class="btn p sm" href="#">${I.send}</a></div></div>`;
+const chatHd=(extra="")=>`<div class="hd"><div><b style="font-weight:600">Lecture · Containers</b><div class="small muted">DevOps foundations · chapter 3 of 7</div></div><div style="display:flex;gap:6px;align-items:center">${extra}<a class="btn sm" href="#">Pause</a></div></div>`;
+const crumbs=`<div class="crumbs"><span>DevOps foundations</span>›<b>3 Containers</b><span class="chip">Namespace</span></div>`;
+
+const SCREENS={
+/* 1. Mid-lecture: check question answered, agent proposes to unlock */
+lecture:()=>`<div class="ses"><section class="work">${crumbs}${planPanel()}</section>
+<section class="chat">${chatHd()}<div class="msgs">
+  <div class="m ai"><span class="who">Sokra</span><div class="tool">${I.page}Shows Linux kernel docs · namespaces(7)</div>
+    <p>A namespace wraps one kind of global resource, so the processes inside see their own copy of it: their own process IDs starting at 1, their own network interfaces, their own mount table.</p>
+    <p>Quick check: a container runs <code>ps aux</code> and sees only 3 processes. Is the host's process list gone, or something else? And would a namespace stop that container from using all the host's memory?</p></div>
+  <div class="m"><span class="who">You · dictated</span><p>The host processes still exist, the PID namespace just hides them. And no, memory is not limited by the namespace, that would be the cgroup.</p></div>
+  <div class="m ai"><span class="who">Sokra</span><p>Exactly, including the cgroup part, which is the next concept.</p>
+    <div class="prop"><div style="display:flex;gap:8px;align-items:center">${dot("rot")}<b style="font-weight:600">Add “Namespace” to your rotation?</b></div>
+      <div class="ev">You explained that a PID namespace hides host processes without removing them, and that namespaces do not limit resources.</div>
+      <div class="cardd">${I.card}<span><b style="font-weight:600">Definition card, updated instead of a new card:</b></span><span class="diff">A Linux kernel feature that gives a process its own view of a resource<ins>, such as process IDs or network interfaces. It hides, it does not limit: limits are cgroups</ins>.</span></div>
+      <div class="acts"><a class="btn p sm" href="#">Add to rotation</a><a class="btn sm" href="#">Not yet</a></div></div></div>
+</div>${composer("dictate")}</section></div>`,
+
+/* 2. Lecture start: prerequisites check */
+prereq:()=>{
+  const p=[["Container lifecycle","todo","Not covered yet"],["Dockerfile","todo","Not covered yet"],["Pipeline","todo","Not covered yet"],["Build artifact","todo","Not covered yet"],["Container registry","todo","Not covered yet"]];
+  return `<div class="ses"><section class="work"><div class="crumbs"><span>DevOps foundations</span>›<b>4 CI/CD pipelines</b></div>
+  <div class="tabs"><span class="on">Lecture plan</span><span>Source</span><span>Visual</span></div>
+  <div style="display:flex;justify-content:space-between;align-items:baseline"><h2>4 · CI/CD pipelines</h2><span class="small muted num">0 of 7 concepts covered</span></div>
+  <section class="panel plan">${p.map(([n,s,t])=>`<div class="pr">${dot(s)}<span class="n">${n}</span><span class="st">${t}</span></div>`).join("")}<div class="pr"><span></span><span class="small muted">2 more</span><span></span></div></section></section>
+<section class="chat"><div class="hd"><div><b style="font-weight:600">Lecture · CI/CD pipelines</b><div class="small muted">DevOps foundations · chapter 4 of 7</div></div></div><div class="msgs">
+  <div class="m ai"><span class="who">Sokra</span>
+    <div class="notice"><div style="display:flex;gap:8px;align-items:center;font-weight:600">${I.warn}This chapter builds on Containers</div>
+      <span class="small">Pipelines build and push container images. You have not covered <b>Container image</b>, <b>Image layer</b> and <b>Dockerfile</b> yet, so parts of this lecture will probably not make sense.</span>
+      <div style="display:flex;gap:8px"><a class="btn p sm" href="Lecture.html?s=lecture">Start with Containers</a><a class="btn sm" href="#">Continue anyway</a></div></div></div>
+</div>${composer("type")}</section></div>`;},
+
+/* 3. /deepen: a side panel with the goal of going deeper on the current concept */
+deepen:()=>`<div class="ses"><section class="work">${crumbs}${planPanel()}</section>
+<section class="chat">${chatHd()}<div class="msgs" style="opacity:.35">
+  <div class="m ai"><span class="who">Sokra</span><p>A namespace wraps one kind of global resource, so the processes inside see their own copy of it…</p></div>
+  <div class="m"><span class="who">You</span><p>/deepen how does the kernel actually know which namespace a process is in?</p></div></div>
+  <div class="deep"><div class="hd2">${I.deep}<b style="font-weight:600;flex:1">Deepen · Namespace</b><span class="small muted">Not part of the lecture</span><a class="btn g sm" href="#">${I.x}</a></div>
+    <div class="msgs" style="gap:12px">
+      <div class="m ai"><span class="who">Sokra</span><p>Every process has a pointer to an <i>nsproxy</i> structure, which holds one pointer per namespace type. Two processes share a namespace when they point to the same object. You can see it yourself:</p>
+        <div class="ex" style="font-family:var(--font-mono);font-size:12px;background:var(--surface-sunken)">$ ls -l /proc/$$/ns<br>net -&gt; 'net:[4026531840]'<br>pid -&gt; 'pid:[4026531836]'</div></div>
+      <div class="m"><span class="small muted">Three more ways to see it</span><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
+        <div class="ex"><b>Analogy:</b> a namespace is a pair of glasses that shows only some rooms of the building. The rooms still exist.</div>
+        <div class="ex"><b>Example:</b> <code>unshare --pid --fork --mount-proc bash</code> starts a shell that believes it is PID 1.</div>
+        <div class="ex"><b>Contrast:</b> a VM has its own kernel; a container shares the host kernel and only gets new namespaces.</div></div></div>
+    </div>
+    <div style="padding:10px 16px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center"><span class="small muted" style="flex:1">More examples, other explanations, the details</span><a class="btn sm" href="#">Back to the lecture</a></div></div>
+${composer("type")}</section></div>`,
+
+/* 4. Module page: two progress bars, concept states and manual toggles */
+module:()=>{
+  const ch=[["1","Linux for operations",[60,30,10],"Done"],["2","Networking basics",[25,50,0],"In progress"],["3","Containers",[0,22,11],"In progress"],["4","CI/CD pipelines",[0,0,0],"Next"],["5","Infrastructure as code",[0,0,0],""],["6","Monitoring and incidents",[0,0,0],""],["7","Putting it together",[0,0,0],""]];
+  const mini=([l,r,k])=>`<div class="track" style="height:6px"><i style="width:${l}%;background:var(--rate-good)"></i><i style="width:${r}%;background:var(--accent)"></i><i class="hatch" style="width:${k}%"></i></div>`;
+  return `<main><header style="display:flex;justify-content:space-between;align-items:flex-end"><div><p class="small muted" style="margin:0">Research module · working knowledge · goal: whole module learned</p><h1>DevOps foundations</h1></div>
+    <div style="display:flex;gap:10px"><a class="btn" href="Quiz.html">Review 14 due</a><a class="btn p" href="Lecture.html?s=lecture">${I.play}Continue lecture: Containers</a></div></header>
+  <section class="bars">
+    <div class="panel bar2"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl">Covered in lectures</span><span class="small muted">14 of 46 concepts · 5 known</span></div>
+      <span class="big num">41%</span><div class="track"><i style="width:30%;background:var(--accent)"></i><i class="hatch" style="width:11%"></i></div>
+      <div class="legend"><span><i class="sw" style="background:var(--accent)"></i>Covered</span><span><i class="sw hatch"></i>Known</span></div></div>
+    <div class="panel bar2"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl">Learned with cards</span><span class="small muted">All cards at 21+ days</span></div>
+      <span class="big num">20%</span><div class="track"><i style="width:9%;background:var(--rate-good)"></i><i class="hatch" style="width:11%"></i><i style="width:21%;background:var(--accent-soft)"></i></div>
+      <div class="legend"><span><i class="sw" style="background:var(--rate-good)"></i>Learned (4)</span><span><i class="sw hatch"></i>Known (5)</span><span><i class="sw" style="background:var(--accent-soft)"></i>In rotation, not yet (10)</span></div></div>
+  </section>
+  <div class="chs"><section class="panel">${ch.map(([n,t,b,s])=>`<div class="chap"><span class="small muted num">${n}</span><span class="t">${t}</span><div class="mini">${mini(b)}</div><span class="small muted" style="width:84px;text-align:right">${s}</span></div>`).join("")}</section>
+  <section class="panel"><div style="padding:16px 18px;display:flex;justify-content:space-between;align-items:center"><h2>3 · Containers</h2><span class="small muted">In rotation</span></div>
+    ${[["Container image","rot",1],["Image layer","rot",1],["Namespace","rot",1],["cgroup","todo",0],["Linux file system hierarchy","known",0],["Bridge network","todo",0]].map(([n,s,on])=>`<div class="pr" style="grid-template-columns:18px 1fr auto">${dot(s)}<span class="n" ${s==="known"?'style="color:var(--ink-muted)"':""}>${n}</span><span class="tg ${on?"on":""}" title="In rotation"></span></div>`).join("")}
+    <div style="padding:12px 18px;border-top:1px solid var(--line)" class="small muted">Switch a concept on or off by hand at any time. Unlocking can also be turned on for modules from lecture material (Module settings).</div></section></div></main>`;
+},
+
+/* 5. Daily pace: serious recommendation after the third lecture today */
+limit:()=>`<div class="ses"><section class="work"><div class="crumbs"><span>DevOps foundations</span>›<b>4 CI/CD pipelines</b></div>
+  <div class="tabs"><span class="on">Lecture plan</span><span>Source</span><span>Visual</span></div>
+  <div style="display:flex;justify-content:space-between;align-items:baseline"><h2>4 · CI/CD pipelines</h2><span class="small muted num">0 of 7 concepts covered</span></div>
+  <section class="panel" style="padding:16px 18px;display:flex;flex-direction:column;gap:8px"><span class="lbl">Today</span><div style="display:flex;gap:24px"><span><b class="num" style="font-size:22px">3</b> <span class="small muted">lectures</span></span><span><b class="num" style="font-size:22px">17</b> <span class="small muted">concepts unlocked</span></span><span><b class="num" style="font-size:22px">~60</b> <span class="small muted">new cards next week</span></span></div></section></section>
+<section class="chat"><div class="hd"><div><b style="font-weight:600">Lecture · CI/CD pipelines</b><div class="small muted">DevOps foundations · chapter 4 of 7</div></div></div><div class="msgs">
+  <div class="m ai"><span class="who">Sokra</span>
+    <div class="notice serious"><div style="display:flex;gap:8px;align-items:center;font-weight:600;color:var(--rate-again)">${I.warn}This would be your fourth lecture today</div>
+      <span class="small">You unlocked 17 concepts today. Each new one adds cards that come back over the next days, and too many at once turn into a backlog that is hard to clear. Stopping here and reviewing tomorrow will make these stick better.</span>
+      <div style="display:flex;gap:8px"><a class="btn p sm" href="Quiz.html">Review instead</a><a class="btn sm" href="#">Start anyway</a></div></div>
+    <p class="small muted" style="margin-top:8px">After two lectures there is a gentle hint; from the third one on, this. It resets every day.</p></div>
+</div>${composer("type")}</section></div>`
+};
+const q=new URLSearchParams(location.search);
+const s=q.get("s")||"lecture";
+document.getElementById("view").outerHTML=SCREENS[s]();
+if(s==="module"){document.querySelector(".nav.on").classList.remove("on");document.getElementById("side-mod").classList.add("on");}
+</script>
+</body>
+</html>

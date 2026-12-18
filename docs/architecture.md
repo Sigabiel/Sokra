@@ -194,6 +194,7 @@ Requested 2026-12-18: after university Ben wants to learn topics nobody lectures
 | Duration and cost | May take long. The agent uses subagents so no single context rots. A progress view shows what each subagent is doing; a notification says when it is done. |
 | Interview channel | Text or dictation, like a session. Dictation is transcription only: the interview and research run on a text model, which researches better than a speech model. |
 | What the learner already knows | Becomes a concept in the module, but without a card (definition card suspended, can be turned back on). |
+| Learning the module | Not all cards at once: lectures teach chapter by chapter and unlock concepts one by one (see Lectures and unlocking concepts). |
 | Scope | No graph of prerequisite modules. When the learner packs too much into one module, the agent pushes back, says it is too much and suggests a first module; the rest is named as later modules of their own. |
 | Depth | The interview asks how deep it should go: overview, working knowledge, or formal (down to specs and theory). The depth steers how many concepts and how formal their definitions are. |
 | Goal | Set by the learner. For now the goal is “the whole module learned”; an exam generator may come later. |
@@ -225,15 +226,34 @@ Requested 2026-12-18: after university Ben wants to learn topics nobody lectures
 ```
 Module            + kind (material | research), goal?, depth? (overview | working | formal)
 Document          + kind web, url?, site?, fetchedAt?, trust? (primary | reference)
-ModuleTerm        + known (bool): the learner knows it; its definition card is suspended
+ModuleTerm        + state (not_covered | in_rotation | known), see Lectures and unlocking concepts
 Card.status       + suspended (kept, not scheduled; “Learn it anyway” makes it active)
 ResearchRun       id, moduleId, brief (JSON), status, phase, budget, cost, startedAt, finishedAt, error
 ResearchTask      id, runId, role (lead | researcher | writer | verifier), title, status, activity, pagesRead, pagesKept, result (JSON)
 ResearchPage      runId, taskId, url, title, trust, reason (for rejected pages), documentId?
-InterviewMessage  stored as a Session with kind interview, so the transcript and dictation reuse the session code
+Interview         stored as a Session with kind interview, so the transcript and dictation reuse the session code
 ```
 
 The progress view polls (or streams) `ResearchRun` with its tasks and the newest pages. Every model call is logged with purpose `research`, and the run stops at the budget set in the brief (default from Settings).
+
+### Lectures and unlocking concepts
+
+Added 2026-12-18 (Ben): a research module must not throw all its cards at the learner at once. It is taught like one-to-one tutoring, chapter by chapter, and a concept's cards join the review rotation only once the learner has understood it. Mockups: `docs/mockups/Lecture.html` (`?s=lecture`, `prereq`, `deepen`, `module`, `limit`).
+
+- **Lecture = a session with a teaching goal.** It is an ordinary session (same tools, source and visual panels, transcript, `/btw`, `/fork`) whose system prompt adds the chapter to teach and its concepts with their states. One lecture is meant to be one chapter; it is generated on the fly from the saved sources, with no lesson script prepared in advance. The learner can pause at any time or start a fresh session when the context feels stale; the next lecture continues with the concepts not covered yet.
+- **Concept states per module:** *not covered yet*, *in rotation* (its cards are scheduled), *known* (in the module, no cards). Progress is counted per concept, never per lecture. *Learned* is not a state of its own but a measure: a concept in rotation whose cards all have an interval of 21 days or more.
+- **Unlocking needs evidence.** The tutor proposes “Add X to your rotation” only after the learner showed understanding, usually by answering a check question; the proposal quotes that evidence. The learner confirms. Without evidence the tutor never unlocks, and when in doubt it asks. A concept never falls back to *not covered*; if its cards keep failing, Sokra suggests a short repeat lecture instead.
+- **“I know this” during a lecture** is trusted: the concept becomes *known* without a check.
+- **Cards come from the conversation.** Every concept already has a definition card, suspended until the concept is unlocked. When the tutor wants a card, it first decides whether a new card adds something the definition card does not cover, or whether the definition card should simply be improved (shown as a before/after in the same proposal).
+- **Manual control:** on the module page every concept has a switch for *in rotation*, so the learner can unlock or lock any concept by hand.
+- **Not only for research modules:** unlocking is on by default for research modules and can be turned on in the settings of a module from lecture material. Off means today's behaviour (all accepted cards are scheduled).
+- **Order and prerequisites:** the learner may start any chapter. At the start of a lecture the tutor checks the `prerequisite` relations and earlier chapters; if important ones are not covered, it shows a notice with “Start with …” and “Continue anyway”.
+- **Pace:** after two lectures in a day a gentle hint, from the third on a clear recommendation to review instead (with today's unlocked concepts and the expected new cards). Counted per day, reset at midnight.
+- **`/deepen`:** like `/btw` a panel over the chat that is not part of the lecture, but with the goal of going deeper on the current concept: details, other explanations, analogies, many examples. The tutor can suggest it when the learner asks questions beyond the chosen depth. Nothing in it unlocks concepts.
+- **Two progress bars per module:** *Covered in lectures* (concepts in rotation or known, of all concepts) and *Learned with cards* (learned or known, of all concepts). The module goal “whole module learned” is the second bar at 100 %.
+- **Dictation mode for sessions:** besides typing and realtime voice, a session gets a third input mode: speech is recorded, transcribed and sent as text to the text model. Fast input with the text model's intelligence (also used by the research interview).
+
+Data model additions: `ModuleTerm.state` (not_covered | in_rotation | known; replaces the `known` flag above), `ModuleTerm.unlockedAt`, `Module.unlocking` (bool), `Session.kind` (+ lecture, interview) with `Session.outlineNodeId` as the chapter to teach, and unlock proposals stored in the message activity like card proposals.
 
 **Not in the first version:** exam generator, practice projects, a plan that adapts itself, prerequisite modules.
 
