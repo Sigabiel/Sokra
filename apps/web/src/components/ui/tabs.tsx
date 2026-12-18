@@ -77,4 +77,8 @@ function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPr
   );
 }
 
-export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants };
+/** Classes for a line TabsList that turns into a row of chips on phones (docs/mockups/Mobile.html). */
+const chipTabsList =
+  "max-md:chip-row max-md:h-auto! max-md:w-auto max-md:justify-start max-md:border-b-0 max-md:py-0 max-md:*:chip! max-md:*:after:hidden";
+
+export { chipTabsList, Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants };

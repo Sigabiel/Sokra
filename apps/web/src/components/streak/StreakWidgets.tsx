@@ -5,8 +5,10 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { useIntl } from "react-intl";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet.tsx";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useStreak, useStreakSettings } from "@/hooks/useStreak.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { cn } from "@/lib/utils.ts";
@@ -56,7 +58,7 @@ export function DayDot({
       role="img"
       aria-label={label}
       className={cn(
-        "relative flex size-10 shrink-0 items-center justify-center rounded-full",
+        "relative flex size-9 shrink-0 items-center justify-center rounded-full md:size-10",
         (state === "done" || state === "auto") && "bg-streak-soft",
         state === "frozen" && "bg-freeze-soft",
         state === "missed" && "bg-muted",
@@ -99,32 +101,40 @@ export function useDayLabel() {
 export function WeekStrip({
   streak,
   renderDot,
+  compact = false,
 }: {
   streak: StreakDto;
   renderDot?: (day: { day: string; state: DotState }, isToday: boolean) => ReactNode;
+  /** Small dots under one-letter weekdays, for the phone's streak row. */
+  compact?: boolean;
 }) {
   const t = useT();
   const intl = useIntl();
   const label = useDayLabel();
   return (
-    <ol className="flex justify-center gap-2.5" aria-label={t("streak.week")}>
+    <ol className="flex justify-center gap-1 md:gap-2.5" aria-label={t("streak.week")}>
       {weekOf(streak).map((d) => {
         const isToday = d.day === streak.today;
         return (
-          <li key={d.day} className="flex w-12 flex-col items-center gap-1.5">
+          <li key={d.day} className="flex min-w-0 flex-1 flex-col items-center gap-1.5 md:w-12 md:flex-none">
             <span
               className={cn(
                 "type-label uppercase",
                 isToday ? "font-semibold text-foreground" : "text-muted-foreground",
               )}
             >
-              {isToday ? t("streak.today") : intl.formatDate(parseDay(d.day), { weekday: "short" })}
+              {compact
+                ? intl.formatDate(parseDay(d.day), { weekday: "narrow" })
+                : isToday
+                  ? t("streak.today")
+                  : intl.formatDate(parseDay(d.day), { weekday: "short" })}
             </span>
             {renderDot?.(d, isToday) ?? (
               <DayDot
                 state={d.state}
                 label={label(d.state)}
                 progress={isToday ? { done: streak.goal.reviews, target: streak.goal.target } : undefined}
+                className={compact ? "size-6 md:size-6 [&>span]:hidden [&>svg]:size-3.5" : undefined}
               />
             )}
           </li>
@@ -310,16 +320,102 @@ export function Milestones({ streak }: { streak: StreakDto }) {
   );
 }
 
-/** Pill in the hub header with today's streak; opens the calendar and milestones. */
-export function StreakPill() {
+/** Calendar, numbers, milestones and rules of the streak: the pill's popover, a sheet on phones. */
+function StreakDetails({ streak }: { streak: StreakDto }) {
   const t = useT();
   const intl = useIntl();
+  return (
+    <>
+      <div className="flex items-center gap-3">
+        <Flame size={40} state={streak.current ? "lit" : "ember"} />
+        <div className="flex flex-col">
+          <span className="type-title">{t("streak.count", { count: streak.current })}</span>
+          {streak.since && (
+            <span className="type-small text-muted-foreground">
+              {t("streak.since", {
+                date: intl.formatDate(parseDay(streak.since), {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                }),
+              })}
+            </span>
+          )}
+        </div>
+      </div>
+      <dl className="grid grid-cols-3 gap-2">
+        {(
+          [
+            ["streak.current", streak.current],
+            ["streak.best", streak.best],
+            [
+              "streak.freezesShort",
+              t("streak.ofMax", { have: streak.freezes.have, max: streak.freezes.max }),
+            ],
+          ] as const
+        ).map(([key, value]) => (
+          <div key={key} className="flex flex-col rounded-md bg-muted px-3 py-2">
+            <dt className="type-small text-muted-foreground">{t(key)}</dt>
+            <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <Tabs defaultValue="calendar">
+        <TabsList className="w-full">
+          <TabsTrigger value="calendar">{t("streak.calendar")}</TabsTrigger>
+          <TabsTrigger value="milestones">{t("streak.milestones")}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="calendar" className="pt-2">
+          <MonthCalendar streak={streak} />
+        </TabsContent>
+        <TabsContent value="milestones" className="pt-2">
+          <Milestones streak={streak} />
+        </TabsContent>
+      </Tabs>
+      <div className="flex flex-col gap-1.5 border-t pt-3 type-small">
+        <p>{t("streak.rules.goal", { goal: streak.goal.dailyGoal })}</p>
+        <p>{t("streak.rules.freeze", { every: streak.freezes.every, max: streak.freezes.max })}</p>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Opens the streak details from any trigger: a popover next to it, a bottom sheet on phones.
+ * Renders nothing while the streak is hidden in Settings.
+ */
+export function StreakPanel({ trigger }: { trigger: (streak: StreakDto) => ReactNode }) {
+  const t = useT();
+  const isMobile = useIsMobile();
   const streak = useStreak().data;
   const settings = useStreakSettings();
   if (!streak || !settings.show) return null;
+  if (isMobile)
+    return (
+      <Sheet>
+        <SheetTrigger asChild>{trigger(streak)}</SheetTrigger>
+        <SheetContent side="bottom" className="flex flex-col gap-4 px-4 pt-2">
+          <SheetTitle className="sr-only">{t("streak.count", { count: streak.current })}</SheetTitle>
+          <StreakDetails streak={streak} />
+        </SheetContent>
+      </Sheet>
+    );
   return (
     <Popover>
-      <PopoverTrigger asChild>
+      <PopoverTrigger asChild>{trigger(streak)}</PopoverTrigger>
+      <PopoverContent align="end" className="flex w-[440px] flex-col gap-4 rounded-xl p-5">
+        <StreakDetails streak={streak} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Pill in the hub header with today's streak; opens the calendar and milestones. */
+export function StreakPill() {
+  const t = useT();
+  return (
+    <StreakPanel
+      trigger={(streak) => (
         <button
           type="button"
           className="inline-flex h-9 items-center gap-1.5 rounded-full border bg-card pr-3 pl-2 font-semibold text-streak-ink hover:bg-muted"
@@ -332,60 +428,8 @@ export function StreakPill() {
             {streak.freezes.have}
           </span>
         </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-[440px] flex-col gap-4 rounded-xl p-5">
-        <div className="flex items-center gap-3">
-          <Flame size={40} state={streak.current ? "lit" : "ember"} />
-          <div className="flex flex-col">
-            <span className="type-title">{t("streak.count", { count: streak.current })}</span>
-            {streak.since && (
-              <span className="type-small text-muted-foreground">
-                {t("streak.since", {
-                  date: intl.formatDate(parseDay(streak.since), {
-                    weekday: "long",
-                    month: "long",
-                    day: "numeric",
-                  }),
-                })}
-              </span>
-            )}
-          </div>
-        </div>
-        <dl className="grid grid-cols-3 gap-2">
-          {(
-            [
-              ["streak.current", streak.current],
-              ["streak.best", streak.best],
-              [
-                "streak.freezesShort",
-                t("streak.ofMax", { have: streak.freezes.have, max: streak.freezes.max }),
-              ],
-            ] as const
-          ).map(([key, value]) => (
-            <div key={key} className="flex flex-col rounded-md bg-muted px-3 py-2">
-              <dt className="type-small text-muted-foreground">{t(key)}</dt>
-              <dd className="text-xl font-semibold tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <Tabs defaultValue="calendar">
-          <TabsList className="w-full">
-            <TabsTrigger value="calendar">{t("streak.calendar")}</TabsTrigger>
-            <TabsTrigger value="milestones">{t("streak.milestones")}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="calendar" className="pt-2">
-            <MonthCalendar streak={streak} />
-          </TabsContent>
-          <TabsContent value="milestones" className="pt-2">
-            <Milestones streak={streak} />
-          </TabsContent>
-        </Tabs>
-        <div className="flex flex-col gap-1.5 border-t pt-3 type-small">
-          <p>{t("streak.rules.goal", { goal: streak.goal.dailyGoal })}</p>
-          <p>{t("streak.rules.freeze", { every: streak.freezes.every, max: streak.freezes.max })}</p>
-        </div>
-      </PopoverContent>
-    </Popover>
+      )}
+    />
   );
 }
 

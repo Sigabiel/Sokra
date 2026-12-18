@@ -1,9 +1,11 @@
 import type { SearchHit } from "@sokra/shared";
 import { useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { ChevronLeft, Search } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { Page, Placeholder } from "@/components/Page.tsx";
+import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { DocumentPanel, DocumentsTable, PageDialog, UploadZone, useDocuments } from "./documents.tsx";
@@ -96,14 +98,14 @@ export function SearchResults({ query, moduleId }: { query: string; moduleId?: s
 export function SearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const t = useT();
   return (
-    <div className="relative w-72">
+    <div className="relative w-full md:w-72">
       <Search
         aria-hidden
         className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
       />
       <Input
         type="search"
-        className="pl-8"
+        className="pl-8 max-md:h-11"
         placeholder={t("material.search.placeholder")}
         aria-label={t("material.search.placeholder")}
         value={value}
@@ -118,7 +120,20 @@ export function MaterialBrowser({ moduleId }: { moduleId?: string }) {
   const t = useT();
   const documents = useDocuments(moduleId);
   const [selected, setSelected] = useState<string | null>(null);
-  const current = selected ?? documents.data?.[0]?.id ?? null;
+  const isMobile = useIsMobile();
+  const current = selected ?? (isMobile ? null : (documents.data?.[0]?.id ?? null));
+
+  // Phones: the list, and a picked document on its own page with a back arrow.
+  if (isMobile && current)
+    return (
+      <div className="flex flex-col gap-2">
+        <Button variant="ghost" className="-ml-3 self-start" onClick={() => setSelected(null)}>
+          <ChevronLeft aria-hidden />
+          {t("material.backToList")}
+        </Button>
+        <DocumentPanel key={current} id={current} onDeleted={() => setSelected(null)} />
+      </div>
+    );
 
   return (
     <div className="flex flex-col gap-4">
@@ -146,6 +161,7 @@ export function MaterialView() {
   return (
     <Page
       title={t("view.material.title")}
+      back="/more"
       description={t("view.material.description")}
       actions={<SearchField value={query} onChange={setQuery} />}
     >

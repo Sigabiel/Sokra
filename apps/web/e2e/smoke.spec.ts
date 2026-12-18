@@ -20,6 +20,7 @@ const VIEWS: { path: string; title: keyof typeof en | { text: string } | ((m: ty
   { path: "/concepts", title: "view.concepts.title" },
   { path: "/material", title: "view.material.title" },
   { path: "/settings", title: "view.settings.title" },
+  { path: "/more", title: "view.more.title" },
 ];
 
 const CATALOGS = { en, de } as const;
@@ -49,6 +50,53 @@ for (const [locale, messages] of Object.entries(CATALOGS)) {
     }
   });
 }
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  for (const view of VIEWS) {
+    test(`${view.path} fits the screen and shows the tab bar`, async ({ page }) => {
+      await page.goto(view.path);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        typeof view.title === "string"
+          ? en[view.title]
+          : typeof view.title === "function"
+            ? view.title(en)
+            : view.title.text,
+      );
+      const tabs = page.getByRole("navigation", { name: en["nav.tabs"] });
+      // Review is a focus view: no tab bar.
+      await expect(tabs).toHaveCount(view.path === "/flashcards/review" ? 0 : 1);
+      // Nothing scrolls sideways.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    });
+  }
+
+  test("the tab bar and More reach every main view", async ({ page }) => {
+    await page.goto("/");
+    const tabs = page.getByRole("navigation", { name: en["nav.tabs"] });
+    for (const [label, title] of [
+      ["nav.modules", "view.modules.title"],
+      ["nav.sessions", "view.session.title"],
+      ["nav.tab.flashcards", "view.flashcards.title"],
+      ["nav.more", "view.more.title"],
+    ] as const) {
+      await tabs.getByRole("link", { name: en[label] }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(en[title]);
+      await expect(tabs.getByRole("link", { name: en[label] })).toHaveAttribute("aria-current", "page");
+    }
+    for (const [label, title] of [
+      ["nav.concepts", "view.concepts.title"],
+      ["nav.material", "view.material.title"],
+      ["nav.settings", "view.settings.title"],
+    ] as const) {
+      await page.goto("/more");
+      await page.getByRole("main").getByRole("link", { name: en[label], exact: true }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(en[title]);
+      await expect(tabs.getByRole("link", { name: en["nav.more"] })).toHaveAttribute("aria-current", "page");
+    }
+  });
+});
 
 test("the sidebar reaches every main view", async ({ page }) => {
   await page.goto("/");

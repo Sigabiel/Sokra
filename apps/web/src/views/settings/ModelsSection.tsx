@@ -86,11 +86,14 @@ function ModelRow({
   const errors = lists.filter((l) => l.query.error);
 
   return (
-    <tr className="border-t align-top">
-      <th scope="row" className="py-3 pr-4 pl-4 text-left font-normal">
+    <tr className="border-t align-top max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:gap-y-1 max-md:px-4 max-md:py-3 max-md:first:border-t-0">
+      <th
+        scope="row"
+        className="py-3 pr-4 pl-4 text-left font-normal max-md:basis-full max-md:p-0 max-md:font-medium"
+      >
         {t(`purpose.${purpose}.label` as MessageKey)}
       </th>
-      <td className="py-2 pr-4">
+      <td className="py-2 pr-4 max-md:order-2 max-md:min-w-0 max-md:flex-1 max-md:p-0 max-md:pt-1">
         <Combobox
           value={value}
           onChange={(spec) => save.mutate(spec)}
@@ -125,10 +128,12 @@ function ModelRow({
           </p>
         ))}
       </td>
-      <td className="py-3 pr-4 type-small text-muted-foreground">
+      <td className="py-3 pr-4 type-small text-muted-foreground max-md:order-1 max-md:basis-full max-md:p-0">
         {t(`purpose.${purpose}.note` as MessageKey)}
       </td>
-      <td className="py-2 pr-4">{purpose !== "voice" && value && <TestButton purpose={purpose} />}</td>
+      <td className="py-2 pr-4 max-md:order-3 max-md:p-0 max-md:pt-1">
+        {purpose !== "voice" && value && <TestButton purpose={purpose} />}
+      </td>
     </tr>
   );
 }
@@ -142,14 +147,14 @@ export function ModelsTable() {
 
   return (
     <div className="overflow-hidden rounded-lg border bg-card">
-      <table className="w-full table-fixed">
-        <colgroup>
+      <table className="w-full table-fixed max-md:block">
+        <colgroup className="max-md:hidden">
           <col className="w-[20%]" />
           <col className="w-[34%]" />
           <col />
           <col className="w-36" />
         </colgroup>
-        <thead>
+        <thead className="max-md:hidden">
           <tr className="text-left type-label text-muted-foreground uppercase">
             <th scope="col" className="py-2.5 pr-4 pl-4 font-medium">
               {t("settings.models.purpose")}
@@ -163,7 +168,7 @@ export function ModelsTable() {
             <th scope="col" />
           </tr>
         </thead>
-        <tbody>
+        <tbody className="max-md:block">
           {MODEL_PURPOSES.map((purpose) => (
             <ModelRow
               key={purpose}

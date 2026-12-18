@@ -85,8 +85,8 @@ function UsersTable() {
             <TableRow>
               <TableHead>{t("auth.name")}</TableHead>
               <TableHead>{t("settings.users.role")}</TableHead>
-              <TableHead>{t("settings.users.signsInWith")}</TableHead>
-              <TableHead>{t("settings.users.lastActive")}</TableHead>
+              <TableHead className="max-md:hidden">{t("settings.users.signsInWith")}</TableHead>
+              <TableHead className="max-md:hidden">{t("settings.users.lastActive")}</TableHead>
               <TableHead className="w-0" />
             </TableRow>
           </TableHeader>
@@ -113,12 +113,12 @@ function UsersTable() {
                     t("settings.users.member")
                   )}
                 </TableCell>
-                <TableCell>
+                <TableCell className="max-md:hidden">
                   {u.methods.length
                     ? u.methods.map((m) => methodLabel(m, providers, t)).join(", ")
                     : t("settings.users.noMethod")}
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell className="text-muted-foreground max-md:hidden">
                   {u.lastActiveAt ? intl.formatDate(u.lastActiveAt, { dateStyle: "medium" }) : "–"}
                 </TableCell>
                 <TableCell className="text-right">

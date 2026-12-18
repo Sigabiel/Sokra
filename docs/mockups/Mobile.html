@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../design-system/logo/favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sokra – Mobile</title>
+<link rel="stylesheet" href="../design-system/tokens.css">
+<link rel="stylesheet" href="../design-system/components.css">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&amp;display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-sunken); color: var(--ink); font: var(--text-body); font-family: var(--font-sans); }
+  a { color: var(--accent); }
+  .page-head { padding: var(--space-8) var(--space-8) 0; max-width: 1360px; }
+  .page-head h1 { font: var(--text-display); margin: 0 0 var(--space-2); }
+  .page-head p { margin: 0 0 var(--space-2); color: var(--ink-muted); max-width: 820px; }
+  .rules { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-3) var(--space-6); margin: var(--space-6) 0 0; padding: 0; list-style: none; }
+  .rules li { font: var(--text-small); color: var(--ink-muted); border-top: 1px solid var(--line); padding-top: var(--space-3); }
+  .rules b { display: block; font: var(--text-heading); font-size: 15px; color: var(--ink); margin-bottom: 2px; }
+  section.group { padding: var(--space-8) var(--space-8) 0; }
+  section.group > h2 { font: var(--text-title); margin: 0 0 var(--space-1); }
+  section.group > p { margin: 0 0 var(--space-6); color: var(--ink-muted); font: var(--text-small); max-width: 820px; }
+  .row { display: flex; gap: var(--space-8); flex-wrap: wrap; align-items: flex-start; }
+  figure { margin: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+  figcaption { font: var(--text-small); color: var(--ink-muted); width: 390px; }
+  figcaption b { color: var(--ink); font-weight: 600; display: block; }
+  footer { padding: var(--space-12) var(--space-8); color: var(--ink-muted); font: var(--text-small); }
+
+  /* ---------- Phone frame ---------- */
+  .phone { position: relative; width: 390px; height: 844px; border-radius: 48px; background: var(--surface); overflow: hidden; box-shadow: 0 0 0 10px var(--ink), 0 0 0 11px var(--line-strong); margin: 11px; display: flex; flex-direction: column; }
+  .status { flex: 0 0 47px; display: flex; align-items: center; justify-content: space-between; padding: 6px 30px 0 34px; font: 600 15px/20px var(--font-sans); }
+  .status i { display: flex; gap: 5px; align-items: center; }
+  .status i span { width: 17px; height: 11px; border-radius: 3px; border: 1.5px solid currentColor; }
+  .status i em { width: 15px; height: 10px; background: linear-gradient(90deg, currentColor 0 3px, transparent 3px 5px, currentColor 5px 8px, transparent 8px 10px, currentColor 10px 15px); opacity: .9; }
+  .home-ind { position: absolute; left: 50%; bottom: 8px; width: 134px; height: 5px; border-radius: 3px; background: var(--ink); transform: translateX(-50%); z-index: 9; }
+  .scroll { flex: 1; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+  .pad { padding: 0 var(--space-4); }
+
+  /* App bar: back or nothing on the left, title, up to two actions */
+  .appbar { flex: 0 0 52px; display: flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); border-bottom: 1px solid transparent; }
+  .appbar.lined { border-bottom-color: var(--line); }
+  .appbar .t { flex: 1; min-width: 0; font: var(--text-heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .appbar .t small { display: block; font: var(--text-label); color: var(--ink-muted); }
+  .appbar .t.center { text-align: center; }
+  .ib { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 22px; color: var(--ink); flex: 0 0 auto; border: 0; background: none; padding: 0; }
+  .ib.on { color: var(--accent); }
+  .ib svg, .ico { width: 22px; height: 22px; }
+  .ico-s { width: 16px; height: 16px; flex: 0 0 auto; }
+  svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .bigtitle { padding: var(--space-1) var(--space-4) var(--space-3); }
+  .bigtitle h1 { font: 600 28px/34px var(--font-sans); margin: 0; }
+  .bigtitle p { margin: 2px 0 0; font: var(--text-small); color: var(--ink-muted); }
+
+  /* Tab bar */
+  .tabbar { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line); background: var(--surface-raised); padding: 6px 4px 28px; }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; font: 500 11px/14px var(--font-sans); color: var(--ink-muted); position: relative; padding-top: 2px; }
+  .tab svg { width: 24px; height: 24px; }
+  .tab.on { color: var(--accent); }
+  .tab.on svg { stroke-width: 2; }
+  .tab .badge { position: absolute; top: -2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font: 600 11px/18px var(--font-mono); text-align: center; }
+
+  /* Controls */
+  .btn { font: 500 15px/20px var(--font-sans); min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--surface-raised); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
+  .btn.p { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.g { border-color: transparent; background: transparent; color: var(--ink-muted); }
+  .btn.block { width: 100%; }
+  .btn.sm { min-height: 36px; font-size: 14px; padding: 0 var(--space-3); }
+  .btn.danger { color: var(--rate-again); }
+  .dock { flex: 0 0 auto; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--line); background: var(--surface); display: flex; gap: var(--space-2); }
+  .dock.noline { border-top: 0; background: transparent; }
+  .seg { display: flex; background: var(--surface-sunken); border-radius: var(--radius-md); padding: 3px; gap: 3px; }
+  .seg span { flex: 1; text-align: center; font: 500 14px/20px var(--font-sans); padding: 7px 0; border-radius: 7px; color: var(--ink-muted); }
+  .seg span.on { background: var(--surface-raised); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+  .tabs { display: flex; gap: var(--space-4); border-bottom: 1px solid var(--line); padding: 0 var(--space-4); overflow: hidden; white-space: nowrap; }
+  .tabs span { font: 500 14px/20px var(--font-sans); color: var(--ink-muted); padding: 12px 0 10px; border-bottom: 2px solid transparent; }
+  .tabs span.on { color: var(--ink); border-bottom-color: var(--accent); }
+  .chips { display: flex; gap: var(--space-2); overflow: hidden; white-space: nowrap; padding: var(--space-3) var(--space-4); }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 var(--space-3); border-radius: 17px; border: 1px solid var(--line-strong); font: 500 14px/20px var(--font-sans); color: var(--ink); background: var(--surface-raised); flex: 0 0 auto; }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent); }
+  .chip b { font: 500 12px/16px var(--font-mono); color: var(--ink-muted); }
+  .search { display: flex; align-items: center; gap: var(--space-2); height: 44px; border-radius: var(--radius-md); background: var(--surface-sunken); padding: 0 var(--space-3); color: var(--ink-muted); font: var(--text-body); margin: 0 var(--space-4); }
+  .lbl { font: var(--text-label); color: var(--ink-muted); text-transform: uppercase; letter-spacing: .02em; }
+  .muted { color: var(--ink-muted); }
+  .small { font: var(--text-small); }
+  .mono { font-family: var(--font-mono); }
+  .panel { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+  .h2 { font: var(--text-heading); margin: 0; }
+  .sechead { display: flex; justify-content: space-between; align-items: baseline; padding: var(--space-6) var(--space-4) var(--space-2); }
+  .sechead a { font: var(--text-small); text-decoration: none; }
+
+  /* Lists: full-bleed rows, 56 px minimum */
+  .list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .list.inset { margin: 0 var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-raised); overflow: hidden; }
+  .li { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); }
+  .list.inset .li:last-child { border-bottom: 0; }
+  .li .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .li .main > span:first-child { font: 500 15px/22px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .li .sub { font: var(--text-small); color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .li .end { font: var(--text-small); color: var(--ink-muted); text-align: right; white-space: nowrap; display: flex; align-items: center; gap: var(--space-1); }
+  .li .lead { width: 36px; height: 36px; border-radius: var(--radius-md); background: var(--surface-sunken); display: flex; align-items: center; justify-content: center; color: var(--ink-muted); flex: 0 0 auto; }
+  .li.sel { background: var(--accent-soft); }
+  .dot { width: 8px; height: 8px; border-radius: 2px; background: var(--streak-ink); flex: 0 0 auto; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 var(--space-2) 0 var(--space-3); border-radius: 16px; font: 500 13px/18px var(--font-sans); border: 1px solid var(--line-strong); color: var(--ink); white-space: nowrap; background: var(--surface-raised); }
+  .pill.lt { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+  .pill.ue { background: var(--streak-soft); border-color: transparent; color: var(--streak-ink); }
+  .pill.nd { border-style: dashed; color: var(--ink-muted); }
+
+  /* Stats */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); padding: 0 var(--space-4); }
+  .stat { padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: 2px; }
+  .stat .n { font: 600 26px/32px var(--font-sans); }
+  .stat .s { font: var(--text-small); color: var(--ink-muted); }
+
+  /* Streak */
+  .flame { width: 28px; height: 34px; }
+  .flame path { fill: var(--streak); stroke: none; }
+  .flame path + path { fill: var(--streak-tip); }
+  .week { display: flex; justify-content: space-between; flex: 1; }
+  .week span { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 500 10px/12px var(--font-sans); color: var(--ink-muted); }
+  .week i { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line-strong); }
+  .week i.done { background: var(--streak-soft); border-color: var(--streak); }
+  .week i.today { border: 2px solid var(--streak); }
+
+  /* Sheets */
+  .scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--ink) 38%, transparent); z-index: 5; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface-raised); border-radius: 20px 20px 0 0; z-index: 6; padding: 8px 0 34px; box-shadow: var(--shadow-card); }
+  .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--line-strong); margin: 0 auto 8px; }
+  .sheet h3 { font: var(--text-heading); margin: 0; padding: var(--space-2) var(--space-4) var(--space-1); }
+  .sheet .hint { font: var(--text-small); color: var(--ink-muted); padding: 0 var(--space-4) var(--space-3); margin: 0; }
+  .opt { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4); min-height: 56px; border-top: 1px solid var(--line); }
+  .opt .radio { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line-strong); flex: 0 0 auto; margin-top: 1px; }
+  .opt.on .radio { border: 7px solid var(--accent); }
+  .opt div { display: flex; flex-direction: column; }
+  .opt div span:last-child { font: var(--text-small); color: var(--ink-muted); }
+
+  /* Session */
+  .msg { max-width: 86%; font: var(--text-body); padding: var(--space-2) var(--space-3); border-radius: 14px; }
+  .msg.me { align-self: flex-end; background: var(--accent-soft); border-bottom-right-radius: 4px; }
+  .msg.ai { align-self: flex-start; padding-left: 0; padding-right: 0; max-width: 100%; }
+  .msg .src { display: inline-flex; gap: 4px; align-items: center; font: var(--text-label); color: var(--ink-muted); margin-top: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 2px 6px; }
+  .composer { display: flex; align-items: flex-end; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4); border-top: 1px solid var(--line); background: var(--surface-raised); }
+  .composer .field { flex: 1; min-height: 44px; border-radius: 22px; border: 1px solid var(--line-strong); padding: 11px var(--space-4); color: var(--ink-muted); font: var(--text-body); }
+  .round { width: 44px; height: 44px; border-radius: 22px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line-strong); background: var(--surface-raised); color: var(--ink); flex: 0 0 auto; }
+  .round.p { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .round.live { background: var(--live); border-color: var(--live); color: var(--on-live); }
+
+  /* Review */
+  .progress { height: 4px; border-radius: 2px; background: var(--surface-sunken); flex: 1; overflow: hidden; }
+  .progress i { display: block; height: 100%; background: var(--accent); }
+  .phone .lh-card { padding: var(--space-6) var(--space-4); }
+  .rate4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); padding: var(--space-3) var(--space-4) 30px; border-top: 1px solid var(--line); background: var(--surface); }
+  .rate4 .lh-rate { min-height: 60px; padding: 6px 2px; font-size: 15px; }
+
+  /* Forms */
+  .field-l { display: flex; flex-direction: column; gap: 6px; padding: 0 var(--space-4) var(--space-4); }
+  .field-l label { font: var(--text-label); color: var(--ink-muted); }
+  .input { min-height: 44px; border-radius: var(--radius-md); border: 1px solid var(--line-strong); background: var(--surface-raised); padding: 11px var(--space-3); font: var(--text-body); }
+  .input.serif { font-family: var(--font-serif); font-size: 17px; line-height: 25px; }
+  .input.ph { color: var(--ink-muted); }
+  .phone .lh-voice-text { flex: 1; }
+  .toggle { width: 44px; height: 26px; border-radius: 13px; background: var(--accent); position: relative; flex: 0 0 auto; }
+  .toggle::after { content: ""; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--surface-raised); }
+  .toggle.off { background: var(--line-strong); }
+  .toggle.off::after { right: auto; left: 3px; }
+</style>
+</head>
+<body>
+
+<!-- Icon sprite: Lucide-style line icons, 24 px grid -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-modules" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></symbol>
+  <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.3 7l7.4.6M7.2 8.2l2 7.4M16.6 10l-5 6.3"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4.9a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.5a7 7 0 0 0-2 1.2l-2.4-.9-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-.9a7 7 0 0 0 2 1.2L10 21h4l.5-2.5a7 7 0 0 0 2-1.2l2.4.9 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-dotsv" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></symbol>
+  <symbol id="i-learn" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5M22 9v5"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 9c0 3 4 3 10 3"/></symbol>
+  <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5L12 6l2.5-1.5M9.5 19.5L12 18l2.5 1.5"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c1 3.5 5.5 5.5 5.5 10.5A5.5 5.5 0 0 1 6.5 13.5C6.5 10 9 9 9 6c1.5 1 2.4 2.4 2.6 3.9C12.6 8 12.6 5.5 12 3z"/></symbol>
+  <symbol id="i-pass" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20c.8-3.5 3.6-5.5 7-5.5 1.3 0 2.5.3 3.5.8"/><circle cx="18" cy="15" r="2.5"/><path d="M18 17.5V22M18 20h2"/></symbol>
+</svg>
+
+<header class="page-head">
+  <h1>Mobile</h1>
+  <p>One mobile layout for every view, below 768 px. Tablets and larger keep the desktop layout with the collapsible sidebar. Phones are shown at 390 × 844 (iPhone 13/14), English; German needs about 30 % more room, so no label relies on a fixed width.</p>
+  <p><a href="index.html">All views</a> · <a href="../design-system/index.html">Design system</a></p>
+  <ul class="rules">
+    <li><b>Tab bar instead of sidebar</b>Five tabs at the bottom, in thumb reach: Hub, Modules, Sessions, Flashcards, More. More holds Concepts, Raw material, Settings, the streak and the server status. The Flashcards tab shows the due count.</li>
+    <li><b>One app bar per view</b>52 px: back arrow on pushed views, title, at most two icon actions. Anything else goes into a … menu that opens as a sheet. Top-level views use a large title that scrolls away.</li>
+    <li><b>List, then detail</b>Views that are list + detail side by side on desktop (Concepts, Edit cards, Settings, Material) become a list that pushes the detail as its own page with a back arrow.</li>
+    <li><b>Sheets instead of dialogs and popovers</b>Dialogs, selects, filters, the streak popover and row menus open as bottom sheets with a grab handle. Choices inside a sheet are full-width rows, 56 px high.</li>
+    <li><b>Focus views without tabs</b>Session, Review and the card editor hide the tab bar. Their main controls dock at the bottom: the message field with the microphone, the four ratings, Save.</li>
+    <li><b>One primary action, docked</b>The view’s single accent button sits full width above the tab bar or in the app bar, never scrolled away. Touch targets are at least 44 × 44 px.</li>
+    <li><b>Filters as chips</b>Selects and segmented filters become one row of chips that scrolls sideways; the first chip opens all filters in a sheet. Tabs inside a view stay tabs and scroll sideways.</li>
+    <li><b>Tables become rows</b>No horizontal scrolling of content. A table row becomes a list row; extra columns move into the subtitle or a pill on the right that opens a sheet.</li>
+    <li><b>Safe areas and keyboard</b>Bars respect <code>env(safe-area-inset-*)</code> for the notch and home indicator. When the keyboard opens, the docked bar rides on top of it.</li>
+  </ul>
+</header>
+
+<!-- =============================== NAVIGATION =============================== -->
+<section class="group">
+  <h2>Navigation</h2>
+  <p>The hub is the home tab. More replaces the rest of the sidebar. The streak popover becomes a sheet.</p>
+  <div class="row">
+
+  <!-- 1 Hub -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="t"></span>
+        <span class="pill" style="border-color:transparent;background:var(--streak-soft);color:var(--streak-ink);padding:0 var(--space-3);font-weight:600"><svg class="ico-s" style="fill:var(--streak);stroke:none"><use href="#i-flame"/></svg>12<span style="color:var(--freeze-ink);display:inline-flex;align-items:center;gap:2px;margin-left:6px"><svg class="ico-s"><use href="#i-snow"/></svg>1</span></span>
+        <span class="ib"><svg><use href="#i-upload"/></svg></span>
+      </div>
+      <div class="bigtitle"><p style="margin:0 0 2px">Friday, December 18</p><h1>42 cards are waiting today</h1></div>
+      <div class="pad" style="padding-bottom:var(--space-4)"><a class="btn p block"><svg class="ico-s"><use href="#i-play"/></svg>Start review</a></div>
+      <div class="pad"><div class="panel" style="padding:var(--space-3) var(--space-4);display:flex;align-items:center;gap:var(--space-3)">
+        <svg class="flame" viewBox="0 0 24 30"><path d="M12 1c1.4 5 8 7.6 8 14.6A8 8 0 0 1 4 15.6C4 10.6 7.6 9 7.6 4.8c2.1 1.4 3.4 3.4 3.7 5.5C12.8 7.6 12.8 4 12 1z"/><path d="M12 15c.6 2 3.2 3 3.2 5.8a3.2 3.2 0 0 1-6.4 0c0-2 1.4-2.6 1.4-4.3.8.6 1.4 1.4 1.5 2.2.5-1.1.6-2.4.3-3.7z"/></svg>
+        <div style="display:flex;flex-direction:column;flex:0 0 auto"><span style="font:600 22px/26px var(--font-sans)">12</span><span class="small muted">day streak</span></div>
+        <div class="week"><span>M<i class="done"></i></span><span>T<i class="done"></i></span><span>W<i class="done"></i></span><span>T<i class="done"></i></span><span>F<i class="today"></i></span><span>S<i></i></span><span>S<i></i></span></div>
+      </div></div>
+      <div class="sechead" style="padding-top:var(--space-4)"><span class="h2">Today</span></div>
+      <div class="stats">
+        <div class="panel stat"><span class="lbl">Due today</span><span class="n">42</span><span class="s">9 of them new</span></div>
+        <div class="panel stat"><span class="lbl">Retention</span><span class="n" style="color:var(--accent)">87%</span><span class="s">last 30 days</span></div>
+      </div>
+      <div class="pad" style="padding-top:var(--space-4)"><div class="panel" style="padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)">
+        <span class="lbl">Continue learning</span>
+        <span style="font:var(--text-heading)">Gradient descent</span>
+        <span class="small muted">Analysis II · Ch. 4.2 · yesterday, 34 min</span>
+        <span style="display:flex;gap:6px;flex-wrap:nowrap;overflow:hidden"><span class="lh-concept">Gradient</span><span class="lh-concept">Learning rate</span><span class="lh-concept">Directional derivative</span></span>
+        <a class="btn block" style="margin-top:var(--space-1)">Continue<svg class="ico-s"><use href="#i-right"/></svg></a>
+      </div></div>
+    </div>
+    <nav class="tabbar"><span class="tab on"><svg><use href="#i-home"/></svg>Hub</span><span class="tab"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Learning Hub</b>One column. Primary action right under the title. The four stat tiles become two (due, retention); new cards and to-review move into their own list further down. Modules and recent sessions follow as lists.</figcaption></figure>
+
+  <!-- 2 More -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="bigtitle" style="padding-top:var(--space-4)"><h1>More</h1></div>
+      <ul class="list inset">
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-graph"/></svg></span><span class="main"><span>Concepts</span><span class="sub">148 concepts · 3 to review</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-file"/></svg></span><span class="main"><span>Raw material</span><span class="sub">6 documents</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-gear"/></svg></span><span class="main"><span>Settings</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+      </ul>
+      <div class="sechead"><span class="lbl">Modules · due</span></div>
+      <ul class="list inset">
+        <li class="li"><span class="dot"></span><span class="main"><span>Analysis II</span></span><span class="end mono">18</span></li>
+        <li class="li"><span class="dot"></span><span class="main"><span>Machine Learning</span></span><span class="end mono">21</span></li>
+        <li class="li"><span class="dot"></span><span class="main"><span>Linear Algebra</span></span><span class="end mono">3</span></li>
+      </ul>
+      <div class="sechead"><span class="lbl">Streak</span></div>
+      <ul class="list inset">
+        <li class="li"><svg class="ico" style="fill:var(--streak);stroke:none"><use href="#i-flame"/></svg><span class="main"><span>12 day streak</span><span class="sub">Best 19 days · 1 freeze</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+      </ul>
+      <div style="padding:var(--space-6) var(--space-4);display:flex;flex-direction:column;gap:2px" class="small">
+        <span style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:var(--rate-good)"></span>Local server connected</span>
+        <span class="muted">Ben · Local · nothing synced</span>
+      </div>
+    </div>
+    <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab on"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>More</b>Everything from the sidebar that has no tab: Concepts, Raw material, Settings, the modules with due cards, the streak and the server status at the bottom.</figcaption></figure>
+
+  <!-- 3 Streak sheet -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="t"></span><span class="pill" style="border-color:transparent;background:var(--streak-soft);color:var(--streak-ink);padding:0 var(--space-3);font-weight:600"><svg class="ico-s" style="fill:var(--streak);stroke:none"><use href="#i-flame"/></svg>12</span><span class="ib"><svg><use href="#i-upload"/></svg></span></div>
+      <div class="bigtitle"><p style="margin:0 0 2px">Friday, December 18</p><h1>42 cards are waiting today</h1></div>
+    </div>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-4) var(--space-4)">
+        <svg class="flame" viewBox="0 0 24 30" style="width:40px;height:48px"><path d="M12 1c1.4 5 8 7.6 8 14.6A8 8 0 0 1 4 15.6C4 10.6 7.6 9 7.6 4.8c2.1 1.4 3.4 3.4 3.7 5.5C12.8 7.6 12.8 4 12 1z"/><path d="M12 15c.6 2 3.2 3 3.2 5.8a3.2 3.2 0 0 1-6.4 0c0-2 1.4-2.6 1.4-4.3.8.6 1.4 1.4 1.5 2.2.5-1.1.6-2.4.3-3.7z"/></svg>
+        <div style="display:flex;flex-direction:column"><span style="font:600 28px/34px var(--font-sans);color:var(--streak-ink)">12 days</span><span class="small muted">Best 19 days · goal today: 20 reviews</span></div>
+      </div>
+      <div class="pad" style="display:flex;gap:var(--space-2);padding-bottom:var(--space-4)"><div class="week" style="gap:4px"><span>M<i class="done"></i></span><span>T<i class="done"></i></span><span>W<i class="done"></i></span><span>T<i class="done"></i></span><span>F<i class="today"></i></span><span>S<i></i></span><span>S<i></i></span></div></div>
+      <div class="pad"><div style="display:flex;justify-content:space-between" class="small"><span>Today</span><span class="mono">8 / 20</span></div><div class="progress" style="margin-top:6px;height:6px"><i style="width:40%;background:var(--streak)"></i></div></div>
+      <div class="opt" style="margin-top:var(--space-4);align-items:center"><svg class="ico" style="color:var(--freeze)"><use href="#i-snow"/></svg><div style="flex:1"><span>1 of 2 streak freezes</span><span>Next freeze in 2 days of streak</span></div></div>
+      <div class="opt" style="align-items:center"><span class="main" style="flex:1">Milestones</span><svg class="ico-s muted"><use href="#i-right"/></svg></div>
+      <div class="pad" style="padding-top:var(--space-3)"><a class="btn p block"><svg class="ico-s"><use href="#i-play"/></svg>Start review</a></div>
+    </div>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Streak as a sheet</b>Tapping the streak pill opens what the desktop popover shows. Same pattern for every popover, dialog and select: a bottom sheet with a grab handle, swipe down to close.</figcaption></figure>
+
+  <!-- 4 Sign in -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll" style="justify-content:center;padding:0 var(--space-6) var(--space-12)">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:var(--space-8)"><svg viewBox="0 0 48 22.7" style="width:44px;height:21px;color:var(--accent);stroke-width:3"><path d="M4.7 2C3 2.2 2 5.6 2 10.5s1.5 10.2 5.2 10.2S12.5 14 12.5 8 11.6 2 10.7 2s-1 2.2-1 5.3 1.6 13.4 6.9 13.4 8.3-8.3 8.3-14.9c0-2.8-.3-3.9-.5-3.8s-.3 6.4 2.7 12.1 5.5 6.6 7.4 6.6c6.2 0 9.5-11.2 10.4-18.7.2 1.3.4 2.4.6 3.5"/></svg><span style="font:600 20px/24px var(--font-sans)">Sokra</span></div>
+      <h1 style="font:var(--text-title);margin:0 0 var(--space-1)">Sign in</h1>
+      <p class="small muted" style="margin:0 0 var(--space-6)">sokra.example.org</p>
+      <a class="btn p block" style="margin-bottom:var(--space-3)"><svg class="ico-s"><use href="#i-pass"/></svg>Sign in with a passkey</a>
+      <a class="btn block" style="margin-bottom:var(--space-6)">Continue with Authentik</a>
+      <div class="small muted" style="display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-6)"><span style="flex:1;height:1px;background:var(--line)"></span>or with password<span style="flex:1;height:1px;background:var(--line)"></span></div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:var(--space-3)"><label class="lbl" style="text-transform:none">Email</label><div class="input">ben@example.org</div></div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:var(--space-4)"><label class="lbl" style="text-transform:none">Password</label><div class="input">••••••••••</div></div>
+      <a class="btn block">Sign in</a>
+      <p class="small" style="text-align:center;margin:var(--space-6) 0 0"><a>Forgot password</a> · <a>Register with invite</a></p>
+    </div>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Sign in, setup, register, reset</b>A single column without the card frame. Fields are 44 px high, email uses <code>inputmode="email"</code> and autocomplete so the keyboard and passkey offer fit.</figcaption></figure>
+  </div>
+</section>
+
+<!-- =============================== MODULES =============================== -->
+<section class="group">
+  <h2>Modules</h2>
+  <p>The outline table becomes rows. The keep choice (long-term, until exam, reference) is a pill on the right that opens a sheet; the side panel “What you keep” becomes the filter chips with counts.</p>
+  <div class="row">
+
+  <!-- 5 Modules -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="t"></span><span class="ib"><svg><use href="#i-search"/></svg></span><span class="ib on"><svg><use href="#i-plus"/></svg></span></div>
+      <div class="bigtitle"><h1>Modules</h1><p>3 modules · 3 active</p></div>
+      <div class="chips" style="padding-top:0"><span class="chip on">Active <b>3</b></span><span class="chip">Archived <b>2</b></span><span class="chip">All <b>5</b></span></div>
+      <div class="sechead" style="padding-top:var(--space-2)"><span class="lbl">Winter 2026/27</span></div>
+      <div class="pad" style="display:flex;flex-direction:column;gap:var(--space-3)">
+        <div class="panel" style="padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-2)"><span style="font:var(--text-heading)">Analysis II</span><span class="small muted">Exam Feb 18</span></div>
+          <span class="small muted">Prof. Kessler · 9 chapters · 64 terms</span>
+          <div class="progress" style="flex:0 0 6px;height:6px"><i style="width:84%"></i></div>
+          <div class="small" style="display:flex;justify-content:space-between"><span class="muted">236 cards · 84% retention</span><b style="font-weight:500">18 due</b></div>
+        </div>
+        <div class="panel" style="padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-2)"><span style="font:var(--text-heading)">Machine Learning</span><span class="small muted">Exam Feb 24</span></div>
+          <span class="small muted">Prof. Lindner · 12 chapters · 88 terms</span>
+          <div class="progress" style="flex:0 0 6px;height:6px"><i style="width:79%"></i></div>
+          <div class="small" style="display:flex;justify-content:space-between"><span class="muted">312 cards · 79% retention</span><b style="font-weight:500">21 due</b></div>
+        </div>
+        <div class="panel" style="padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-2)"><span style="font:var(--text-heading)">Linear Algebra</span><span class="small muted">No exam date</span></div>
+          <span class="small muted">Dr. Brandt · 7 chapters · 41 terms</span>
+          <div class="progress" style="flex:0 0 6px;height:6px"><i style="width:93%"></i></div>
+          <div class="small" style="display:flex;justify-content:space-between"><span class="muted">148 cards · 93% retention</span><b style="font-weight:500">3 due</b></div>
+        </div>
+      </div>
+    </div>
+    <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab on"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Modules</b>“New module” is the plus in the app bar and opens the new-module flow as a full page. The tabs Active / Archived / All become chips.</figcaption></figure>
+
+  <!-- 6 Module -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Analysis II<small>Prof. Kessler · exam in 62 days</small></span><span class="ib"><svg><use href="#i-dotsv"/></svg></span></div>
+      <div class="tabs"><span class="on">Structure</span><span>Material</span><span>Sessions</span><span>Cards</span></div>
+      <div class="chips"><span class="chip"><svg class="ico-s"><use href="#i-filter"/></svg></span><span class="chip on">All <b>64</b></span><span class="chip">Long-term <b>31</b></span><span class="chip">Until exam <b>18</b></span><span class="chip">Reference <b>9</b></span></div>
+      <div style="display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);background:var(--surface-sunken);border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
+        <svg class="ico-s"><use href="#i-down"/></svg><span style="font:600 15px/22px var(--font-sans);flex:1">1 Metric spaces</span><span class="small muted">3 terms</span><span class="btn sm g" style="color:var(--accent);padding:0 var(--space-2)"><svg class="ico-s"><use href="#i-learn"/></svg>Learn</span>
+      </div>
+      <ul class="list" style="border-top:0">
+        <li class="li"><span class="main"><span>Metric</span></span><span class="pill lt">Long-term<svg class="ico-s"><use href="#i-down"/></svg></span></li>
+        <li class="li"><span class="main"><span>Open ball</span></span><span class="pill ue">Until exam<svg class="ico-s"><use href="#i-down"/></svg></span></li>
+        <li class="li"><span class="main"><span>Cauchy sequence</span></span><span class="pill lt">Long-term<svg class="ico-s"><use href="#i-down"/></svg></span></li>
+      </ul>
+      <div style="display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);background:var(--surface-sunken);border-bottom:1px solid var(--line)">
+        <svg class="ico-s"><use href="#i-down"/></svg><span style="font:600 15px/22px var(--font-sans);flex:1">2 Differentiation in ℝⁿ</span><span class="small muted">4 terms</span><span class="btn sm g" style="color:var(--accent);padding:0 var(--space-2)"><svg class="ico-s"><use href="#i-learn"/></svg>Learn</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-4) var(--space-2) var(--space-8);border-bottom:1px solid var(--line)" class="small muted"><span style="flex:1">2.1 Partial derivatives</span></div>
+      <ul class="list" style="border-top:0">
+        <li class="li" style="padding-left:var(--space-8)"><span class="main"><span>Partial derivative</span></span><span class="pill lt">Long-term<svg class="ico-s"><use href="#i-down"/></svg></span></li>
+        <li class="li" style="padding-left:var(--space-8)"><span class="main"><span>Proof of Schwarz’s theorem</span></span><span class="pill">Reference<svg class="ico-s"><use href="#i-down"/></svg></span></li>
+      </ul>
+      <div style="display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-4) var(--space-2) var(--space-8);border-bottom:1px solid var(--line)" class="small muted"><span style="flex:1">2.2 The gradient</span></div>
+      <ul class="list" style="border-top:0">
+        <li class="li" style="padding-left:var(--space-8);align-items:flex-start;padding-top:var(--space-3)"><span class="main"><span>Gradient ∇f</span><span class="sub" style="white-space:normal;font-family:var(--font-serif)">For f: ℝⁿ → ℝ, ∇f(x) = (∂f/∂x₁, …, ∂f/∂xₙ)</span></span><span class="pill nd">Decide<svg class="ico-s"><use href="#i-down"/></svg></span></li>
+      </ul>
+    </div>
+    <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab on"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Module · Structure</b>Title and exam date in the app bar, module settings and “Collapse all” in the … menu. Chapters are sticky section headers. The three-way segmented control per term becomes one pill.</figcaption></figure>
+
+  <!-- 7 Keep sheet -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Analysis II<small>Prof. Kessler · exam in 62 days</small></span><span class="ib"><svg><use href="#i-dotsv"/></svg></span></div>
+      <div class="tabs"><span class="on">Structure</span><span>Material</span><span>Sessions</span><span>Cards</span></div>
+    </div>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <h3>Open ball</h3>
+      <p class="hint">1 Metric spaces · 2 cards</p>
+      <div class="opt"><span class="radio"></span><div><span>Long-term</span><span>Stays scheduled after the exam</span></div></div>
+      <div class="opt on"><span class="radio"></span><div><span>Until exam</span><span>Cards stop on Feb 18, 2027</span></div></div>
+      <div class="opt"><span class="radio"></span><div><span>Reference</span><span>No cards, the tutor can still look it up</span></div></div>
+      <div class="opt"><span class="radio"></span><div><span>Not decided</span><span>Shows up under “Decide” until you choose</span></div></div>
+      <div class="opt" style="align-items:center;color:var(--ink)"><svg class="ico muted"><use href="#i-graph"/></svg><div style="flex:1"><span>Open concept</span></div><svg class="ico-s muted"><use href="#i-right"/></svg></div>
+      <div class="opt" style="align-items:center"><svg class="ico muted"><use href="#i-edit"/></svg><div style="flex:1"><span>Rename or move</span></div></div>
+    </div>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Row sheet</b>The keep pill and the row’s … menu share one sheet: the choice on top, the row actions below. Changing the choice closes the sheet and updates the pill.</figcaption></figure>
+
+  <!-- 8 New module -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar lined"><span class="ib"><svg><use href="#i-x"/></svg></span><span class="t center">New module</span><span class="ib" style="width:auto;padding:0 var(--space-2);color:var(--accent);font:500 15px/20px var(--font-sans)">Create</span></div>
+      <div style="padding-top:var(--space-4)"></div>
+      <div class="field-l"><label>Name</label><div class="input">Numerical Methods</div></div>
+      <div class="field-l"><label>Lecturer</label><div class="input ph">Optional</div></div>
+      <div class="field-l"><label>Semester</label><div class="input" style="display:flex;justify-content:space-between;align-items:center">Winter 2026/27<svg class="ico-s muted"><use href="#i-down"/></svg></div></div>
+      <div class="field-l"><label>Exam date</label><div class="input" style="display:flex;justify-content:space-between;align-items:center">Mar 2, 2027<svg class="ico-s muted"><use href="#i-down"/></svg></div></div>
+      <div class="field-l"><label>Lecture notes</label>
+        <div style="border:1.5px dashed var(--line-strong);border-radius:var(--radius-lg);padding:var(--space-6) var(--space-4);display:flex;flex-direction:column;align-items:center;gap:var(--space-2);text-align:center">
+          <svg class="ico" style="color:var(--accent)"><use href="#i-upload"/></svg><span style="font-weight:500">Choose PDF</span><span class="small muted">Sokra reads the structure from the notes</span>
+        </div></div>
+    </div>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Forms as full-screen pages</b>Larger dialogs (new module, module settings, connect provider) open full screen with Close and the confirming action in the app bar. Dates and selects use the native pickers.</figcaption></figure>
+  </div>
+</section>
+
+<!-- =============================== SESSIONS =============================== -->
+<section class="group">
+  <h2>Sessions</h2>
+  <p>Chat and visual can’t sit side by side on a phone. A switch under the app bar flips between them; new visuals show up as a thumbnail in the chat, so the conversation stays the default.</p>
+  <div class="row">
+
+  <!-- 9 Sessions -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="t"></span><span class="ib"><svg><use href="#i-search"/></svg></span></div>
+      <div class="bigtitle"><h1>Sessions</h1><p>Learn a chapter by text or voice, with sources and visuals next to the conversation.</p></div>
+      <div class="pad" style="padding-bottom:var(--space-2)"><a class="btn p block"><svg class="ico-s"><use href="#i-plus"/></svg>New session</a></div>
+      <div class="sechead"><span class="lbl">This week</span></div>
+      <ul class="list">
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-mic"/></svg></span><span class="main"><span>Gradient descent</span><span class="sub">Analysis II · Ch. 4.2 · 4 cards</span></span><span class="end">Yesterday<br>34 min</span></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-mic"/></svg></span><span class="main"><span>Backpropagation</span><span class="sub">Machine Learning · Ch. 6 · 12 cards</span></span><span class="end">Yesterday<br>52 min</span></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-chat"/></svg></span><span class="main"><span>Eigenvalues and diagonalization</span><span class="sub">Linear Algebra · Ch. 5</span></span><span class="end">Mon<br>18 min</span></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-mic"/></svg></span><span class="main"><span>Multivariable chain rule</span><span class="sub">Analysis II · Ch. 3.4 · 6 cards</span></span><span class="end">Sun<br>27 min</span></li>
+      </ul>
+      <div class="sechead"><span class="lbl">Earlier</span></div>
+      <ul class="list">
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-chat"/></svg></span><span class="main"><span>Cauchy sequences</span><span class="sub">Analysis II · Ch. 1.3</span></span><span class="end">Dec 9<br>21 min</span></li>
+      </ul>
+    </div>
+    <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab on"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Sessions</b>The “New session” form becomes a button that opens a sheet with module and chapter. Past sessions are a plain list, grouped by time.</figcaption></figure>
+
+  <!-- 10 Session chat -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Gradient descent<small>Analysis II · Ch. 4.2</small></span><span class="ib"><svg><use href="#i-cards"/></svg></span><span class="ib"><svg><use href="#i-dotsv"/></svg></span></div>
+      <div class="pad" style="padding-bottom:var(--space-2)"><div class="seg"><span class="on">Chat</span><span>Visual · 2</span><span>Source</span></div></div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-3) var(--space-4);overflow:hidden">
+        <div class="msg me">Why does the negative gradient point downhill?</div>
+        <div class="msg ai"><span style="font-family:var(--font-serif);font-size:17px;line-height:26px">The directional derivative in direction <i>v</i> is ∇f · v. For a unit vector <i>v</i> this is smallest when <i>v</i> points opposite to the <span class="lh-concept-inline">Gradient</span>, so −∇f is the direction of steepest descent.</span><br><span class="src"><svg class="ico-s"><use href="#i-file"/></svg>Notes p. 48</span></div>
+        <div class="panel" style="display:flex;gap:var(--space-3);align-items:center;padding:var(--space-2);max-width:86%">
+          <div style="width:72px;height:52px;border-radius:var(--radius-sm);background:var(--surface-sunken);display:flex;align-items:center;justify-content:center;flex:0 0 auto"><svg viewBox="0 0 96 64" style="width:62px;height:42px;stroke-width:1.2"><ellipse cx="60" cy="34" rx="34" ry="22" stroke="var(--line-strong)"/><ellipse cx="60" cy="34" rx="18" ry="11" stroke="var(--line-strong)"/><path d="M14 10L30 22L42 26L52 31L58 33" stroke="var(--accent)" stroke-width="2"/></svg></div>
+          <div style="display:flex;flex-direction:column;min-width:0"><span style="font-weight:500">Level sets and descent path</span><span class="small muted">Tap to open the visual</span></div>
+        </div>
+        <div class="msg me">And what if the learning rate is too large?</div>
+      </div>
+      <div class="composer"><span class="field">Ask about this chapter</span><span class="round"><svg class="ico"><use href="#i-mic"/></svg></span><span class="round p"><svg class="ico"><use href="#i-send"/></svg></span></div>
+    </div>
+    <div style="height:30px;background:var(--surface-raised)"></div>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Session · Chat</b>No tab bar. The cards icon shows the session’s card proposals as a sheet. The field grows to five lines, then scrolls; the microphone starts voice mode.</figcaption></figure>
+
+  <!-- 11 Session visual + voice -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Gradient descent<small>Analysis II · Ch. 4.2</small></span><span class="ib"><svg><use href="#i-cards"/></svg></span><span class="ib"><svg><use href="#i-dotsv"/></svg></span></div>
+      <div class="pad" style="padding-bottom:var(--space-2)"><div class="seg"><span>Chat</span><span class="on">Visual · 2</span><span>Source</span></div></div>
+      <div class="pad" style="flex:1;display:flex;flex-direction:column;gap:var(--space-3);padding-top:var(--space-2)">
+        <div class="panel" style="aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;background:var(--surface-raised)">
+          <svg viewBox="0 0 120 120" style="width:88%;height:88%;stroke-width:.8"><ellipse cx="72" cy="66" rx="44" ry="34" stroke="var(--line-strong)"/><ellipse cx="72" cy="66" rx="30" ry="23" stroke="var(--line-strong)"/><ellipse cx="72" cy="66" rx="17" ry="13" stroke="var(--line-strong)"/><ellipse cx="72" cy="66" rx="6" ry="4.5" stroke="var(--line-strong)"/><path d="M14 18L32 34L46 44L58 54L66 61L70 64" stroke="var(--accent)" stroke-width="2"/><circle cx="14" cy="18" r="2.5" fill="var(--accent)" stroke="none"/><circle cx="70" cy="64" r="2.5" fill="var(--accent)" stroke="none"/><path d="M32 34l10 -4" stroke="var(--concept)" stroke-width="1.4"/><text x="44" y="28" font-size="6" fill="var(--concept)" stroke="none" font-family="IBM Plex Sans">−∇f</text></svg>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><span class="small"><b style="font-weight:500">Level sets and descent path</b><br><span class="muted">2 of 2 · from notes p. 48</span></span><span style="display:flex;gap:var(--space-1)"><span class="round"><svg class="ico"><use href="#i-back"/></svg></span><span class="round" style="opacity:.4"><svg class="ico"><use href="#i-right"/></svg></span></span></div>
+        <p style="margin:0;font-family:var(--font-serif);font-size:17px;line-height:26px;color:var(--ink-muted)">“…each step moves against the gradient, so the path crosses the level sets at a right angle.”</p>
+      </div>
+      <div style="padding:var(--space-3) var(--space-3) var(--space-2)"><div class="lh-voice is-live" style="width:100%;box-sizing:border-box"><span class="lh-voice-dot"></span><div class="lh-voice-wave"><i style="height:6px"></i><i style="height:12px"></i><i style="height:18px"></i><i style="height:10px"></i><i style="height:22px"></i><i style="height:14px"></i><i style="height:8px"></i><i style="height:16px"></i></div><div class="lh-voice-text">Agent speaking<small>04:12</small></div><button class="lh-voice-btn is-mic" aria-label="Microphone on"><svg width="18" height="18" viewBox="0 0 24 24"><use href="#i-mic"/></svg></button><button class="lh-voice-btn" aria-label="End voice"><svg width="16" height="16" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></div></div>
+    </div>
+    <div style="height:30px"></div>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Session · Visual with voice</b>In voice mode the voice bar replaces the message field and floats at the bottom. Swipe sideways between visuals. Source shows the PDF page with the highlight, pinch to zoom.</figcaption></figure>
+
+  <!-- 12 Card proposals sheet -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Gradient descent<small>Analysis II · Ch. 4.2</small></span><span class="ib"><svg><use href="#i-cards"/></svg></span><span class="ib"><svg><use href="#i-dotsv"/></svg></span></div>
+    </div>
+    <div class="scrim"></div>
+    <div class="sheet" style="top:120px;display:flex;flex-direction:column;padding-bottom:0">
+      <div class="grab"></div>
+      <h3>4 new cards from this session</h3>
+      <p class="hint">Accept them to add them to your reviews.</p>
+      <div style="flex:1;overflow:hidden;padding:0 var(--space-4);display:flex;flex-direction:column;gap:var(--space-3)">
+        <div class="lh-proposal"><div class="lh-proposal-head"><span class="lh-concept">Gradient</span></div><div class="lh-proposal-body"><p style="margin:0 0 var(--space-2);font-family:var(--font-serif);font-size:17px;line-height:25px">Why does −∇f point in the direction of steepest descent?</p><p style="margin:0;font-family:var(--font-serif);color:var(--ink-muted)">The directional derivative ∇f · v is smallest for v opposite to ∇f.</p></div><div class="lh-proposal-foot" style="display:flex;gap:var(--space-2)"><span class="btn sm g">Discard</span><span class="btn sm">Edit</span></div></div>
+        <div class="lh-proposal"><div class="lh-proposal-head"><span class="lh-concept">Learning rate</span></div><div class="lh-proposal-body"><p style="margin:0 0 var(--space-2);font-family:var(--font-serif);font-size:17px;line-height:25px">What happens when the learning rate is too large?</p><p style="margin:0;font-family:var(--font-serif);color:var(--ink-muted)">The steps overshoot the minimum and the iteration can diverge.</p></div></div>
+      </div>
+      <div class="dock" style="padding-bottom:34px"><a class="btn block">Review one by one</a><a class="btn p block"><svg class="ico-s"><use href="#i-check"/></svg>Accept all 4</a></div>
+    </div>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Card proposals</b>A tall sheet over the session. Each proposal stays a card you can edit or discard; accepting docks at the bottom.</figcaption></figure>
+  </div>
+</section>
+
+<!-- =============================== FLASHCARDS =============================== -->
+<section class="group">
+  <h2>Flashcards</h2>
+  <p>Review is the view people will use most on the phone. The card takes the screen, the ratings sit where the thumb is, and nothing else competes.</p>
+  <div class="row">
+
+  <!-- 13 Flashcards -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="t"></span><span class="ib"><svg><use href="#i-edit"/></svg></span></div>
+      <div class="bigtitle"><h1>Flashcards</h1><p>Review due cards and see how well each module sticks.</p></div>
+      <div class="stats">
+        <div class="panel stat"><span class="lbl">Due today</span><span class="n">42</span><span class="s">9 of them new</span></div>
+        <div class="panel stat"><span class="lbl">New cards</span><span class="n">12</span><span class="s">2 open proposals</span></div>
+        <div class="panel stat"><span class="lbl">Reviewed today</span><span class="n">8</span><span class="s">since midnight</span></div>
+        <div class="panel stat"><span class="lbl">Retention</span><span class="n" style="color:var(--accent)">87%</span><span class="s">last 30 days</span></div>
+      </div>
+      <div class="sechead"><span class="h2">Modules</span></div>
+      <ul class="list">
+        <li class="li"><span class="main"><span>Analysis II</span><span class="sub">236 cards · 84% · exam Feb 18</span></span><span class="end"><b style="color:var(--ink);font-weight:500">18 due</b><svg class="ico-s"><use href="#i-play"/></svg></span></li>
+        <li class="li"><span class="main"><span>Machine Learning</span><span class="sub">312 cards · 79% · exam Feb 24</span></span><span class="end"><b style="color:var(--ink);font-weight:500">21 due</b><svg class="ico-s"><use href="#i-play"/></svg></span></li>
+        <li class="li"><span class="main"><span>Linear Algebra</span><span class="sub">148 cards · 93%</span></span><span class="end"><b style="color:var(--ink);font-weight:500">3 due</b><svg class="ico-s"><use href="#i-play"/></svg></span></li>
+      </ul>
+    </div>
+    <div class="dock"><a class="btn p block"><svg class="ico-s"><use href="#i-play"/></svg>Review all 42</a></div>
+    <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab on"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Flashcards</b>The review button docks above the tab bar. A module row starts a review of just that module; the module table becomes rows.</figcaption></figure>
+
+  <!-- 14 Review -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar" style="gap:var(--space-3);padding-right:var(--space-4)"><span class="ib"><svg><use href="#i-x"/></svg></span><div class="progress"><i style="width:29%"></i></div><span class="small mono muted">12 / 42</span><span class="ib" style="margin-right:calc(-1 * var(--space-3))"><svg><use href="#i-dotsv"/></svg></span></div>
+      <div class="pad" style="flex:1;display:flex;flex-direction:column;justify-content:center;padding-bottom:var(--space-4)">
+        <article class="lh-card"><div class="lh-card-meta"><span class="lh-concept">Gradient</span><span>Analysis II</span></div><p class="lh-card-face">Why does the negative gradient point in the direction of steepest descent?</p><p class="lh-card-back">The directional derivative is ∇f · v. For unit vectors v it is smallest when v points opposite to ∇f.</p><div class="lh-card-source">Notes p. 48 · from session on Dec 9</div></article>
+        <div style="display:flex;justify-content:center;gap:var(--space-2);margin-top:var(--space-4)"><span class="btn sm g"><svg class="ico-s"><use href="#i-chat"/></svg>Ask about this card</span></div>
+      </div>
+    </div>
+    <div class="rate4"><button class="lh-rate lh-rate-again">Again<small>&lt; 10 min</small></button><button class="lh-rate lh-rate-hard">Hard<small>2 d</small></button><button class="lh-rate lh-rate-good is-suggested">Good<small>6 d</small></button><button class="lh-rate lh-rate-easy">Easy<small>14 d</small></button></div>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Review</b>Full screen. Before the answer is shown, the bottom bar holds one wide “Show answer” button in the same place. Swipe left/right is not a rating: four labelled buttons only, as on desktop.</figcaption></figure>
+
+  <!-- 15 Edit cards -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Edit cards</span><span class="ib on"><svg><use href="#i-plus"/></svg></span></div>
+      <div class="search"><svg class="ico-s"><use href="#i-search"/></svg>Search cards</div>
+      <div class="chips"><span class="chip"><svg class="ico-s"><use href="#i-filter"/></svg>Filter <b>1</b></span><span class="chip on">Analysis II<svg class="ico-s"><use href="#i-x"/></svg></span><span class="chip">Due first<svg class="ico-s"><use href="#i-down"/></svg></span><span class="chip">All states</span></div>
+      <ul class="list">
+        <li class="li" style="align-items:flex-start;padding-top:var(--space-3);padding-bottom:var(--space-3)"><span class="main" style="gap:4px"><span style="white-space:normal;font-family:var(--font-serif);font-weight:400;font-size:16px;line-height:23px">Why does −∇f point in the direction of steepest descent?</span><span class="sub"><span class="lh-concept" style="font-size:12px;padding:1px 6px">Gradient</span> · due today</span></span></li>
+        <li class="li" style="align-items:flex-start;padding-top:var(--space-3);padding-bottom:var(--space-3)"><span class="main" style="gap:4px"><span style="white-space:normal;font-family:var(--font-serif);font-weight:400;font-size:16px;line-height:23px">When is a sequence in a metric space a Cauchy sequence?</span><span class="sub"><span class="lh-concept" style="font-size:12px;padding:1px 6px">Cauchy sequence</span> · in 3 days</span></span></li>
+        <li class="li" style="align-items:flex-start;padding-top:var(--space-3);padding-bottom:var(--space-3)"><span class="main" style="gap:4px"><span style="white-space:normal;font-family:var(--font-serif);font-weight:400;font-size:16px;line-height:23px">State Schwarz’s theorem on mixed partial derivatives.</span><span class="sub"><span class="lh-concept" style="font-size:12px;padding:1px 6px">Partial derivative</span> · <span style="color:var(--rate-hard)">suspended</span></span></span></li>
+        <li class="li" style="align-items:flex-start;padding-top:var(--space-3);padding-bottom:var(--space-3)"><span class="main" style="gap:4px"><span style="white-space:normal;font-family:var(--font-serif);font-weight:400;font-size:16px;line-height:23px">Define the open ball B(x, r) in a metric space (X, d).</span><span class="sub"><span class="lh-concept" style="font-size:12px;padding:1px 6px">Open ball</span> · in 9 days</span></span></li>
+        <li class="li" style="align-items:flex-start;padding-top:var(--space-3);padding-bottom:var(--space-3)"><span class="main" style="gap:4px"><span style="white-space:normal;font-family:var(--font-serif);font-weight:400;font-size:16px;line-height:23px">What does the Jacobian matrix of f: ℝⁿ → ℝᵐ contain?</span><span class="sub"><span class="lh-concept" style="font-size:12px;padding:1px 6px">Jacobian matrix</span> · new</span></span></li>
+      </ul>
+    </div>
+    <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab on"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Edit cards · list</b>Search on top, the four filter selects become chips. Tapping a card pushes the editor. Long press selects several cards for bulk actions.</figcaption></figure>
+
+  <!-- 16 Card editor -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar lined"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Card</span><span class="ib"><svg><use href="#i-dotsv"/></svg></span></div>
+      <div style="padding-top:var(--space-4)"></div>
+      <div class="field-l"><label>Front</label><div class="input serif">Why does −∇f point in the direction of steepest descent?</div></div>
+      <div class="field-l"><label>Back</label><div class="input serif" style="min-height:120px">The directional derivative is ∇f · v. For unit vectors v it is smallest when v points opposite to ∇f.</div></div>
+      <div class="field-l"><label>Concepts</label><div style="display:flex;gap:var(--space-2);flex-wrap:wrap"><span class="lh-concept">Gradient</span><span class="lh-concept">Directional derivative</span><span class="chip" style="height:28px"><svg class="ico-s"><use href="#i-plus"/></svg>Add</span></div></div>
+      <ul class="list inset">
+        <li class="li"><span class="main"><span>Module</span></span><span class="end">Analysis II<svg class="ico-s"><use href="#i-right"/></svg></span></li>
+        <li class="li"><span class="main"><span>Next review</span></span><span class="end">Today</span></li>
+        <li class="li"><span class="main"><span>Source</span></span><span class="end">Notes p. 48</span></li>
+      </ul>
+    </div>
+    <div class="dock"><a class="btn block g">Discard changes</a><a class="btn p block">Save card</a></div>
+    <div style="height:30px"></div>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Card editor</b>Pushed from the list, no tab bar. Formulas open the formula editor as a full-screen sheet. Delete, suspend and reset live in the … menu.</figcaption></figure>
+  </div>
+</section>
+
+<!-- =============================== CONCEPTS =============================== -->
+<section class="group">
+  <h2>Concepts</h2>
+  <p>Graph, List and To review stay as a switch under the title. The list pushes the concept page; in the graph a tapped node opens a peek sheet instead of the side panel.</p>
+  <div class="row">
+
+  <!-- 17 Concepts list -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Concepts</span></div>
+      <div class="pad" style="padding-bottom:var(--space-3)"><div class="seg"><span>Graph</span><span class="on">List</span><span>To review · 3</span></div></div>
+      <div class="search"><svg class="ico-s"><use href="#i-search"/></svg>Search concepts and aliases</div>
+      <div class="chips"><span class="chip on">All modules</span><span class="chip">Analysis II</span><span class="chip">Machine Learning</span><span class="chip">Linear Algebra</span></div>
+      <ul class="list">
+        <li class="li"><span class="main"><span>Cauchy sequence</span><span class="sub">Analysis II</span></span><span class="end mono">4</span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="main"><span>Chain rule</span><span class="sub">Analysis II · Machine Learning</span></span><span class="end mono">7</span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="main"><span>Eigenvalue</span><span class="sub">Linear Algebra</span></span><span class="end mono">5</span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="main"><span>Gradient</span><span class="sub">Analysis II · Machine Learning</span></span><span class="end mono">9</span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="main"><span>Jacobian matrix</span><span class="sub">Analysis II</span></span><span class="end mono">2</span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="main"><span>Learning rate</span><span class="sub">Machine Learning</span></span><span class="end mono">3</span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="main"><span>Metric</span><span class="sub">Analysis II</span></span><span class="end mono">3</span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+      </ul>
+    </div>
+    <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab on"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Concepts · List</b>Reached from More, so it has a back arrow and More stays highlighted. Count on the right is the number of cards.</figcaption></figure>
+
+  <!-- 18 Concept detail -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t"></span><span class="ib"><svg><use href="#i-edit"/></svg></span><span class="ib"><svg><use href="#i-dotsv"/></svg></span></div>
+      <div class="pad"><span class="lbl">Concept · 2 modules</span><h1 style="font:600 28px/34px var(--font-sans);margin:2px 0 var(--space-1)">Gradient</h1><p style="margin:0 0 var(--space-3);font-family:var(--font-serif);font-size:17px;line-height:25px">Vector of all partial derivatives of a scalar function.</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center" class="small"><span class="muted">Also called</span><span class="chip" style="height:28px">∇f</span><span class="chip" style="height:28px">Gradient vector</span></div></div>
+      <div class="chips" style="padding-top:var(--space-4)"><span class="chip"><svg class="ico-s"><use href="#i-cards"/></svg>9 cards</span><span class="chip"><svg class="ico-s"><use href="#i-graph"/></svg>Open in graph</span><span class="chip"><svg class="ico-s"><use href="#i-merge"/></svg>Merge with …</span></div>
+      <div class="pad" style="display:flex;flex-direction:column;gap:var(--space-3)">
+        <div class="panel" style="padding:var(--space-4)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-2)"><b style="font-weight:600">Analysis II</b><span class="pill lt" style="height:26px">Long-term</span></div><p style="margin:0 0 var(--space-2);font-family:var(--font-serif);font-size:16px;line-height:24px">For f: ℝⁿ → ℝ, ∇f(x) = (∂f/∂x₁, …, ∂f/∂xₙ); it points in the direction of steepest ascent.</p><span class="small muted">Differentiation in ℝⁿ › The gradient · 6 cards</span></div>
+        <div class="panel" style="padding:var(--space-4)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-2)"><b style="font-weight:600">Machine Learning</b><span class="pill ue" style="height:26px">Until exam</span></div><p style="margin:0 0 var(--space-2);font-family:var(--font-serif);font-size:16px;line-height:24px">Direction in parameter space in which the loss grows fastest.</p><span class="small muted">Optimization › Gradient descent · 3 cards</span></div>
+      </div>
+      <div class="sechead"><span class="h2">Relations</span><a>Add</a></div>
+      <ul class="list inset"><li class="li"><span class="main"><span>Directional derivative</span><span class="sub">uses</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li></ul>
+    </div>
+    <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab on"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Concept page</b>What was the right-hand detail pane. The buttons in its header become a chip row; one panel per module.</figcaption></figure>
+
+  <!-- 19 Graph -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll" style="position:relative">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Concepts</span><span class="ib"><svg><use href="#i-search"/></svg></span></div>
+      <div class="pad" style="padding-bottom:var(--space-3)"><div class="seg"><span class="on">Graph</span><span>List</span><span>To review · 3</span></div></div>
+      <div style="flex:1;background:var(--surface-sunken);border-top:1px solid var(--line);position:relative">
+        <svg viewBox="0 0 390 480" style="width:100%;height:100%;stroke-width:1"><g stroke="var(--line-strong)"><path d="M190 200L90 120M190 200L300 130M190 200L120 300M190 200L280 290M90 120L60 230M300 130L340 230M120 300L200 400M280 290L200 400M60 230L120 300"/></g>
+          <g font-family="IBM Plex Sans" font-size="12" stroke="none" fill="var(--ink)" text-anchor="middle">
+          <circle cx="190" cy="200" r="13" fill="var(--concept)"/><circle cx="190" cy="200" r="19" fill="none" stroke="var(--concept)" stroke-width="2"/><text x="190" y="234" font-weight="600">Gradient</text>
+          <circle cx="90" cy="120" r="8" fill="var(--concept-soft)" stroke="var(--concept)"/><text x="90" y="104">Partial derivative</text>
+          <circle cx="300" cy="130" r="8" fill="var(--concept-soft)" stroke="var(--concept)"/><text x="300" y="114">Learning rate</text>
+          <circle cx="120" cy="300" r="8" fill="var(--concept-soft)" stroke="var(--concept)"/><text x="120" y="326">Directional derivative</text>
+          <circle cx="280" cy="290" r="8" fill="var(--concept-soft)" stroke="var(--concept)"/><text x="280" y="316">Jacobian matrix</text>
+          <circle cx="60" cy="230" r="6" fill="var(--concept-soft)" stroke="var(--concept)"/><text x="60" y="252">Chain rule</text>
+          <circle cx="340" cy="230" r="6" fill="var(--concept-soft)" stroke="var(--concept)"/><text x="336" y="252">Gradient descent</text>
+          <circle cx="200" cy="400" r="6" fill="var(--concept-soft)" stroke="var(--concept)"/><text x="200" y="422">Hessian</text></g></svg>
+      </div>
+      <div class="sheet" style="position:absolute;padding-bottom:var(--space-4);box-shadow:var(--shadow-card);bottom:0">
+        <div class="grab"></div>
+        <div style="padding:0 var(--space-4);display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-3)"><div><span style="font:var(--text-heading)">Gradient</span><p style="margin:2px 0 0;font-family:var(--font-serif);font-size:15px;line-height:22px;color:var(--ink-muted)">Vector of all partial derivatives of a scalar function.</p></div><span class="btn sm">Open</span></div>
+      </div>
+    </div>
+    <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab on"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Concepts · Graph</b>Pinch to zoom, drag to pan. A tapped node opens a peek sheet; pull it up for the full concept page.</figcaption></figure>
+
+  <!-- 20 To review -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Concepts</span></div>
+      <div class="pad" style="padding-bottom:var(--space-3)"><div class="seg"><span>Graph</span><span>List</span><span class="on">To review · 3</span></div></div>
+      <div class="pad" style="display:flex;flex-direction:column;gap:var(--space-3)">
+        <span class="small muted">1 of 3 · probably the same concept</span>
+        <div class="panel" style="padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-1)"><span class="lbl">Analysis II</span><span style="font:var(--text-heading)">Ableitung</span><p style="margin:0;font-family:var(--font-serif);font-size:16px;line-height:24px">Linear map that best approximates f near a point.</p></div>
+        <div style="text-align:center" class="muted"><svg class="ico"><use href="#i-merge"/></svg></div>
+        <div class="panel" style="padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-1)"><span class="lbl">Machine Learning</span><span style="font:var(--text-heading)">Derivative</span><p style="margin:0;font-family:var(--font-serif);font-size:16px;line-height:24px">Rate of change of a function with respect to its input.</p></div>
+        <p class="small muted" style="margin:0">Merging keeps both definitions under one name and moves 6 cards. You can split them again later.</p>
+      </div>
+      <div style="flex:1"></div>
+      <div class="dock noline" style="flex-direction:column"><a class="btn p block"><svg class="ico-s"><use href="#i-merge"/></svg>Merge as “Derivative”</a><div style="display:flex;gap:var(--space-2)"><a class="btn block">Keep separate</a><a class="btn block">Related</a></div></div>
+    </div>
+    <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab on"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Concepts · To review</b>One match at a time, the two concepts stacked instead of side by side. The decision docks at the bottom; the next match slides in.</figcaption></figure>
+  </div>
+</section>
+
+<!-- =============================== MATERIAL & SETTINGS =============================== -->
+<section class="group">
+  <h2>Raw material and settings</h2>
+  <p>Settings become a grouped index that pushes one page per section. Tables in settings (models, users, costs) turn into rows.</p>
+  <div class="row">
+
+  <!-- 21 Material -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Raw material</span><span class="ib"><svg><use href="#i-search"/></svg></span></div>
+      <div class="pad" style="padding-bottom:var(--space-2)"><p class="small muted" style="margin:0 0 var(--space-3)">Everything stays on your computer. Sokra reads each page as text and, where it needs to, as an image.</p><a class="btn block"><svg class="ico-s"><use href="#i-upload"/></svg>Upload PDF</a></div>
+      <div class="chips"><span class="chip on">All</span><span class="chip">Analysis II</span><span class="chip">Machine Learning</span><span class="chip">Linear Algebra</span></div>
+      <ul class="list">
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-file"/></svg></span><span class="main"><span>Analysis II – lecture notes.pdf</span><span class="sub">Analysis II · 214 pages · indexed</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-file"/></svg></span><span class="main"><span>Exercise sheet 7.pdf</span><span class="sub">Analysis II · 4 pages · indexed</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-file"/></svg></span><span class="main"><span>ML slides 01–12.pdf</span><span class="sub" style="color:var(--accent)">Machine Learning · reading page 212 of 340</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-file"/></svg></span><span class="main"><span>Linear Algebra script.pdf</span><span class="sub">Linear Algebra · 168 pages · indexed</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+      </ul>
+    </div>
+    <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab on"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Raw material</b>The drop zone becomes an upload button that opens the system file picker. A document pushes its page view with sections; pages are swiped, pinch to zoom.</figcaption></figure>
+
+  <!-- 22 Settings index -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Settings</span></div>
+      <div class="pad" style="padding:var(--space-2) var(--space-4) var(--space-4);display:flex;align-items:center;gap:var(--space-3)"><span style="width:48px;height:48px;border-radius:24px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font:600 18px/24px var(--font-sans)">B</span><div style="display:flex;flex-direction:column"><b style="font-weight:600">Ben</b><span class="small muted">ben@example.org · Admin</span></div></div>
+      <ul class="list inset">
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-user"/></svg></span><span class="main"><span>Account</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-pass"/></svg></span><span class="main"><span>Sign-in and users</span><span class="sub">Open registration · 3 users</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+      </ul>
+      <div style="height:var(--space-4)"></div>
+      <ul class="list inset">
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-key"/></svg></span><span class="main"><span>Providers</span><span class="sub">Gemini, Anthropic</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-chart"/></svg></span><span class="main"><span>Usage and costs</span><span class="sub">$4.82 this month</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-search"/></svg></span><span class="main"><span>Semantic search</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+      </ul>
+      <div style="height:var(--space-4)"></div>
+      <ul class="list inset">
+        <li class="li"><span class="lead"><svg class="ico" style="fill:var(--streak);stroke:none"><use href="#i-flame"/></svg></span><span class="main"><span>Streak</span><span class="sub">20 reviews a day</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-bell"/></svg></span><span class="main"><span>App and reminders</span><span class="sub">Daily at 6:00 PM</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-globe"/></svg></span><span class="main"><span>Language</span></span><span class="end">English</span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+      </ul>
+    </div>
+    <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab on"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Settings</b>The section nav on the left of the desktop page becomes this index, with the current value under each entry. Each entry pushes its own page.</figcaption></figure>
+
+  <!-- 23 Providers page -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Providers</span><span class="ib on"><svg><use href="#i-plus"/></svg></span></div>
+      <p class="small muted pad" style="margin:0 0 var(--space-3)">Your own AI providers. The keys belong to your account, stay on the server and never reach the browser.</p>
+      <ul class="list inset">
+        <li class="li"><span class="main"><span>Google Gemini</span><span class="sub">API key · added Dec 12</span></span><span style="width:8px;height:8px;border-radius:50%;background:var(--rate-good)"></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="main"><span>Anthropic</span><span class="sub">API key · added Dec 15</span></span><span style="width:8px;height:8px;border-radius:50%;background:var(--rate-good)"></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+      </ul>
+      <div class="sechead"><span class="h2">Models</span></div>
+      <ul class="list inset">
+        <li class="li"><span class="main"><span>Text chat</span><span class="sub">Sessions in text, quiz grading</span></span><span class="end" style="color:var(--ink)">Claude Sonnet<svg class="ico-s muted"><use href="#i-down"/></svg></span></li>
+        <li class="li"><span class="main"><span>Background agent</span><span class="sub">Cards, visuals, knowledge</span></span><span class="end" style="color:var(--ink)">Claude Opus<svg class="ico-s muted"><use href="#i-down"/></svg></span></li>
+        <li class="li"><span class="main"><span>Voice</span><span class="sub">Gemini Live only for now</span></span><span class="end" style="color:var(--ink)">Gemini Live<svg class="ico-s muted"><use href="#i-down"/></svg></span></li>
+        <li class="li"><span class="main"><span>Vision</span><span class="sub">Slides, figures, formulas</span></span><span class="end" style="color:var(--ink)">Gemini Flash<svg class="ico-s muted"><use href="#i-down"/></svg></span></li>
+      </ul>
+      <div class="sechead"><span class="h2">Reminders</span></div>
+      <ul class="list inset">
+        <li class="li"><span class="main"><span>Daily reminder</span><span class="sub">When cards are due</span></span><span class="toggle"></span></li>
+      </ul>
+    </div>
+    <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab on"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Settings page</b>The model table (use, model, note) becomes rows: use and note on the left, the chosen model on the right opens a sheet with the models. Toggles sit at the row’s end.</figcaption></figure>
+  </div>
+</section>
+
+<footer>Mobile mockups for every view in <a href="index.html">docs/mockups</a>. Breakpoint 768 px (the app’s <code>useIsMobile</code>).</footer>
+</body>
+</html>
