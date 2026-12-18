@@ -395,9 +395,13 @@ export interface CardSchedule {
   lastRating: Rating | null;
 }
 
+/** definition: made automatically for a concept the learner chose to learn (name → definition). */
+export type CardKind = "question" | "definition";
+
 export interface CardDto {
   id: string;
   status: CardStatus;
+  kind: CardKind;
   front: string;
   back: string;
   lang: string;
@@ -502,6 +506,8 @@ export interface ModuleCardStats {
   cards: number;
   due: number;
   dueNew: number;
+  /** Cards reviewed at least once. */
+  reviewed: number;
   /** Share of reviews of spaced-out cards in the last 30 days that were not "again"; null without reviews. */
   retention: number | null;
 }

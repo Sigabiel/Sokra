@@ -3,13 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, LoaderCircle, SquareStack } from "lucide-react";
 import { useEffect, useState } from "react";
+import { BackButton } from "@/components/BackButton.tsx";
 import { MathText } from "@/components/MathText.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
 import { WebPageView } from "@/components/sources.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
 import { staggerIndex } from "@/lib/motion.ts";
@@ -220,31 +221,87 @@ export function sessionVisuals(session: SessionDetail): SessionVisual[] {
 }
 
 /** Has a model write cards from this session; they open as proposals in the edit view. */
-function CardsButton({ session }: { session: SessionDetail }) {
+function CardsButton({ session, compact = false }: { session: SessionDetail; compact?: boolean }) {
   const t = useT();
   const propose = useProposeCards();
   const hasTurns = session.messages.some((m) => m.role === "assistant");
   return (
     <div className="flex shrink-0 items-center gap-2">
       {propose.isError && (
-        <span role="alert" className="type-small text-destructive">
+        <span role="alert" className={cn("type-small text-destructive", compact && "sr-only")}>
           {proposeErrorText(propose.error, t)}
         </span>
       )}
       <Button
-        variant="outline"
-        size="sm"
+        variant={compact ? "ghost" : "outline"}
+        size={compact ? "icon" : "sm"}
+        className={cn(compact && "size-11 rounded-full")}
         disabled={!hasTurns || propose.isPending}
-        title={hasTurns ? undefined : t("cards.proposeEmpty")}
+        title={hasTurns ? (compact ? t("cards.propose") : undefined) : t("cards.proposeEmpty")}
+        aria-label={compact ? t("cards.propose") : undefined}
         onClick={() => propose.mutate(session.id)}
       >
         {propose.isPending ? (
-          <LoaderCircle aria-hidden className="animate-spin" />
+          <LoaderCircle aria-hidden className={cn("animate-spin", compact && "size-5")} />
         ) : (
-          <SquareStack aria-hidden />
+          <SquareStack aria-hidden className={cn(compact && "size-5")} />
         )}
-        {propose.isPending ? t("cards.proposing") : t("cards.propose")}
+        {!compact && (propose.isPending ? t("cards.proposing") : t("cards.propose"))}
       </Button>
+    </div>
+  );
+}
+
+type Pane = "chat" | "visual" | "source";
+
+/**
+ * A session on a phone (docs/mockups/Mobile.html): no tab bar, a switch between chat, visual and
+ * source, and the message field (or the voice bar) always docked at the bottom.
+ */
+function MobileSession({
+  session,
+  pane,
+  onPane,
+  visualCount,
+  drawing,
+  content,
+  chat,
+}: {
+  session: SessionDetail;
+  pane: Pane;
+  onPane: (pane: Pane) => void;
+  visualCount: number;
+  drawing: boolean;
+  content: React.ReactNode;
+  chat: React.ReactNode;
+}) {
+  const t = useT();
+  const context = session.breadcrumb.slice(0, -1).join(" · ");
+  return (
+    <div className="flex h-dvh min-h-0 flex-col overflow-hidden pt-[env(safe-area-inset-top)]">
+      <header className="flex h-14 shrink-0 items-center gap-1 px-1">
+        <BackButton fallback="/sessions" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h1 className="truncate type-heading">{session.chapterLabel ?? session.title}</h1>
+          {context && <span className="truncate type-label text-muted-foreground">{context}</span>}
+        </div>
+        <CardsButton session={session} compact />
+      </header>
+      <Tabs value={pane} onValueChange={(v) => onPane(v as Pane)} className="shrink-0 px-4 pb-2">
+        <TabsList className="h-10 w-full">
+          <TabsTrigger value="chat">{t("session.chat")}</TabsTrigger>
+          <TabsTrigger value="visual" className="gap-1.5">
+            {t("session.view.visual")}
+            {drawing && <LoaderCircle aria-hidden className="size-3.5 animate-spin text-primary" />}
+            {!drawing && visualCount > 0 && (
+              <span className="type-small text-muted-foreground tabular-nums">{visualCount}</span>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="source">{t("session.view.source")}</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {content && <div className="flex min-h-0 flex-1 animate-fade-in flex-col px-4 pb-3">{content}</div>}
+      {chat}
     </div>
   );
 }
@@ -259,16 +316,71 @@ function SessionContent({ session }: { session: SessionDetail }) {
   const stored = sessionVisuals(session);
   const visuals = [...stored, ...live.filter((v) => !stored.some((s) => s.id === v.id))];
   const shown = Math.max(0, shownId ? visuals.findIndex((v) => v.id === shownId) : visuals.length - 1);
+  const isMobile = useIsMobile();
+  const [pane, setPane] = useState<Pane>("chat");
   const openVisual = (visual: SessionVisual) => {
     setShownId(visual.id);
     setView("visual");
+    setPane("visual");
+  };
+  const onSource = (next: SourceView | null) => {
+    setSource(next);
+    if (next) setView("source");
+  };
+  const onVisual = (topic: string, visual: SessionVisual | null) => {
+    setDrawing(visual ? null : topic);
+    if (!visual) {
+      setView("visual");
+      setPane("visual");
+      return;
+    }
+    setLive((l) => [...l, visual]);
+    openVisual(visual);
   };
 
+  if (isMobile)
+    return (
+      <MobileSession
+        session={session}
+        pane={pane}
+        onPane={setPane}
+        visualCount={visuals.length}
+        drawing={Boolean(drawing)}
+        content={
+          pane === "source" ? (
+            <SourcePanel
+              source={source}
+              onPage={(page) => source && setSource({ ...source, page, quote: null })}
+            />
+          ) : pane === "visual" ? (
+            <VisualPanel
+              visuals={visuals}
+              index={shown}
+              drawing={drawing}
+              onIndex={(i) => setShownId(visuals[i]?.id ?? null)}
+            />
+          ) : null
+        }
+        chat={
+          <OpenVisual.Provider value={openVisual}>
+            <ChatPanel
+              session={session}
+              source={source}
+              fullWidth
+              listHidden={pane !== "chat"}
+              className={pane === "chat" ? "flex-1" : "h-auto flex-none"}
+              onSource={onSource}
+              onVisual={onVisual}
+            />
+          </OpenVisual.Provider>
+        }
+      />
+    );
+
   return (
-    <div className="flex h-svh min-h-0 overflow-hidden">
+    <div className="flex h-dvh min-h-0 overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col gap-4 p-6">
         <header className="flex items-center gap-3">
-          <SidebarTrigger className="-ml-2 md:hidden" />
           <nav
             aria-label={t("module.breadcrumb")}
             className="flex min-w-0 items-center gap-1 type-small text-muted-foreground"
@@ -342,23 +454,7 @@ function SessionContent({ session }: { session: SessionDetail }) {
         </Tabs>
       </div>
       <OpenVisual.Provider value={openVisual}>
-        <ChatPanel
-          session={session}
-          source={source}
-          onSource={(next) => {
-            setSource(next);
-            if (next) setView("source");
-          }}
-          onVisual={(topic, visual) => {
-            setDrawing(visual ? null : topic);
-            if (!visual) {
-              setView("visual");
-              return;
-            }
-            setLive((l) => [...l, visual]);
-            openVisual(visual);
-          }}
-        />
+        <ChatPanel session={session} source={source} onSource={onSource} onVisual={onVisual} />
       </OpenVisual.Provider>
     </div>
   );
@@ -374,7 +470,7 @@ export function SessionView() {
   });
   if (session.data) return <SessionContent key={session.data.id} session={session.data} />;
   return (
-    <Page title={t("view.session.title")} description={t("view.session.description")}>
+    <Page title={t("view.session.title")} description={t("view.session.description")} back="/sessions">
       {session.error instanceof ApiError && session.error.status === 404 && (
         <Placeholder>{t("session.notFound")}</Placeholder>
       )}

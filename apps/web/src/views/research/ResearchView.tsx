@@ -2,9 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AppBar } from "@/components/AppBar.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
 import { InterviewScreen } from "./InterviewScreen.tsx";
@@ -36,6 +37,7 @@ export function ResearchView() {
   });
   const data = run.data;
   const [showResearch, setShowResearch] = useState(false);
+  const isMobile = useIsMobile();
 
   // Seeing the finished run here counts as seeing its notification.
   const done = data?.status === "done" && !data.seen;
@@ -65,11 +67,39 @@ export function ResearchView() {
   const interview = data.status === "interview";
   // A finished plan waits for review until the module is created from it.
   const review = data.status === "done" && !data.appliedAt && !showResearch;
+  const title =
+    interview || data.status === "done"
+      ? review
+        ? t("research.review")
+        : data.topic
+      : t("research.researching", { topic: data.topic });
+  const actions = (
+    <div className="flex items-center gap-2.5">
+      {interview ? (
+        <Button variant="ghost" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
+          {t("common.cancel")}
+        </Button>
+      ) : review ? null : showResearch && !data.appliedAt ? (
+        <Button onClick={() => setShowResearch(false)}>{t("research.review")}</Button>
+      ) : (
+        <ProgressActions run={data} />
+      )}
+    </div>
+  );
   return (
-    <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-5 px-10 pt-7 pb-8">
-      <header className="flex items-end justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <SidebarTrigger className="-ml-2 mt-0.5 md:hidden" />
+    <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-5 px-4 pb-8 md:px-10 md:pt-7">
+      {isMobile ? (
+        <>
+          <AppBar
+            back="/modules"
+            title={title}
+            subtitle={interview ? t("module.structure.research") : review ? data.topic : undefined}
+            actions={interview ? actions : undefined}
+          />
+          {!review && !interview && actions}
+        </>
+      ) : (
+        <header className="flex items-end justify-between gap-4">
           <div className="flex flex-col gap-0.5">
             <nav
               aria-label={t("module.breadcrumb")}
@@ -97,27 +127,11 @@ export function ResearchView() {
                 <span>{data.topic}</span>
               )}
             </nav>
-            <h1 className="type-title text-[28px] leading-[34px] font-semibold">
-              {interview || data.status === "done"
-                ? review
-                  ? t("research.review")
-                  : data.topic
-                : t("research.researching", { topic: data.topic })}
-            </h1>
+            <h1 className="type-title text-[28px] leading-[34px] font-semibold">{title}</h1>
           </div>
-        </div>
-        <div className="flex items-center gap-2.5">
-          {interview ? (
-            <Button variant="ghost" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
-              {t("common.cancel")}
-            </Button>
-          ) : review ? null : showResearch && !data.appliedAt ? (
-            <Button onClick={() => setShowResearch(false)}>{t("research.review")}</Button>
-          ) : (
-            <ProgressActions run={data} />
-          )}
-        </div>
-      </header>
+          {actions}
+        </header>
+      )}
       {interview ? (
         <InterviewScreen run={data} />
       ) : review ? (

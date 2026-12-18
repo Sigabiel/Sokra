@@ -7,12 +7,16 @@ const EXAMPLE_MODULE_ID = "019b0000-0000-7000-8000-000000000001";
 /** The example research interview from the same seed. */
 const EXAMPLE_RESEARCH_ID = "019b0000-0000-7000-8000-000000000002";
 
-/** The hub's title with nothing due: the "=0" branch of the plural message. */
-const nothingDue = (messages: typeof en) => /=0 \{([^}]*)\}/.exec(messages["hub.greeting"])?.[1] ?? "";
+/**
+ * The hub's title with the seeded definition card due: the "one" branch. The example module's
+ * "Gradient ∇f" is learned long-term, so it gets a definition card when the server starts.
+ */
+const oneDue = (messages: typeof en) =>
+  (/one \{([^}]*)\}/.exec(messages["hub.greeting"])?.[1] ?? "").replace("#", "1");
 
 /** Every view from docs/mockups, with the path and the message key (or literal text) of its title. */
 const VIEWS: { path: string; title: keyof typeof en | { text: string } | ((m: typeof en) => string) }[] = [
-  { path: "/", title: nothingDue },
+  { path: "/", title: oneDue },
   { path: "/modules", title: "view.modules.title" },
   { path: `/modules/${EXAMPLE_MODULE_ID}`, title: { text: "Analysis II" } },
   { path: `/research/${EXAMPLE_RESEARCH_ID}`, title: { text: "DevOps" } },
@@ -23,6 +27,7 @@ const VIEWS: { path: string; title: keyof typeof en | { text: string } | ((m: ty
   { path: "/concepts", title: "view.concepts.title" },
   { path: "/material", title: "view.material.title" },
   { path: "/settings", title: "view.settings.title" },
+  { path: "/more", title: "view.more.title" },
 ];
 
 const CATALOGS = { en, de } as const;
@@ -53,6 +58,53 @@ for (const [locale, messages] of Object.entries(CATALOGS)) {
   });
 }
 
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  for (const view of VIEWS) {
+    test(`${view.path} fits the screen and shows the tab bar`, async ({ page }) => {
+      await page.goto(view.path);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        typeof view.title === "string"
+          ? en[view.title]
+          : typeof view.title === "function"
+            ? view.title(en)
+            : view.title.text,
+      );
+      const tabs = page.getByRole("navigation", { name: en["nav.tabs"] });
+      // Review is a focus view: no tab bar.
+      await expect(tabs).toHaveCount(view.path === "/flashcards/review" ? 0 : 1);
+      // Nothing scrolls sideways.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    });
+  }
+
+  test("the tab bar and More reach every main view", async ({ page }) => {
+    await page.goto("/");
+    const tabs = page.getByRole("navigation", { name: en["nav.tabs"] });
+    for (const [label, title] of [
+      ["nav.modules", "view.modules.title"],
+      ["nav.sessions", "view.session.title"],
+      ["nav.tab.flashcards", "view.flashcards.title"],
+      ["nav.more", "view.more.title"],
+    ] as const) {
+      await tabs.getByRole("link", { name: en[label] }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(en[title]);
+      await expect(tabs.getByRole("link", { name: en[label] })).toHaveAttribute("aria-current", "page");
+    }
+    for (const [label, title] of [
+      ["nav.concepts", "view.concepts.title"],
+      ["nav.material", "view.material.title"],
+      ["nav.settings", "view.settings.title"],
+    ] as const) {
+      await page.goto("/more");
+      await page.getByRole("main").getByRole("link", { name: en[label], exact: true }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(en[title]);
+      await expect(tabs.getByRole("link", { name: en["nav.more"] })).toHaveAttribute("aria-current", "page");
+    }
+  });
+});
+
 test("the sidebar reaches every main view", async ({ page }) => {
   await page.goto("/");
   const nav = page.getByRole("complementary").or(page.locator("[data-sidebar=sidebar]"));
@@ -66,7 +118,7 @@ test("the sidebar reaches every main view", async ({ page }) => {
     ["nav.hub", null],
   ] as const) {
     await nav.getByRole("link", { name: en[label], exact: true }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title ? en[title] : nothingDue(en));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title ? en[title] : oneDue(en));
     await expect(nav.getByRole("link", { name: en[label], exact: true })).toHaveAttribute(
       "aria-current",
       "page",
@@ -89,7 +141,7 @@ test("the sidebar lists modules from the database", async ({ page }) => {
   await page.goto("/");
   await page
     .locator("[data-sidebar=sidebar]")
-    .getByRole("link", { name: "Analysis II", exact: true })
+    .getByRole("link", { name: /^Analysis II/ })
     .click();
   await expect(page).toHaveURL(new RegExp(`/modules/${EXAMPLE_MODULE_ID}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Analysis II");
@@ -224,6 +276,16 @@ test("a chapter opens a text session with its breadcrumb", async ({ page }) => {
 
 test("a card is written by hand, reviewed with FSRS and deleted", async ({ page }) => {
   await page.goto(`/flashcards/edit?moduleId=${EXAMPLE_MODULE_ID}`);
+  // The learned concept already has its definition card; delete it to start from an empty module.
+  const definition = page.getByTestId("card-row");
+  await expect(definition).toHaveCount(1);
+  await expect(definition).toContainText("Gradient");
+  await expect(definition).toContainText(en["editCards.definitionBadge"]);
+  await definition.getByRole("checkbox").click();
+  await page.getByRole("toolbar").getByRole("button", { name: "Delete 1" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: en["editCards.delete"] }).click();
+  await expect(page.getByText(en["editCards.none"])).toBeVisible();
+
   await page.getByRole("button", { name: en["editCards.new"] }).click();
   await page.getByLabel(en["cards.front"]).fill("What does $\\nabla f$ point to?");
   await page.getByLabel(en["cards.back"]).fill("The direction of steepest ascent.");

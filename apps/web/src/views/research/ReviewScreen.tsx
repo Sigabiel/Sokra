@@ -95,7 +95,7 @@ function ConceptRow({
   return (
     <li
       className={cn(
-        "group grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 border-t px-5 py-3.5",
+        "group grid grid-cols-1 gap-x-4 gap-y-1.5 border-t px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_auto] md:px-5",
         concept.known && "bg-muted/50",
       )}
       data-testid="review-concept"
@@ -128,7 +128,7 @@ function ConceptRow({
           </Button>
         </span>
       )}
-      <span className="row-span-3 flex items-start gap-1.5">
+      <span className="flex items-start gap-1.5 max-md:order-last md:row-span-3">
         {concept.known ? (
           <Button variant="outline" size="sm" onClick={() => onChange({ known: false })}>
             <Undo2 aria-hidden />

@@ -73,6 +73,7 @@ export async function loadCards(ctx: DataContext, where: Prisma.CardWhereInput):
     const dto: CardDto = {
       id: row.id,
       status: row.status,
+      kind: row.kind,
       front: row.front,
       back: row.back,
       lang: row.lang,
@@ -153,6 +154,7 @@ export async function overview(ctx: DataContext, now = new Date()): Promise<Card
         cards: 0,
         due: 0,
         dueNew: 0,
+        reviewed: 0,
         retention: null,
         recalls: [],
       },
@@ -185,6 +187,7 @@ export async function overview(ctx: DataContext, now = new Date()): Promise<Card
     allRecalls.push(...recent);
     const m = c.row.moduleId ? stats.get(c.row.moduleId) : undefined;
     if (m) m.recalls.push(...recent);
+    if (m && c.row.reviews.length > 0) m.reviewed++;
     if (!inRotation(c)) continue;
     const isDue = c.replayed.card.due <= today;
     const isNew = c.dto.schedule.phase === "new";

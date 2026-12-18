@@ -11,9 +11,11 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, LoaderCircle, Play, Plus, Search, Sparkles } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useIntl } from "react-intl";
+import { appBarIcon } from "@/components/AppBar.tsx";
 import { Combobox } from "@/components/Combobox.tsx";
 import { MathText } from "@/components/MathText.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
+import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Checkbox } from "@/components/ui/checkbox.tsx";
 import { Input } from "@/components/ui/input.tsx";
@@ -35,12 +37,17 @@ const PAGE = 50;
 /** Open-row id of a card that is being written and not saved yet. */
 const NEW = "new";
 
-const GRID = "grid grid-cols-[2rem_minmax(0,1fr)_13rem_7rem_7.5rem_1.5rem] items-center gap-x-3";
+/** One card per line; on phones the question wraps and concept, state and due date go below it. */
+const GRID =
+  "grid grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-3 md:grid-cols-[2rem_minmax(0,1fr)_13rem_7rem_7.5rem_1.5rem]";
 
 /**
  * All cards as a compact list: search and filters on top, one line per card, a card opens in place
  * for editing, and selected cards can be changed together.
  */
+/** The filters look like chips on phones. */
+const FILTER_CHIP = "max-md:h-9! max-md:w-auto max-md:rounded-full max-md:bg-card";
+
 export function EditCardsView() {
   const t = useT();
   const search = useSearch({ from: "/flashcards/edit" });
@@ -178,9 +185,24 @@ export function EditCardsView() {
   return (
     <Page
       title={title}
+      back="/flashcards"
       description={t("editCards.summary", { count: first?.all ?? 0 })}
+      mobileActions={
+        !sessionId && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className={appBarIcon}
+            aria-label={t("editCards.new")}
+            onClick={() => setOpen(NEW)}
+            disabled={!newModuleId}
+          >
+            <Plus className="text-primary" aria-hidden />
+          </Button>
+        )
+      }
       actions={
-        <div className="flex gap-2">
+        <>
           {sessionId && (
             <Button variant="outline" onClick={() => propose.mutate(sessionId)} disabled={propose.isPending}>
               {propose.isPending ? (
@@ -201,10 +223,10 @@ export function EditCardsView() {
               {t("editCards.startReview")}
             </Link>
           </Button>
-        </div>
+        </>
       }
     >
-      <div className="-mt-4 flex flex-col gap-4">
+      <div className="flex flex-col gap-4 md:-mt-4">
         {propose.isError && <p className="text-destructive">{proposeErrorText(propose.error, t)}</p>}
         {proposalCount > 0 && state !== "proposed" && (
           <ProposalBanner
@@ -215,7 +237,7 @@ export function EditCardsView() {
           />
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
           <div className="relative flex min-w-48 flex-1 items-center">
             <Search
               aria-hidden
@@ -227,89 +249,92 @@ export function EditCardsView() {
               onChange={(e) => setText(e.target.value)}
               placeholder={t("editCards.search")}
               aria-label={t("editCards.search")}
-              className="pl-8"
+              className="pl-8 max-md:h-11"
             />
           </div>
-          {!sessionId && (
+          {/* Phones: the filters scroll sideways in one row. */}
+          <div className="chip-row md:contents max-md:*:shrink-0">
+            {!sessionId && (
+              <Combobox
+                aria-label={t("sessions.module")}
+                value={moduleId ?? ALL}
+                onChange={(v) => setSearch({ moduleId: v === ALL ? undefined : v, conceptId: undefined })}
+                options={[{ value: ALL, label: t("editCards.allModules") }, ...moduleOptions]}
+                className={cn(FILTER_CHIP, "w-40", moduleId && "border-primary/50")}
+              />
+            )}
             <Combobox
-              aria-label={t("sessions.module")}
-              value={moduleId ?? ALL}
-              onChange={(v) => setSearch({ moduleId: v === ALL ? undefined : v, conceptId: undefined })}
-              options={[{ value: ALL, label: t("editCards.allModules") }, ...moduleOptions]}
-              className={cn("w-40", moduleId && "border-primary/50")}
-            />
-          )}
-          <Combobox
-            aria-label={t("cards.concept")}
-            value={conceptId ?? ALL}
-            onChange={(v) => setSearch({ conceptId: v === ALL ? undefined : v })}
-            options={[
-              { value: ALL, label: t("editCards.allConcepts") },
-              ...(first?.facets.concepts ?? []).map((c) => ({
-                value: c.id,
-                label: c.name,
-                hint: t("editCards.count", { count: c.count }),
-              })),
-            ]}
-            searchPlaceholder={t("cards.searchConcept")}
-            className={cn("w-40", conceptId && "border-primary/50")}
-          />
-          <Select
-            value={state}
-            onValueChange={(v) => setSearch({ state: v === ALL ? undefined : (v as CardFilterState) })}
-          >
-            <SelectTrigger
-              aria-label={t("editCards.state")}
-              className={cn("w-36", state !== "all" && "border-primary/50")}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CARD_FILTER_STATES.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {t(`editCards.filterState.${s}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {!sessionId && (first?.facets.sessions.length ?? 0) > 0 && (
-            <Combobox
-              aria-label={t("editCards.meta.session")}
-              value={ALL}
-              onChange={(v) =>
-                v !== ALL && navigate({ to: "/flashcards/edit", search: { ...search, sessionId: v } })
-              }
+              aria-label={t("cards.concept")}
+              value={conceptId ?? ALL}
+              onChange={(v) => setSearch({ conceptId: v === ALL ? undefined : v })}
               options={[
-                { value: ALL, label: t("editCards.allSessions") },
-                ...(first?.facets.sessions ?? []).map((s) => ({
-                  value: s.id,
-                  label: s.title,
-                  hint: t("editCards.count", { count: s.count }),
+                { value: ALL, label: t("editCards.allConcepts") },
+                ...(first?.facets.concepts ?? []).map((c) => ({
+                  value: c.id,
+                  label: c.name,
+                  hint: t("editCards.count", { count: c.count }),
                 })),
               ]}
-              className="w-40"
+              searchPlaceholder={t("cards.searchConcept")}
+              className={cn(FILTER_CHIP, "w-40", conceptId && "border-primary/50")}
             />
-          )}
-          {sessionId && (
-            <Button variant="outline" onClick={() => setSearch({ sessionId: undefined })}>
-              {t("editCards.allSessions")}
-            </Button>
-          )}
-          <Select
-            value={sort}
-            onValueChange={(v) => setSearch({ sort: v === "due" ? undefined : (v as CardSort) })}
-          >
-            <SelectTrigger aria-label={t("editCards.sort")} className="w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CARD_SORTS.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {t(`editCards.sortBy.${s}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <Select
+              value={state}
+              onValueChange={(v) => setSearch({ state: v === ALL ? undefined : (v as CardFilterState) })}
+            >
+              <SelectTrigger
+                aria-label={t("editCards.state")}
+                className={cn(FILTER_CHIP, "w-36", state !== "all" && "border-primary/50")}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CARD_FILTER_STATES.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {t(`editCards.filterState.${s}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {!sessionId && (first?.facets.sessions.length ?? 0) > 0 && (
+              <Combobox
+                aria-label={t("editCards.meta.session")}
+                value={ALL}
+                onChange={(v) =>
+                  v !== ALL && navigate({ to: "/flashcards/edit", search: { ...search, sessionId: v } })
+                }
+                options={[
+                  { value: ALL, label: t("editCards.allSessions") },
+                  ...(first?.facets.sessions ?? []).map((s) => ({
+                    value: s.id,
+                    label: s.title,
+                    hint: t("editCards.count", { count: s.count }),
+                  })),
+                ]}
+                className={cn(FILTER_CHIP, "w-40")}
+              />
+            )}
+            {sessionId && (
+              <Button variant="outline" onClick={() => setSearch({ sessionId: undefined })}>
+                {t("editCards.allSessions")}
+              </Button>
+            )}
+            <Select
+              value={sort}
+              onValueChange={(v) => setSearch({ sort: v === "due" ? undefined : (v as CardSort) })}
+            >
+              <SelectTrigger aria-label={t("editCards.sort")} className={cn(FILTER_CHIP, "w-40")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CARD_SORTS.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {t(`editCards.sortBy.${s}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         {selected.size > 0 && (
@@ -348,8 +373,16 @@ export function EditCardsView() {
             </div>
           </Placeholder>
         ) : (
-          <section aria-label={t("editCards.list")} className="overflow-hidden rounded-lg border bg-card">
-            <div className={cn(GRID, "border-b bg-muted/60 px-4 py-2 type-label text-muted-foreground")}>
+          <section
+            aria-label={t("editCards.list")}
+            className="bleed! overflow-hidden rounded-lg border bg-card max-md:bg-transparent"
+          >
+            <div
+              className={cn(
+                GRID,
+                "border-b bg-muted/60 px-4 py-2 type-label text-muted-foreground max-md:hidden",
+              )}
+            >
               <span className="flex">
                 <Checkbox
                   checked={allSelected ? true : someSelected ? "indeterminate" : false}
@@ -360,10 +393,10 @@ export function EditCardsView() {
                 />
               </span>
               <span>{t("editCards.col.question")}</span>
-              <span>{t("cards.concept")}</span>
-              <span>{t("editCards.state")}</span>
-              <span>{t("editCards.col.due")}</span>
-              <span />
+              <span className="max-md:hidden">{t("cards.concept")}</span>
+              <span className="max-md:hidden">{t("editCards.state")}</span>
+              <span className="max-md:hidden">{t("editCards.col.due")}</span>
+              <span className="max-md:hidden" />
             </div>
             {open === NEW && (
               <CardEditor
@@ -423,7 +456,7 @@ export function EditCardsView() {
                   t("editCards.matching", { count: total, all: first?.all ?? 0 })
                 )}
               </span>
-              <span className="ml-auto text-muted-foreground">{t("editCards.keys")}</span>
+              <span className="ml-auto text-muted-foreground max-md:hidden">{t("editCards.keys")}</span>
             </div>
           </section>
         )}
@@ -536,25 +569,26 @@ function CardRow({
         aria-expanded={open}
         onClick={onToggleOpen}
         onKeyDown={onKeyDown}
-        className="col-span-5 grid cursor-pointer grid-cols-subgrid items-center py-2 text-left outline-none"
+        className="flex min-w-0 cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 py-3 text-left outline-none md:col-span-5 md:grid md:grid-cols-subgrid md:py-2"
       >
-        <span className="flex min-w-0 items-baseline gap-2">
+        <span className="flex min-w-0 items-baseline gap-2 max-md:basis-full">
           <MathText
             text={card.front.replace(/\s*\n\s*/g, " ")}
-            className="min-w-0 truncate type-reading [&_.katex-display]:my-0 [&_.katex-display]:inline"
+            className="min-w-0 truncate type-reading max-md:line-clamp-2 max-md:whitespace-normal [&_.katex-display]:my-0 [&_.katex-display]:inline"
           />
           {showModule && card.moduleName && (
-            <span className="shrink-0 type-small text-muted-foreground">{card.moduleName}</span>
+            <span className="shrink-0 type-small text-muted-foreground max-md:hidden">{card.moduleName}</span>
           )}
         </span>
         <span className="min-w-0 truncate">
           {card.conceptName && <ConceptChip name={card.conceptName} />}
         </span>
-        <span>
+        <span className="flex flex-wrap gap-1">
           <CardStateBadge card={card} />
+          {card.kind === "definition" && <Badge variant="secondary">{t("editCards.definitionBadge")}</Badge>}
         </span>
         <span className="type-small text-muted-foreground tabular-nums">{due}</span>
-        <span className="text-muted-foreground">
+        <span className="text-muted-foreground max-md:hidden">
           {open ? (
             <ChevronUp aria-hidden className="size-4" />
           ) : (

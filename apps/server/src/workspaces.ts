@@ -4,6 +4,7 @@ import type { Hono } from "hono";
 import type { PriceCatalog } from "./ai/catalog.ts";
 import { type AiContext, aiContext } from "./ai/run.ts";
 import { workspaceApi } from "./app.ts";
+import { syncDefinitionCards } from "./cards/definitions.ts";
 import { ConceptExtractor } from "./concepts/extract.ts";
 import { openData } from "./db.ts";
 import { IngestQueue } from "./ingest/queue.ts";
@@ -46,6 +47,8 @@ export async function openWorkspace(shared: Shared, userId: string): Promise<Wor
     ctx.semantic = new SemanticIndex(ctx, embedder, new VectorStore(dir, embedder.model, embedder.dims));
     ctx.semantic.start();
   }
+  // Concepts chosen before definition cards existed get theirs.
+  await syncDefinitionCards(ctx);
   const queue = new IngestQueue(ctx);
   await queue.resume();
   // Research runs that were going when the server stopped continue from their last finished step.

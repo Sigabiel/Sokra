@@ -11,6 +11,7 @@ import {
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { AiContext } from "../ai/run.ts";
+import { syncDefinitionCards } from "../cards/definitions.ts";
 import { ConceptExtractor } from "../concepts/extract.ts";
 import { sourceQuotes } from "../concepts/store.ts";
 import type { LearningGoal, TermState } from "../generated/prisma/enums.ts";
@@ -563,6 +564,8 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
               // Any decision of the learner makes a suggestion their own.
               data: { label: body.label, goal: body.goal, suggested: false, deviceId },
             });
+            // Choosing to learn a concept gives it a definition card.
+            if (body.goal) await syncDefinitionCards(ctx, term.outlineNode.moduleId);
           }
           if (body.move) {
             const siblings = await db.moduleTerm.findMany({

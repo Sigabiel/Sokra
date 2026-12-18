@@ -8,6 +8,7 @@
 import type { ResearchModuleInput, ResearchModuleResult, ResearchPlan, ResearchSource } from "@sokra/shared";
 import { z } from "zod";
 import type { AiContext } from "../ai/run.ts";
+import { syncDefinitionCards } from "../cards/definitions.ts";
 import { nameKey, sourceQuotes, stringList } from "../concepts/store.ts";
 import type { Prisma, ResearchRun } from "../generated/prisma/client.ts";
 import { agentLanguage } from "../settings/store.ts";
@@ -145,7 +146,7 @@ export async function createResearchModule(
         const sectionIds = [
           ...new Set([...stringList(context?.sourceSectionIds), ...sources.map((s) => s.sectionId)]),
         ];
-        const savedContext = await tx.conceptContext.upsert({
+        await tx.conceptContext.upsert({
           where: { conceptId_moduleId: { conceptId, moduleId: module.id } },
           create: {
             conceptId,
@@ -176,7 +177,10 @@ export async function createResearchModule(
           (t) => t.conceptId === conceptId || nameKey(t.label) === nameKey(wanted.name),
         );
         if (term) {
-          await tx.moduleTerm.update({ where: { id: term.id }, data: { conceptId, state, deviceId } });
+          await tx.moduleTerm.update({
+            where: { id: term.id },
+            data: { conceptId, state, goal: term.goal ?? "long_term", deviceId },
+          });
         } else {
           const row = await tx.moduleTerm.create({
             data: {
@@ -192,26 +196,6 @@ export async function createResearchModule(
           terms.push(row);
         }
 
-        // One definition card per concept and module, ever: a deleted one is not made again.
-        const card = await tx.card.findFirst({
-          where: { moduleId: module.id, conceptId, kind: "definition" },
-        });
-        if (!card && short) {
-          await tx.card.create({
-            data: {
-              kind: "definition",
-              status: wanted.known ? "suspended" : "active",
-              moduleId: module.id,
-              conceptId,
-              conceptContextId: savedContext.id,
-              sourceSectionId: sources[0]?.sectionId ?? null,
-              front: wanted.name,
-              back: short,
-              lang,
-              deviceId,
-            },
-          });
-        }
         created.push({ conceptId, name: wanted.name, relations: plannedConcept?.relations ?? [] });
         if (plannedConcept) byName.set(nameKey(plannedConcept.name), conceptId);
       }
@@ -226,6 +210,9 @@ export async function createResearchModule(
         data: { outlineNodeId: node.id },
       });
     }
+
+    // Definition cards the one way every module gets them; known concepts get theirs suspended.
+    await syncDefinitionCards({ db: tx, deviceId }, module.id);
 
     for (const c of created) {
       for (const relation of c.relations) {

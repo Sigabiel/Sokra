@@ -501,6 +501,7 @@ model Card {
   reviews        ReviewEvent[]
 
   @@index([moduleId, status])
+  @@index([moduleId, conceptId, kind])
   @@index([sessionId])
   @@index([conceptId])
   @@index([conceptContextId])

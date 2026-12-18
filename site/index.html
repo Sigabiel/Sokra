@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sokra: learning in the AI age</title>
+<meta name="claude:search" content="Landing page for Sokra, a local learning app that pairs an AI tutor with spaced repetition. Visitors scroll through an animated concept graph, a forgetting curve drawn by scrolling, a live tutor demo with a gradient visual, and a flashcard deck they can flip and rate. Teal on warm paper or near-black, like a product site for a developer tool.">
+<meta name="description" content="Sokra is a learning harness that runs on your computer: learn your material with an AI tutor in text or voice, then keep it with FSRS spaced repetition.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css" crossorigin="anonymous">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#F7F5F0,#121311);
+  --raised:light-dark(#FFFFFF,#1C1E1B);
+  --sunken:light-dark(#EFECE5,#0C0D0B);
+  --line:light-dark(#DEDAD0,#2C2F2A);
+  --line-strong:light-dark(#84877E,#6C7068);
+  --ink:light-dark(#1A1C19,#ECEAE3);
+  --muted:light-dark(#5E6259,#A3A79D);
+  --accent:light-dark(#0B6E69,#4FC1B5);
+  --on-accent:light-dark(#FFFFFF,#08201E);
+  --accent-soft:light-dark(#D8EEEA,#12302D);
+  --concept:light-dark(#8A5A00,#E5B456);
+  --concept-soft:light-dark(#F5E9CC,#33280F);
+  --live:light-dark(#C2410C,#FF8A5B);
+  --again:light-dark(#B42318,#F97066);
+  --hard:light-dark(#9A4A00,#FDB022);
+  --good:light-dark(#067647,#47CD89);
+  --easy:light-dark(#175CD3,#84ADFF);
+  --glow:light-dark(rgba(11,110,105,.16),rgba(79,193,181,.22));
+  --sans:"IBM Plex Sans",system-ui,sans-serif;
+  --serif:"Source Serif 4",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{max-width:100%;display:block}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:clamp(32px,4.6vw,52px);line-height:1.05}
+h3{font-size:20px;line-height:1.3}
+p{margin:0;text-wrap:pretty}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
+.lede{color:var(--muted);font-size:clamp(17px,1.6vw,20px);max-width:36em}
+.label{font:500 13px/1.4 var(--sans);color:var(--accent)}
+section{position:relative}
+.band{padding:clamp(72px,8vw,120px) 0;min-height:100svh;display:grid;align-content:center}
+
+/* grain */
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:100;opacity:.05;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) body::after{mix-blend-mode:screen;opacity:.035}}
+:root[data-theme=dark] body::after{mix-blend-mode:screen;opacity:.035}
+
+/* buttons */
+.btn{--mx:0px;--my:0px;display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:999px;border:1px solid var(--line-strong);
+  background:transparent;color:var(--ink);font:600 15px/1 var(--sans);text-decoration:none;cursor:pointer;transform:translate(var(--mx),var(--my));
+  transition:transform .35s var(--ease),background .2s,border-color .2s,box-shadow .3s}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:0 8px 30px -8px var(--accent)}
+.btn.primary:hover{box-shadow:0 12px 40px -6px var(--accent)}
+.btn:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.btn svg{width:18px;height:18px}
+
+/* nav */
+nav{position:fixed;top:0;left:0;right:0;z-index:50;transition:background .3s,backdrop-filter .3s,border-color .3s;border-bottom:1px solid transparent}
+nav.solid{background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);border-color:var(--line)}
+nav .wrap{display:flex;align-items:center;gap:24px;height:68px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:600 20px/1 var(--sans);letter-spacing:-.01em}
+.brand svg{width:44px;height:21px}
+.mark path{stroke:var(--accent);fill:none;stroke-linecap:round;stroke-linejoin:round}
+nav .links{display:flex;gap:22px;margin-left:auto;font-size:15px}
+nav .links a{text-decoration:none;color:var(--muted);transition:color .2s}
+nav .links a:hover{color:var(--ink)}
+nav .btn{min-height:40px;padding:0 16px;font-size:14px}
+@media(max-width:760px){nav .links{display:none}nav .btn{margin-left:auto}}
+#progress{position:absolute;left:0;bottom:-1px;height:2px;width:100%;background:var(--accent);transform-origin:0 50%;transform:scaleX(0)}
+
+/* hero */
+.hero{min-height:100svh;display:grid;align-items:center;padding:110px 0 60px;overflow:hidden;isolation:isolate}
+#graph{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse 60% 55% at 22% 48%,var(--bg) 30%,transparent 75%)}
+.hero .wrap{width:100%}
+.hero h1{font-size:clamp(46px,8.4vw,112px);line-height:.98;letter-spacing:-.045em;max-width:9.5em}
+.hero h1 .w{display:inline-block;opacity:0;transform:translateY(.4em) rotate(2deg);filter:blur(10px);transition:opacity .9s var(--ease),transform .9s var(--ease),filter .9s var(--ease)}
+.hero h1 em{font:italic 400 1.04em/1 var(--serif);letter-spacing:-.03em;color:var(--accent)}
+.ready .hero h1 .w{opacity:1;transform:none;filter:none}
+.hero .lede{margin-top:28px}
+.hero .ctas{display:flex;flex-wrap:wrap;gap:14px;margin-top:40px}
+.fade{opacity:0;transform:translateY(16px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.ready .fade{opacity:1;transform:none}
+.hero .big-mark{width:min(320px,48vw);height:auto;margin-bottom:34px;overflow:visible}
+.hero .big-mark path{stroke-width:3}
+.scroll-hint{position:absolute;left:50%;bottom:26px;translate:-50% 0;font-size:13px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:8px}
+.scroll-hint i{width:1px;height:42px;background:linear-gradient(var(--muted),transparent);animation:drip 2.2s var(--ease) infinite}
+@keyframes drip{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 0 var(--accent);animation:ping 2.4s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent)}80%,100%{box-shadow:0 0 0 10px transparent}}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(28px);transition:opacity 1s var(--ease),transform 1s var(--ease);transition-delay:var(--d,0s)}
+.rv.in{opacity:1;transform:none}
+
+/* marquee */
+.marquee{border-block:1px solid var(--line);padding:22px 0;overflow:hidden;mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.marquee .track{display:flex;gap:56px;width:max-content;animation:slide 38s linear infinite}
+.marquee span{font:500 clamp(18px,2vw,24px)/1 var(--sans);color:var(--muted);white-space:nowrap;display:flex;align-items:center;gap:56px}
+.marquee span::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.6}
+@keyframes slide{to{transform:translateX(-50%)}}
+
+/* curve */
+.curve{height:420vh}
+.curve .stick{position:sticky;top:0;height:100svh;display:grid;align-items:center;overflow:hidden}
+.curve .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,5vw,72px);align-items:center}
+.curve .steps{position:relative;min-height:12em;margin-top:28px}
+.curve .step{position:absolute;inset:0 0 auto;opacity:0;transform:translateY(14px);transition:opacity .5s var(--ease),transform .5s var(--ease)}
+.curve .step.on{opacity:1;transform:none}
+.curve .step b{display:block;font:600 16px/1.3 var(--sans);color:var(--accent);margin-bottom:8px;letter-spacing:0}
+.curve .step p{color:var(--muted);font-size:18px}
+.chart{position:relative;aspect-ratio:7/5;width:100%;border:1px solid var(--line);border-radius:20px;background:var(--raised);box-shadow:0 30px 80px -40px rgba(0,0,0,.35)}
+.chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.chart .ret{position:absolute;top:22px;left:26px}
+.chart .ret strong{display:block;font:600 clamp(36px,4.4vw,56px)/1 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.chart .ret span{font-size:13px;color:var(--muted)}
+.chart .note{position:absolute;right:24px;top:24px;font-size:13px;color:var(--muted)}
+@media(max-width:860px){.curve .grid{grid-template-columns:1fr}.curve .steps{min-height:8.5em;margin-top:18px}.curve .step p{font-size:16px}.curve h2{font-size:30px}}
+
+/* loop */
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:end;margin-bottom:56px}
+#session .head{margin-bottom:0}
+@media(max-width:860px){.head{grid-template-columns:1fr}}
+.tabs{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(20px,4vw,56px);align-items:start}
+.tablist{display:flex;flex-direction:column;gap:4px;position:sticky;top:110px}
+.tab{all:unset;cursor:pointer;display:block;padding:20px 22px;border-radius:16px;border:1px solid transparent;position:relative;overflow:hidden;transition:background .3s,border-color .3s}
+.tab h3{display:flex;gap:14px;align-items:baseline}
+.tab h3 small{font:500 14px/1 var(--mono);color:var(--muted)}
+.tab p{color:var(--muted);font-size:16px;max-height:0;opacity:0;overflow:hidden;transition:max-height .5s var(--ease),opacity .4s,margin .4s;margin-top:0}
+.tab[aria-selected=true]{background:var(--raised);border-color:var(--line)}
+.tab[aria-selected=true] p{max-height:10em;opacity:1;margin-top:10px}
+.tab[aria-selected=true] h3 small{color:var(--accent)}
+.tab .bar{position:absolute;left:0;bottom:0;height:2px;width:100%;background:var(--accent);transform:scaleX(0);transform-origin:0 50%}
+.tab[aria-selected=true] .bar{animation:fill 7s linear forwards}
+.paused .tab[aria-selected=true] .bar{animation-play-state:paused}
+@keyframes fill{to{transform:scaleX(1)}}
+.stage{perspective:1600px}
+.frame{position:relative;border-radius:16px;border:1px solid var(--line);background:var(--raised);overflow:hidden;aspect-ratio:1600/1001;
+  box-shadow:0 50px 100px -50px rgba(0,0,0,.45);transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .6s var(--ease)}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top left;opacity:0;transform:scale(1.04);transition:opacity .7s var(--ease),transform 1.2s var(--ease)}
+.frame img.on{opacity:1;transform:none}
+.frame .shine{position:absolute;inset:0;pointer-events:none;background:radial-gradient(600px circle at var(--sx,50%) var(--sy,50%),rgba(255,255,255,.18),transparent 45%);mix-blend-mode:overlay}
+@media(max-width:860px){.tabs{grid-template-columns:1fr}.tablist{position:static}}
+
+/* session demo */
+.demo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--raised);margin-top:36px;box-shadow:0 40px 100px -60px rgba(0,0,0,.5)}
+.demo .chat{padding:22px 24px;display:flex;flex-direction:column;gap:12px;border-right:1px solid var(--line);min-height:420px}
+.demo .top{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);padding-bottom:12px;border-bottom:1px solid var(--line)}
+.demo .top b{color:var(--ink);font-weight:500}
+.msg{max-width:94%;padding:10px 14px;border-radius:14px;font-size:15px;line-height:1.5;opacity:0;transform:translateY(8px);transition:opacity .5s var(--ease),transform .5s var(--ease)}
+.msg.in{opacity:1;transform:none}
+.msg.me{align-self:flex-end;background:var(--accent-soft);border-bottom-right-radius:4px}
+.msg.ai{background:var(--sunken);border-bottom-left-radius:4px}
+.msg .src{display:inline-flex;gap:6px;align-items:center;margin-top:10px;font-size:13px;color:var(--muted);border:1px solid var(--line);padding:3px 10px;border-radius:999px;background:var(--raised)}
+.msg .src svg,.vchip svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+.vchip{display:flex;width:max-content;gap:8px;align-items:center;margin-top:10px;font-size:13px;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);padding:4px 11px;border-radius:999px;background:var(--raised);opacity:0;transform:translateY(4px);transition:opacity .4s var(--ease),transform .4s var(--ease)}
+.vchip.in{opacity:1;transform:none}
+.spin{width:12px;height:12px;border-radius:50%;border:1.6px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.vis .empty{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:12px;color:var(--muted);font-size:14px;text-align:center;padding:24px;transition:opacity .5s;
+  background-image:radial-gradient(circle,var(--line) 1px,transparent 1.3px);background-size:22px 22px}
+.vis .empty .spin{width:22px;height:22px;color:var(--accent);opacity:0;transition:opacity .3s}
+.vis.busy .empty .spin{opacity:1}
+.vis.on .empty{opacity:0;pointer-events:none}
+.vis .cap,.vis .read{opacity:0;transition:opacity .6s var(--ease) .5s}
+.vis.on .cap,.vis.on .read{opacity:1}
+.tex .katex{font-size:1.08em}
+.tex.disp{display:block;margin:10px 0;text-align:center;overflow-x:auto;overflow-y:hidden}
+.vis .cap .tex .katex{font-size:20px}
+.caret{display:inline-block;width:2px;height:1.1em;vertical-align:-.2em;background:var(--accent);margin-left:1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.demo .vis{position:relative;background:var(--bg);min-height:420px}
+#level{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.vis .cap{position:absolute;left:20px;top:18px;font-size:13px;color:var(--muted);pointer-events:none}
+.vis .cap b{display:block;font:italic 500 18px/1.3 var(--serif);color:var(--ink)}
+.vis .read{position:absolute;right:18px;bottom:16px;font-size:15px;color:var(--ink);text-align:right;pointer-events:none}
+.vis .read b{color:var(--accent);font-weight:500}
+@media(max-width:860px){.demo{grid-template-columns:1fr}.demo .chat{border-right:0;border-bottom:1px solid var(--line);min-height:0}.demo .vis{min-height:360px}}
+
+/* cards */
+.keep{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(30px,6vw,90px);align-items:center}
+@media(max-width:860px){.keep{grid-template-columns:1fr}}
+.deck{position:relative;height:420px;perspective:1400px}
+.card{position:absolute;inset:0 0 70px;transform-style:preserve-3d;transition:transform .8s var(--ease),opacity .6s var(--ease);cursor:pointer}
+.card .side{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:20px;border:1px solid var(--line);background:var(--raised);
+  padding:28px 30px;display:flex;flex-direction:column;box-shadow:0 30px 60px -36px rgba(0,0,0,.45)}
+.card .back{transform:rotateY(180deg)}
+.card.flip{transform:rotateY(180deg)}
+.card .meta{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+.card .meta i{font-style:normal;color:var(--concept);background:var(--concept-soft);padding:2px 10px;border-radius:999px}
+.card .q{margin:auto 0;font:500 clamp(22px,2.4vw,28px)/1.3 var(--serif);text-wrap:balance}
+.card .a{margin:auto 0;font:400 clamp(17px,1.7vw,19px)/1.55 var(--serif)}
+.card .hint{font-size:13px;color:var(--muted)}
+.card.out{pointer-events:none}
+.rate{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;opacity:.35;pointer-events:none;transition:opacity .3s}
+.rate.on{opacity:1;pointer-events:auto}
+.rate button{min-height:54px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:500 14px/1.2 var(--sans);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:transform .2s var(--ease),border-color .2s}
+.rate button small{font-size:13px;color:var(--muted)}
+.rate button:hover{transform:translateY(-2px);border-color:var(--c)}
+.rate button kbd{font:500 11px var(--mono);color:var(--c)}
+.keep .stats{display:flex;gap:36px;margin-top:36px;flex-wrap:wrap}
+.keep .stats div{font-size:13px;color:var(--muted)}
+.keep .stats strong{display:block;font:600 40px/1 var(--sans);color:var(--ink);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.toast{position:absolute;left:50%;top:40%;translate:-50% 0;font:600 15px/1 var(--sans);padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--bg);opacity:0;pointer-events:none;z-index:5}
+.toast.go{animation:toast 1.4s var(--ease)}
+@keyframes toast{0%{opacity:0;transform:translateY(10px)}20%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-16px)}}
+
+/* features */
+.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:56px}
+@media(max-width:960px){.feats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.feats{grid-template-columns:1fr}}
+.feat{--x:50%;--y:50%;position:relative;padding:28px;border-radius:18px;background:var(--raised);border:1px solid var(--line);overflow:hidden;transform:perspective(900px) rotateX(var(--rx,0)) rotateY(var(--ry,0));transition:transform .4s var(--ease)}
+.feat::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:radial-gradient(300px circle at var(--x) var(--y),var(--accent),transparent 60%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .3s}
+.feat::after{content:"";position:absolute;inset:0;background:radial-gradient(400px circle at var(--x) var(--y),var(--glow),transparent 55%);opacity:0;transition:opacity .3s;pointer-events:none}
+.feat:hover::before,.feat:hover::after{opacity:1}
+.feat svg{width:36px;height:36px;margin-bottom:22px;stroke:var(--accent);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.feat p{color:var(--muted);font-size:16px;margin-top:8px}
+.feat.wide{grid-column:span 2}
+@media(max-width:620px){.feat.wide{grid-column:auto}}
+
+/* local */
+.local{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(30px,6vw,80px);align-items:center}
+@media(max-width:860px){.local{grid-template-columns:1fr}}
+.term{border-radius:16px;background:#0E0F0D;color:#ECEAE3;border:1px solid #2C2F2A;overflow:hidden;box-shadow:0 40px 90px -40px rgba(0,0,0,.6);font:400 14px/1.75 var(--mono)}
+.term .bar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #2C2F2A;color:#A3A79D;font-size:13px}
+.term .bar i{width:11px;height:11px;border-radius:50%;background:#2C2F2A}
+.term .bar button{margin-left:auto;all:unset;cursor:pointer;color:#A3A79D;font:500 13px var(--sans);padding:6px 10px;border-radius:8px;border:1px solid #2C2F2A}
+.term .bar button:hover{color:#fff;border-color:#6C7068}
+.term pre{margin:0;padding:20px 22px 26px;min-height:300px;white-space:pre-wrap;word-break:break-all}
+.term .p{color:#4FC1B5}.term .m{color:#A3A79D}.term .ok{color:#47CD89}
+.local ul{list-style:none;padding:0;margin:30px 0 0;display:grid;gap:16px}
+.local li{display:grid;grid-template-columns:28px 1fr;gap:12px;color:var(--muted)}
+.local li b{color:var(--ink);font-weight:600;display:block}
+.local li svg{width:22px;height:22px;stroke:var(--accent);fill:none;stroke-width:1.8;margin-top:3px}
+
+/* end */
+.end{text-align:center;overflow:hidden;padding:clamp(100px,14vw,200px) 0}
+.end .huge{width:min(760px,90vw);height:auto;margin:0 auto 40px;overflow:visible}
+.end .huge path{stroke-width:2.2}
+.end h2{font-size:clamp(40px,7vw,92px);letter-spacing:-.045em;line-height:1}
+.end .lede{margin:22px auto 0}
+.end .ctas{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-top:40px}
+.end::before{content:"";position:absolute;left:50%;top:55%;width:900px;height:600px;translate:-50% -50%;background:radial-gradient(closest-side,var(--glow),transparent);pointer-events:none;z-index:-1}
+footer{border-top:1px solid var(--line);padding:30px 0;font-size:14px;color:var(--muted)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+footer .wrap div{margin-left:auto;display:flex;gap:20px}
+footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--ink)}
+
+/* mobile */
+.mob{overflow:hidden}
+.mobgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(30px,6vw,80px);align-items:center}
+@media(max-width:900px){.mobgrid{grid-template-columns:1fr}}
+.mobl{list-style:none;padding:0;margin:30px 0 0;display:grid;gap:18px}
+.mobl li{display:grid;grid-template-columns:28px 1fr;gap:12px;color:var(--muted)}
+.mobl li b{color:var(--ink);font-weight:600;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mobl svg{width:22px;height:22px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-top:3px}
+.soon{font:500 13px/1 var(--sans);font-style:normal;color:var(--concept);background:var(--concept-soft);padding:4px 9px;border-radius:999px}
+.phones{position:relative;height:640px;display:flex;justify-content:center;align-items:center}
+.phones::before{content:"";position:absolute;inset:10% 0;background:radial-gradient(closest-side,var(--glow),transparent);z-index:0}
+.phone{position:absolute;width:290px;height:600px;border-radius:48px;padding:10px;background:#0E0F0D;box-shadow:0 0 0 1.5px #3a3d37,0 50px 100px -40px rgba(0,0,0,.6),inset 0 0 0 2px #24261f;
+  transition:transform .2s linear;will-change:transform}
+.phone::before{content:"";position:absolute;top:20px;left:50%;width:84px;height:24px;translate:-50% 0;border-radius:20px;background:#0E0F0D;z-index:5}
+.pA{left:calc(50% - 300px);z-index:2}
+.pB{left:calc(50% + 10px);z-index:1}
+@media(max-width:640px){.phones{height:600px}.pA{left:calc(50% - 215px);scale:.78}.pB{left:calc(50% - 75px);scale:.78}}
+.scr{position:relative;height:100%;border-radius:38px;overflow:hidden;background:var(--bg);color:var(--ink);font-size:13px;line-height:1.45}
+.sbar{display:flex;justify-content:space-between;align-items:center;padding:16px 26px 0;font:600 13px/1 var(--sans);height:44px}
+.sic{display:flex;gap:6px;align-items:center}.sic svg{width:15px;height:15px}
+.bat{width:22px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative;opacity:.9}
+.bat::after{content:"";position:absolute;inset:1.5px 5px 1.5px 1.5px;background:currentColor;border-radius:1px}
+.ph{perspective:900px;padding:14px 18px;display:flex;flex-direction:column;height:calc(100% - 44px)}
+.phh{display:flex;justify-content:space-between;align-items:center}
+.phh b{font:600 20px/1.2 var(--sans)}
+.off{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+.off i{width:7px;height:7px;border-radius:50%;background:var(--line-strong)}
+.off.bump{animation:bump .5s var(--ease)}
+@keyframes bump{40%{transform:scale(1.08);border-color:var(--accent)}}
+.pbar{height:4px;border-radius:4px;background:var(--line);margin-top:16px;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .6s var(--ease)}
+.pcount{font-size:13px;color:var(--muted);margin-top:6px}
+.mcard{position:relative;flex:1;margin:16px 0;transform-style:preserve-3d;transition:transform .7s var(--ease)}
+.mside{transition:opacity .45s}
+.mcard.flip{transform:rotateY(180deg)}
+.mcard.fly{transition:transform .55s var(--ease)}
+.mcard.fly .mside,.mcard.enter .mside{opacity:0}
+.mside{position:absolute;inset:0;border-radius:18px;background:var(--raised);border:1px solid var(--line);padding:18px;display:flex;flex-direction:column;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 14px 30px -20px rgba(0,0,0,.4)}
+.mside i{align-self:flex-start;font-style:normal;font-size:13px;color:var(--concept);background:var(--concept-soft);padding:2px 9px;border-radius:999px}
+.mside p{margin:auto 0;font:500 19px/1.35 var(--serif)}
+.mb{transform:rotateY(180deg)}.mb p{font:400 16px/1.5 var(--serif)}
+.mrate{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;opacity:.35;transition:opacity .3s}
+.mrate.on{opacity:1}
+.mrate span{display:grid;place-items:center;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--raised);font-size:13px;font-weight:500;transition:transform .2s,background .2s,color .2s}
+.mrate span.hit{background:var(--c);color:var(--bg);border-color:var(--c);transform:scale(.94)}
+.notif{position:absolute;left:10px;right:10px;top:8px;z-index:6;padding:11px 14px;border-radius:20px;background:color-mix(in srgb,var(--raised) 82%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid var(--line);box-shadow:0 14px 30px -14px rgba(0,0,0,.45);display:grid;grid-template-columns:1fr auto;transform:translateY(-130%);transition:transform .7s var(--ease)}
+.notif.in{transform:none}
+.notif b{font-weight:600;display:flex;gap:7px;align-items:center}
+.notif b::before{content:"";width:18px;height:18px;border-radius:5px;background:var(--accent)}
+.notif span{font-size:13px;color:var(--muted)}
+.notif p{grid-column:1/-1;margin-top:3px}
+.crumb{font-size:13px;color:var(--muted)}
+.ptitle{font:600 19px/1.25 var(--sans);margin-top:2px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;padding:3px;border-radius:10px;background:var(--sunken);font-size:13px;text-align:center}
+.seg span{padding:6px 0;border-radius:8px;color:var(--muted)}
+.seg .on{background:var(--raised);color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.pchat{display:flex;flex-direction:column;gap:10px;margin-top:14px;flex:1}
+.pm{padding:9px 12px;border-radius:14px;max-width:92%;opacity:0;transform:translateY(6px);transition:opacity .5s var(--ease),transform .5s var(--ease)}
+.pm.in{opacity:1;transform:none}
+.pm.me{align-self:flex-end;background:var(--accent-soft);border-bottom-right-radius:4px}
+.pm.ai{background:var(--sunken);border-bottom-left-radius:4px}
+.psrc{display:block;margin-top:8px;font-size:13px;color:var(--muted)}
+.voice{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:999px;background:var(--live);color:#fff;margin-bottom:4px}
+.voice .ld{width:9px;height:9px;border-radius:50%;background:#fff;animation:ping 1.6s infinite}
+.wave{display:flex;gap:3px;align-items:center;height:22px;flex:1}
+.wave i{flex:1;height:30%;border-radius:2px;background:rgba(255,255,255,.9);transition:height .12s}
+.vt{font-size:13px;font-weight:500}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .rv,.fade,.hero h1 .w{opacity:1!important;transform:none!important;filter:none!important}
+}
+</style>
+</head>
+<body>
+<nav id="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Sokra home"><svg class="mark" viewBox="0 0 48 22.7" aria-hidden="true"><path stroke-width="3" d="M4.70 2.00C4.57 2.05 4.19 2.10 3.95 2.28C3.71 2.47 3.47 2.76 3.26 3.12C3.05 3.48 2.85 3.94 2.69 4.45C2.52 4.97 2.38 5.57 2.27 6.21C2.16 6.84 2.08 7.55 2.04 8.27C2.00 9.00 1.99 9.77 2.02 10.53C2.05 11.29 2.12 12.08 2.23 12.83C2.33 13.59 2.48 14.35 2.65 15.05C2.83 15.75 3.05 16.44 3.29 17.04C3.53 17.65 3.81 18.22 4.11 18.69C4.40 19.17 4.73 19.58 5.07 19.90C5.40 20.21 5.77 20.45 6.13 20.58C6.49 20.72 6.87 20.76 7.24 20.71C7.61 20.66 7.98 20.51 8.34 20.27C8.70 20.04 9.06 19.70 9.40 19.30C9.73 18.89 10.05 18.39 10.34 17.84C10.64 17.29 10.91 16.65 11.15 15.99C11.39 15.32 11.60 14.59 11.78 13.85C11.96 13.12 12.11 12.33 12.22 11.57C12.33 10.81 12.41 10.02 12.45 9.28C12.50 8.53 12.51 7.79 12.49 7.11C12.47 6.43 12.42 5.77 12.35 5.20C12.27 4.63 12.17 4.10 12.05 3.66C11.94 3.23 11.80 2.86 11.65 2.59C11.51 2.33 11.34 2.14 11.19 2.06C11.03 1.97 10.86 1.98 10.71 2.09C10.56 2.19 10.40 2.39 10.27 2.68C10.14 2.96 10.02 3.34 9.92 3.79C9.83 4.24 9.75 4.78 9.71 5.37C9.67 5.96 9.66 6.62 9.68 7.31C9.70 8.00 9.75 8.75 9.85 9.50C9.94 10.24 10.07 11.03 10.23 11.80C10.40 12.56 10.61 13.34 10.85 14.07C11.09 14.80 11.37 15.53 11.68 16.18C11.99 16.83 12.33 17.46 12.70 18.00C13.07 18.54 13.47 19.02 13.88 19.41C14.30 19.80 14.74 20.12 15.19 20.34C15.64 20.56 16.11 20.69 16.57 20.73C17.03 20.76 17.51 20.70 17.97 20.54C18.43 20.39 18.89 20.13 19.33 19.80C19.77 19.47 20.21 19.04 20.62 18.55C21.02 18.06 21.42 17.48 21.78 16.86C22.14 16.25 22.47 15.55 22.77 14.84C23.07 14.13 23.35 13.37 23.58 12.61C23.82 11.86 24.02 11.06 24.19 10.31C24.36 9.55 24.50 8.78 24.60 8.06C24.71 7.35 24.78 6.65 24.82 6.02C24.87 5.40 24.88 4.81 24.88 4.30C24.87 3.80 24.84 3.36 24.80 3.01C24.77 2.67 24.70 2.40 24.64 2.23C24.59 2.06 24.51 1.98 24.45 2.00C24.39 2.02 24.32 2.14 24.27 2.34C24.22 2.55 24.18 2.85 24.16 3.23C24.14 3.61 24.14 4.08 24.17 4.61C24.20 5.14 24.25 5.75 24.33 6.40C24.42 7.04 24.54 7.76 24.69 8.49C24.85 9.21 25.03 9.99 25.26 10.75C25.49 11.51 25.76 12.31 26.06 13.06C26.36 13.81 26.70 14.56 27.08 15.26C27.45 15.95 27.86 16.63 28.30 17.22C28.74 17.82 29.21 18.37 29.70 18.83C30.19 19.29 30.71 19.69 31.24 19.99C31.77 20.29 32.32 20.50 32.88 20.62C33.43 20.74 34.00 20.77 34.56 20.70C35.11 20.63 35.68 20.46 36.23 20.20C36.77 19.95 37.32 19.60 37.84 19.17C38.36 18.75 38.87 18.24 39.34 17.67C39.82 17.11 40.28 16.46 40.70 15.79C41.12 15.12 41.52 14.38 41.88 13.64C42.24 12.90 42.57 12.11 42.87 11.35C43.16 10.58 43.42 9.80 43.65 9.06C43.88 8.32 44.07 7.58 44.24 6.91C44.40 6.24 44.53 5.59 44.65 5.03C44.76 4.47 44.84 3.96 44.91 3.54C44.98 3.12 45.03 2.77 45.07 2.52C45.11 2.27 45.14 2.10 45.17 2.04C45.20 1.97 45.22 2.00 45.26 2.12C45.30 2.24 45.33 2.46 45.39 2.76C45.46 3.06 45.53 3.46 45.63 3.93C45.73 4.39 45.94 5.28 46.00 5.54"/></svg>Sokra</a>
+    <div class="links"><a href="#curve">Why it sticks</a><a href="#loop">How it works</a><a href="#session">Sessions</a><a href="#keep">Flashcards</a><a href="#mobile">Mobile</a><a href="#local">Install</a></div>
+    <a class="btn mag" href="https://github.com/Sigabiel/Sokra"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>GitHub</a>
+  </div>
+  <div id="progress"></div>
+</nav>
+
+<main id="top">
+<section class="hero">
+  <canvas id="graph" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <svg class="mark big-mark draw" viewBox="0 0 48 22.7" aria-hidden="true"><path d="M4.70 2.00C4.57 2.05 4.19 2.10 3.95 2.28C3.71 2.47 3.47 2.76 3.26 3.12C3.05 3.48 2.85 3.94 2.69 4.45C2.52 4.97 2.38 5.57 2.27 6.21C2.16 6.84 2.08 7.55 2.04 8.27C2.00 9.00 1.99 9.77 2.02 10.53C2.05 11.29 2.12 12.08 2.23 12.83C2.33 13.59 2.48 14.35 2.65 15.05C2.83 15.75 3.05 16.44 3.29 17.04C3.53 17.65 3.81 18.22 4.11 18.69C4.40 19.17 4.73 19.58 5.07 19.90C5.40 20.21 5.77 20.45 6.13 20.58C6.49 20.72 6.87 20.76 7.24 20.71C7.61 20.66 7.98 20.51 8.34 20.27C8.70 20.04 9.06 19.70 9.40 19.30C9.73 18.89 10.05 18.39 10.34 17.84C10.64 17.29 10.91 16.65 11.15 15.99C11.39 15.32 11.60 14.59 11.78 13.85C11.96 13.12 12.11 12.33 12.22 11.57C12.33 10.81 12.41 10.02 12.45 9.28C12.50 8.53 12.51 7.79 12.49 7.11C12.47 6.43 12.42 5.77 12.35 5.20C12.27 4.63 12.17 4.10 12.05 3.66C11.94 3.23 11.80 2.86 11.65 2.59C11.51 2.33 11.34 2.14 11.19 2.06C11.03 1.97 10.86 1.98 10.71 2.09C10.56 2.19 10.40 2.39 10.27 2.68C10.14 2.96 10.02 3.34 9.92 3.79C9.83 4.24 9.75 4.78 9.71 5.37C9.67 5.96 9.66 6.62 9.68 7.31C9.70 8.00 9.75 8.75 9.85 9.50C9.94 10.24 10.07 11.03 10.23 11.80C10.40 12.56 10.61 13.34 10.85 14.07C11.09 14.80 11.37 15.53 11.68 16.18C11.99 16.83 12.33 17.46 12.70 18.00C13.07 18.54 13.47 19.02 13.88 19.41C14.30 19.80 14.74 20.12 15.19 20.34C15.64 20.56 16.11 20.69 16.57 20.73C17.03 20.76 17.51 20.70 17.97 20.54C18.43 20.39 18.89 20.13 19.33 19.80C19.77 19.47 20.21 19.04 20.62 18.55C21.02 18.06 21.42 17.48 21.78 16.86C22.14 16.25 22.47 15.55 22.77 14.84C23.07 14.13 23.35 13.37 23.58 12.61C23.82 11.86 24.02 11.06 24.19 10.31C24.36 9.55 24.50 8.78 24.60 8.06C24.71 7.35 24.78 6.65 24.82 6.02C24.87 5.40 24.88 4.81 24.88 4.30C24.87 3.80 24.84 3.36 24.80 3.01C24.77 2.67 24.70 2.40 24.64 2.23C24.59 2.06 24.51 1.98 24.45 2.00C24.39 2.02 24.32 2.14 24.27 2.34C24.22 2.55 24.18 2.85 24.16 3.23C24.14 3.61 24.14 4.08 24.17 4.61C24.20 5.14 24.25 5.75 24.33 6.40C24.42 7.04 24.54 7.76 24.69 8.49C24.85 9.21 25.03 9.99 25.26 10.75C25.49 11.51 25.76 12.31 26.06 13.06C26.36 13.81 26.70 14.56 27.08 15.26C27.45 15.95 27.86 16.63 28.30 17.22C28.74 17.82 29.21 18.37 29.70 18.83C30.19 19.29 30.71 19.69 31.24 19.99C31.77 20.29 32.32 20.50 32.88 20.62C33.43 20.74 34.00 20.77 34.56 20.70C35.11 20.63 35.68 20.46 36.23 20.20C36.77 19.95 37.32 19.60 37.84 19.17C38.36 18.75 38.87 18.24 39.34 17.67C39.82 17.11 40.28 16.46 40.70 15.79C41.12 15.12 41.52 14.38 41.88 13.64C42.24 12.90 42.57 12.11 42.87 11.35C43.16 10.58 43.42 9.80 43.65 9.06C43.88 8.32 44.07 7.58 44.24 6.91C44.40 6.24 44.53 5.59 44.65 5.03C44.76 4.47 44.84 3.96 44.91 3.54C44.98 3.12 45.03 2.77 45.07 2.52C45.11 2.27 45.14 2.10 45.17 2.04C45.20 1.97 45.22 2.00 45.26 2.12C45.30 2.24 45.33 2.46 45.39 2.76C45.46 3.06 45.53 3.46 45.63 3.93C45.73 4.39 45.94 5.28 46.00 5.54"/></svg>
+    <h1 id="h1">Learning in the AI age.</h1>
+    <p class="lede fade" style="transition-delay:.5s">Sokra is a learning harness for your courses. Work through the material with an AI tutor in text or voice, and keep what you understood with spaced repetition. It runs on your computer, with your own model providers.</p>
+    <div class="ctas fade" style="transition-delay:.65s">
+      <a class="btn primary mag" href="#local">Install Sokra<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg></a>
+      <a class="btn mag" href="#session">See a session</a>
+    </div>
+  </div>
+  <div class="scroll-hint fade" style="transition-delay:1.2s">Scroll<i></i></div>
+</section>
+
+<div class="marquee" aria-label="Works with these providers">
+  <div class="track"><span>Anthropic</span><span>Google Gemini</span><span>OpenAI</span><span>Ollama</span><span>Gemini Live voice</span><span>Any OpenAI-compatible server</span><span>Anthropic</span><span>Google Gemini</span><span>OpenAI</span><span>Ollama</span><span>Gemini Live voice</span><span>Any OpenAI-compatible server</span></div>
+</div>
+
+<section class="curve" id="curve">
+  <div class="stick">
+    <div class="wrap grid">
+      <div>
+        <p class="label">Why it sticks</p>
+        <h2 style="margin-top:12px">You forget on a curve. Sokra reviews just before you do.</h2>
+        <div class="steps" id="steps">
+          <div class="step"><b>Day 0</b><p>You work through a chapter with the tutor until it makes sense. Sokra proposes cards for the concepts you discussed.</p></div>
+          <div class="step"><b>Day 1</b><p>Without a review, most of it would already be gone. The first review brings it back to full strength.</p></div>
+          <div class="step"><b>Day 4</b><p>Each successful review makes the memory more stable, so the next one can wait longer.</p></div>
+          <div class="step"><b>Day 11</b><p>FSRS picks each interval from your own rating history, per card, to keep retention near your target.</p></div>
+          <div class="step"><b>Day 30 and beyond</b><p>Intervals keep growing. Long-term cards stay, until-exam cards retire after the exam.</p></div>
+        </div>
+      </div>
+      <div class="chart" id="chart">
+        <svg id="curveSvg" aria-label="Retention over 60 days, with and without reviews"></svg>
+        <div class="ret"><strong id="retNum">100%</strong><span>retention, day <span id="retDay">0</span></span></div>
+        <p class="note">Illustration of a forgetting curve</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band loop" id="loop">
+  <div class="wrap">
+    <div class="head">
+      <div><p class="label rv">How it works</p><h2 class="rv" style="--d:.08s;margin-top:12px">One loop: collect, understand, keep.</h2></div>
+      <p class="lede rv" style="--d:.16s">Each course becomes a module that follows your professor's outline. The tutor works from your material, and every session ends in cards you decide to keep.</p>
+    </div>
+    <div class="tabs" id="tabs">
+      <div class="tablist" role="tablist">
+        <button class="tab" role="tab" aria-selected="true" data-i="0"><h3><small>1</small>Collect</h3><p>Create a module with its exam date, paste the table of contents, upload scripts and slides. A background queue reads every page and proposes the concepts of each chapter.</p><span class="bar"></span></button>
+        <button class="tab" role="tab" aria-selected="false" data-i="1"><h3><small>2</small>Understand</h3><p>Pick a chapter and talk it through. The tutor opens the page it is talking about and draws visuals next to the chat. Switch to voice and back without losing context.</p><span class="bar"></span></button>
+        <button class="tab" role="tab" aria-selected="false" data-i="2"><h3><small>3</small>Keep</h3><p>Review the proposed cards, edit them in place, and keep only what you want. FSRS schedules every review from there.</p><span class="bar"></span></button>
+        <button class="tab" role="tab" aria-selected="false" data-i="3"><h3><small>4</small>Connect</h3><p>A concept exists once across all your modules. The graph shows what requires what, and how a norm in Linear Algebra becomes the metric in Analysis.</p><span class="bar"></span></button>
+      </div>
+      <div class="stage rv" style="--d:.1s">
+        <div class="frame" id="frame">
+          <img class="on" src="assets/module.webp" alt="Module view with the outline of Analysis II and a learning goal per term">
+          <img src="assets/session.webp" alt="Session on the gradient with rendered formulas and an interactive visual of level sets" loading="lazy">
+          <img src="assets/review.webp" alt="Review of a card with the four ratings and their next intervals" loading="lazy" style="object-fit:contain;background:var(--raised)">
+          <img src="assets/concepts.webp" alt="Concept graph across Analysis II and Linear Algebra I" loading="lazy">
+          <div class="shine"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="session">
+  <div class="wrap">
+    <div class="head">
+      <div><p class="label rv">Sessions</p><h2 class="rv" style="--d:.08s;margin-top:12px">The tutor shows you what it means.</h2></div>
+      <p class="lede rv" style="--d:.16s">Answers point back to the page they come from, and when a picture helps, the tutor draws one you can play with. Move across the plot.</p>
+    </div>
+    <div class="demo rv" style="--d:.2s" id="demo">
+      <div class="chat" id="chat">
+        <div class="top"><span class="dot"></span><b>Analysis II</b> · 3.2 Gradient and level sets</div>
+        <div class="msg me">Why is the gradient <span class="tex" data-tex="\nabla f"></span> always perpendicular to the level sets <span class="tex" data-tex="\{f = c\}"></span>?</div>
+        <div class="msg ai" id="aiMsg"><span id="aiText"></span><span class="caret"></span></div>
+        <div class="msg me">So it points where <span class="tex" data-tex="f"></span> grows fastest?</div>
+        <div class="msg ai">Yes. For every unit vector <span class="tex" data-tex="v"></span>, Cauchy–Schwarz gives<span class="tex disp" data-tex="D_v f = \nabla f \cdot v \le \lVert \nabla f \rVert,"></span>with equality for <span class="tex" data-tex="v = \nabla f / \lVert \nabla f \rVert"></span>.<br><span class="src"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13M6.5 8.5h4M6.5 11h3"/></svg>Script, page 42</span></div>
+      </div>
+      <div class="vis" id="vis">
+        <div class="empty"><span class="spin"></span><p id="visMsg">Visuals appear here when a picture helps.</p></div>
+        <canvas id="level" aria-label="Interactive plot of the level sets of f(x, y) = x² + 2y² with the gradient at the pointer"></canvas>
+        <p class="cap"><b class="tex" data-tex="f(x, y) = x^2 + 2y^2"></b>Level sets and the gradient at your pointer</p>
+        <p class="read" id="read"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="keep" style="background:var(--sunken);border-block:1px solid var(--line)">
+  <div class="wrap keep">
+    <div>
+      <p class="label rv">Flashcards with FSRS</p>
+      <h2 class="rv" style="--d:.08s;margin-top:12px">Keyboard first. Honest intervals.</h2>
+      <p class="lede rv" style="--d:.16s;margin-top:20px">Space shows the answer, 1 to 4 rates it, and each rating tells you when you will see the card again. Try the deck.</p>
+      <div class="stats rv" style="--d:.24s"><div><strong id="sDone">0</strong>reviewed</div><div><strong id="sNext">–</strong>next review</div></div>
+    </div>
+    <div class="deck rv" style="--d:.1s" id="deck" tabindex="0" aria-label="Flashcard deck. Space flips, 1 to 4 rates.">
+      <div class="rate" id="rate">
+        <button data-r="0" style="--c:var(--again)"><kbd>1</kbd>Again<small>1 min</small></button>
+        <button data-r="1" style="--c:var(--hard)"><kbd>2</kbd>Hard<small>2 days</small></button>
+        <button data-r="2" style="--c:var(--good)"><kbd>3</kbd>Good<small>5 days</small></button>
+        <button data-r="3" style="--c:var(--easy)"><kbd>4</kbd>Easy<small>12 days</small></button>
+      </div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band mob" id="mobile">
+  <div class="wrap mobgrid">
+    <div>
+      <p class="label rv">On your phone</p>
+      <h2 class="rv" style="--d:.08s;margin-top:12px">Learn at the desk. Review on the train.</h2>
+      <p class="lede rv" style="--d:.16s;margin-top:20px">Install Sokra from the browser on your phone and it opens like an app, from your own server.</p>
+      <ul class="mobl">
+        <li class="rv" style="--d:.2s"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8v6m0 0-2.5-2.5M12 14l2.5-2.5"/></svg><span><b>Install it like an app</b>Add Sokra to the home screen straight from the browser. No app store in between.</span></li>
+        <li class="rv" style="--d:.26s"><svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M9 16a4.5 4.5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1"/></svg><span><b>Learn online</b>Sessions, voice and visuals run on the phone over a secure connection to your Sokra.</span></li>
+        <li class="rv" style="--d:.32s"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span><b>Review offline <em class="soon">Coming soon</em></b>Due cards travel with you. Ratings sync once you are back online.</span></li>
+        <li class="rv" style="--d:.38s"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span><b>A nudge when cards are due</b>One reminder a day, at the time you choose.</span></li>
+      </ul>
+    </div>
+    <div class="phones" id="phones">
+      <div class="phone pA" id="phoneA">
+        <div class="scr">
+          <div class="sbar"><span>9:41</span><span class="sic"><svg viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0v5l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill="currentColor"/></svg><i class="bat"></i></span></div>
+          <div class="notif" id="notif"><b>Sokra</b><span>now</span><p>12 cards are due today. Keep your 14 day streak going.</p></div>
+          <div class="ph">
+            <div class="phh"><b>Review</b><span class="off" id="offPill"><i></i>Offline · <span id="syncN">0</span> to sync</span></div>
+            <div class="pbar"><i id="pBar"></i></div>
+            <p class="pcount"><span id="pDone">0</span> of 12</p>
+            <div class="mcard" id="mcard">
+              <div class="mside mf"><i>Metric</i><p>Which three properties make d a metric?</p></div>
+              <div class="mside mb"><i>Metric</i><p>d(x, y) ≥ 0 with equality only for x = y, symmetry, and the triangle inequality.</p></div>
+            </div>
+            <div class="mrate" id="mrate"><span style="--c:var(--again)">Again</span><span style="--c:var(--hard)">Hard</span><span style="--c:var(--good)">Good</span><span style="--c:var(--easy)">Easy</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="phone pB" id="phoneB">
+        <div class="scr">
+          <div class="sbar"><span>9:41</span><span class="sic"><svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M9 16a4.5 4.5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="19.5" r="1.6" fill="currentColor"/></svg><i class="bat"></i></span></div>
+          <div class="ph">
+            <p class="crumb">Analysis II · 3.2</p>
+            <b class="ptitle">Gradient and level sets</b>
+            <div class="seg"><span class="on">Chat</span><span>Visual</span><span>Source</span></div>
+            <div class="pchat">
+              <div class="pm me">Why does <span class="tex" data-tex="\nabla f"></span> point uphill?</div>
+              <div class="pm ai">For a unit vector <span class="tex" data-tex="v"></span>, <span class="tex" data-tex="D_v f = \nabla f \cdot v"></span>. That is largest when <span class="tex" data-tex="v"></span> points along <span class="tex" data-tex="\nabla f"></span>.<span class="psrc">Script, page 42</span></div>
+            </div>
+            <div class="voice"><span class="ld"></span><span class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="vt">Listening</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="features">
+  <div class="wrap">
+    <p class="label rv">Everything else</p>
+    <h2 class="rv" style="--d:.08s;margin-top:12px;max-width:15em">Built for a semester, not a demo.</h2>
+    <div class="feats" id="feats">
+      <div class="feat wide rv"><svg viewBox="0 0 36 36"><path d="M8 6h14l6 6v18H8z"/><path d="M22 6v6h6M13 18h10M13 23h7"/></svg><h3>Your material, indexed</h3><p>Upload scripts and slide decks as PDF. A vision model reads slides, figures and formulas, groups slides into topics and links them to your outline. Everything is searchable.</p></div>
+      <div class="feat rv" style="--d:.06s"><svg viewBox="0 0 36 36"><rect x="13" y="5" width="10" height="17" rx="5"/><path d="M8 17a10 10 0 0 0 20 0M18 27v4"/></svg><h3>Voice when you want it</h3><p>Turn a text session into a voice session with Gemini Live and back, with the same context.</p></div>
+      <div class="feat rv"><svg viewBox="0 0 36 36"><circle cx="10" cy="10" r="4"/><circle cx="26" cy="12" r="4"/><circle cx="16" cy="27" r="4"/><path d="M13.5 12l9 0M12 13.5l3 10M23.5 15l-5 9"/></svg><h3>One knowledge base</h3><p>Concepts are shared across modules, with their own definition in each, and a graph of how they connect.</p></div>
+      <div class="feat rv" style="--d:.06s"><svg viewBox="0 0 36 36"><path d="M6 28V8M6 28h24"/><path d="M11 22l5-6 5 3 7-9"/></svg><h3>Costs you can see</h3><p>Every model call is logged with its cost, split into voice, text and ingestion, with a monthly limit.</p></div>
+      <div class="feat rv" style="--d:.12s"><svg viewBox="0 0 36 36"><path d="M18 5c3 4 7 7 7 13a7 7 0 0 1-14 0c0-3 1-5 3-7 0 3 1 4 2 5 0-5 1-8 2-11z"/></svg><h3>A daily streak</h3><p>Reach your daily goal to keep the streak going. Streak freezes cover the days life gets in the way.</p></div>
+      <div class="feat wide rv"><svg viewBox="0 0 36 36"><path d="M18 5l11 5v8c0 7-5 11-11 13-6-2-11-6-11-13v-8z"/><path d="M13 18l4 4 7-8"/></svg><h3>Proposals, not surprises</h3><p>Whatever the AI wants to change, cards, concepts or definitions, appears as a proposal first. Nothing is saved until you accept it.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="local">
+  <div class="wrap local">
+    <div>
+      <p class="label rv">Runs on your computer</p>
+      <h2 class="rv" style="--d:.08s;margin-top:12px">One line to install. Your data stays home.</h2>
+      <ul>
+        <li class="rv" style="--d:.12s"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9H3z"/></svg><span><b>A local folder</b>Material, notes, cards and keys live in <code>~/.sokra</code>.</span></li>
+        <li class="rv" style="--d:.18s"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9m-4 4 3 3"/></svg><span><b>Your own keys</b>Bring your providers. Keys are stored by the server and never reach the browser.</span></li>
+        <li class="rv" style="--d:.24s"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M7 7V5h10v2"/></svg><span><b>Or as a container</b>One Docker image, the same on a laptop or a server.</span></li>
+      </ul>
+    </div>
+    <div class="term rv" style="--d:.1s">
+      <div class="bar"><i></i><i></i><i></i><span style="margin-left:8px">Terminal</span><button id="copy" type="button">Copy install command</button></div>
+      <pre id="term" aria-label="Install Sokra with one command, then run sokra"></pre>
+    </div>
+  </div>
+</section>
+
+<section class="end">
+  <svg class="mark huge" id="endMark" viewBox="0 0 48 22.7" aria-hidden="true"><path d="M4.70 2.00C4.57 2.05 4.19 2.10 3.95 2.28C3.71 2.47 3.47 2.76 3.26 3.12C3.05 3.48 2.85 3.94 2.69 4.45C2.52 4.97 2.38 5.57 2.27 6.21C2.16 6.84 2.08 7.55 2.04 8.27C2.00 9.00 1.99 9.77 2.02 10.53C2.05 11.29 2.12 12.08 2.23 12.83C2.33 13.59 2.48 14.35 2.65 15.05C2.83 15.75 3.05 16.44 3.29 17.04C3.53 17.65 3.81 18.22 4.11 18.69C4.40 19.17 4.73 19.58 5.07 19.90C5.40 20.21 5.77 20.45 6.13 20.58C6.49 20.72 6.87 20.76 7.24 20.71C7.61 20.66 7.98 20.51 8.34 20.27C8.70 20.04 9.06 19.70 9.40 19.30C9.73 18.89 10.05 18.39 10.34 17.84C10.64 17.29 10.91 16.65 11.15 15.99C11.39 15.32 11.60 14.59 11.78 13.85C11.96 13.12 12.11 12.33 12.22 11.57C12.33 10.81 12.41 10.02 12.45 9.28C12.50 8.53 12.51 7.79 12.49 7.11C12.47 6.43 12.42 5.77 12.35 5.20C12.27 4.63 12.17 4.10 12.05 3.66C11.94 3.23 11.80 2.86 11.65 2.59C11.51 2.33 11.34 2.14 11.19 2.06C11.03 1.97 10.86 1.98 10.71 2.09C10.56 2.19 10.40 2.39 10.27 2.68C10.14 2.96 10.02 3.34 9.92 3.79C9.83 4.24 9.75 4.78 9.71 5.37C9.67 5.96 9.66 6.62 9.68 7.31C9.70 8.00 9.75 8.75 9.85 9.50C9.94 10.24 10.07 11.03 10.23 11.80C10.40 12.56 10.61 13.34 10.85 14.07C11.09 14.80 11.37 15.53 11.68 16.18C11.99 16.83 12.33 17.46 12.70 18.00C13.07 18.54 13.47 19.02 13.88 19.41C14.30 19.80 14.74 20.12 15.19 20.34C15.64 20.56 16.11 20.69 16.57 20.73C17.03 20.76 17.51 20.70 17.97 20.54C18.43 20.39 18.89 20.13 19.33 19.80C19.77 19.47 20.21 19.04 20.62 18.55C21.02 18.06 21.42 17.48 21.78 16.86C22.14 16.25 22.47 15.55 22.77 14.84C23.07 14.13 23.35 13.37 23.58 12.61C23.82 11.86 24.02 11.06 24.19 10.31C24.36 9.55 24.50 8.78 24.60 8.06C24.71 7.35 24.78 6.65 24.82 6.02C24.87 5.40 24.88 4.81 24.88 4.30C24.87 3.80 24.84 3.36 24.80 3.01C24.77 2.67 24.70 2.40 24.64 2.23C24.59 2.06 24.51 1.98 24.45 2.00C24.39 2.02 24.32 2.14 24.27 2.34C24.22 2.55 24.18 2.85 24.16 3.23C24.14 3.61 24.14 4.08 24.17 4.61C24.20 5.14 24.25 5.75 24.33 6.40C24.42 7.04 24.54 7.76 24.69 8.49C24.85 9.21 25.03 9.99 25.26 10.75C25.49 11.51 25.76 12.31 26.06 13.06C26.36 13.81 26.70 14.56 27.08 15.26C27.45 15.95 27.86 16.63 28.30 17.22C28.74 17.82 29.21 18.37 29.70 18.83C30.19 19.29 30.71 19.69 31.24 19.99C31.77 20.29 32.32 20.50 32.88 20.62C33.43 20.74 34.00 20.77 34.56 20.70C35.11 20.63 35.68 20.46 36.23 20.20C36.77 19.95 37.32 19.60 37.84 19.17C38.36 18.75 38.87 18.24 39.34 17.67C39.82 17.11 40.28 16.46 40.70 15.79C41.12 15.12 41.52 14.38 41.88 13.64C42.24 12.90 42.57 12.11 42.87 11.35C43.16 10.58 43.42 9.80 43.65 9.06C43.88 8.32 44.07 7.58 44.24 6.91C44.40 6.24 44.53 5.59 44.65 5.03C44.76 4.47 44.84 3.96 44.91 3.54C44.98 3.12 45.03 2.77 45.07 2.52C45.11 2.27 45.14 2.10 45.17 2.04C45.20 1.97 45.22 2.00 45.26 2.12C45.30 2.24 45.33 2.46 45.39 2.76C45.46 3.06 45.53 3.46 45.63 3.93C45.73 4.39 45.94 5.28 46.00 5.54"/></svg>
+  <div class="wrap">
+    <h2 class="rv">Learn it once.<br>Keep it for good.</h2>
+    <p class="lede rv" style="--d:.1s">Sokra is open source and free to run on your own machine.</p>
+    <div class="ctas rv" style="--d:.2s"><a class="btn primary mag" href="https://github.com/Sigabiel/Sokra">Get Sokra on GitHub</a><a class="btn mag" href="https://github.com/Sigabiel/Sokra/blob/main/docs/architecture.md">Read the architecture</a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top" style="font-size:16px"><svg class="mark" viewBox="0 0 48 22.7" aria-hidden="true" style="width:34px;height:16px"><path stroke-width="3" d="M4.70 2.00C4.57 2.05 4.19 2.10 3.95 2.28C3.71 2.47 3.47 2.76 3.26 3.12C3.05 3.48 2.85 3.94 2.69 4.45C2.52 4.97 2.38 5.57 2.27 6.21C2.16 6.84 2.08 7.55 2.04 8.27C2.00 9.00 1.99 9.77 2.02 10.53C2.05 11.29 2.12 12.08 2.23 12.83C2.33 13.59 2.48 14.35 2.65 15.05C2.83 15.75 3.05 16.44 3.29 17.04C3.53 17.65 3.81 18.22 4.11 18.69C4.40 19.17 4.73 19.58 5.07 19.90C5.40 20.21 5.77 20.45 6.13 20.58C6.49 20.72 6.87 20.76 7.24 20.71C7.61 20.66 7.98 20.51 8.34 20.27C8.70 20.04 9.06 19.70 9.40 19.30C9.73 18.89 10.05 18.39 10.34 17.84C10.64 17.29 10.91 16.65 11.15 15.99C11.39 15.32 11.60 14.59 11.78 13.85C11.96 13.12 12.11 12.33 12.22 11.57C12.33 10.81 12.41 10.02 12.45 9.28C12.50 8.53 12.51 7.79 12.49 7.11C12.47 6.43 12.42 5.77 12.35 5.20C12.27 4.63 12.17 4.10 12.05 3.66C11.94 3.23 11.80 2.86 11.65 2.59C11.51 2.33 11.34 2.14 11.19 2.06C11.03 1.97 10.86 1.98 10.71 2.09C10.56 2.19 10.40 2.39 10.27 2.68C10.14 2.96 10.02 3.34 9.92 3.79C9.83 4.24 9.75 4.78 9.71 5.37C9.67 5.96 9.66 6.62 9.68 7.31C9.70 8.00 9.75 8.75 9.85 9.50C9.94 10.24 10.07 11.03 10.23 11.80C10.40 12.56 10.61 13.34 10.85 14.07C11.09 14.80 11.37 15.53 11.68 16.18C11.99 16.83 12.33 17.46 12.70 18.00C13.07 18.54 13.47 19.02 13.88 19.41C14.30 19.80 14.74 20.12 15.19 20.34C15.64 20.56 16.11 20.69 16.57 20.73C17.03 20.76 17.51 20.70 17.97 20.54C18.43 20.39 18.89 20.13 19.33 19.80C19.77 19.47 20.21 19.04 20.62 18.55C21.02 18.06 21.42 17.48 21.78 16.86C22.14 16.25 22.47 15.55 22.77 14.84C23.07 14.13 23.35 13.37 23.58 12.61C23.82 11.86 24.02 11.06 24.19 10.31C24.36 9.55 24.50 8.78 24.60 8.06C24.71 7.35 24.78 6.65 24.82 6.02C24.87 5.40 24.88 4.81 24.88 4.30C24.87 3.80 24.84 3.36 24.80 3.01C24.77 2.67 24.70 2.40 24.64 2.23C24.59 2.06 24.51 1.98 24.45 2.00C24.39 2.02 24.32 2.14 24.27 2.34C24.22 2.55 24.18 2.85 24.16 3.23C24.14 3.61 24.14 4.08 24.17 4.61C24.20 5.14 24.25 5.75 24.33 6.40C24.42 7.04 24.54 7.76 24.69 8.49C24.85 9.21 25.03 9.99 25.26 10.75C25.49 11.51 25.76 12.31 26.06 13.06C26.36 13.81 26.70 14.56 27.08 15.26C27.45 15.95 27.86 16.63 28.30 17.22C28.74 17.82 29.21 18.37 29.70 18.83C30.19 19.29 30.71 19.69 31.24 19.99C31.77 20.29 32.32 20.50 32.88 20.62C33.43 20.74 34.00 20.77 34.56 20.70C35.11 20.63 35.68 20.46 36.23 20.20C36.77 19.95 37.32 19.60 37.84 19.17C38.36 18.75 38.87 18.24 39.34 17.67C39.82 17.11 40.28 16.46 40.70 15.79C41.12 15.12 41.52 14.38 41.88 13.64C42.24 12.90 42.57 12.11 42.87 11.35C43.16 10.58 43.42 9.80 43.65 9.06C43.88 8.32 44.07 7.58 44.24 6.91C44.40 6.24 44.53 5.59 44.65 5.03C44.76 4.47 44.84 3.96 44.91 3.54C44.98 3.12 45.03 2.77 45.07 2.52C45.11 2.27 45.14 2.10 45.17 2.04C45.20 1.97 45.22 2.00 45.26 2.12C45.30 2.24 45.33 2.46 45.39 2.76C45.46 3.06 45.53 3.46 45.63 3.93C45.73 4.39 45.94 5.28 46.00 5.54"/></svg>Sokra</a>
+    <span>Understand it with an AI tutor. Keep it with spaced repetition.</span>
+    <div><a href="https://github.com/Sigabiel/Sokra">GitHub</a><a href="https://github.com/Sigabiel/Sokra/blob/main/docs/deployment.md">Deployment</a><a href="https://github.com/Sigabiel/Sokra/tree/main/docs/design-system">Design system</a></div>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js" crossorigin="anonymous"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
+const cache={};let cacheKey='';
+const css=n=>{const k=document.documentElement.dataset.theme+matchMedia('(prefers-color-scheme: dark)').matches;if(k!==cacheKey){cacheKey=k;for(const x in cache)delete cache[x]}
+  if(!(n in cache)){probe.style.color=`var(${n})`;cache[n]=getComputedStyle(probe).color}return cache[n]};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* split headline into words */
+const h1=$('#h1');
+let wi=0;
+const split=node=>{[...node.childNodes].forEach(c=>{
+  if(c.nodeType===3){const f=document.createDocumentFragment();c.textContent.split(/(\s+)/).forEach(t=>{if(!t)return;if(/^\s+$/.test(t)){f.append(t);return}const s=document.createElement('span');s.className='w';s.textContent=t;s.style.transitionDelay=(.15+wi++*.08)+'s';f.append(s)});c.replaceWith(f)}
+  else if(c.nodeName==='EM'){c.classList.add('w');c.style.transitionDelay=(.15+wi++*.08)+'s'}
+})};
+split(h1);
+
+/* logo stroke drawing */
+const drawPath=(p,dur,delay)=>{const L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=reduce?0:L;
+  if(!reduce)p.animate([{strokeDashoffset:L},{strokeDashoffset:0}],{duration:dur,delay,easing:'cubic-bezier(.65,0,.35,1)',fill:'forwards'})};
+$$('.big-mark path').forEach(p=>drawPath(p,1800,100));
+requestAnimationFrame(()=>requestAnimationFrame(()=>document.documentElement.classList.add('ready')));
+
+/* nav + progress */
+const nav=$('#nav'),prog=$('#progress');
+const onScroll=()=>{const y=scrollY,h=document.documentElement.scrollHeight-innerHeight;nav.classList.toggle('solid',y>20);prog.style.transform=`scaleX(${h>0?y/h:0})`;curve()};
+addEventListener('scroll',onScroll,{passive:true});
+
+/* reveal on view */
+const revealObs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');revealObs.unobserve(e.target)}}),{rootMargin:'0px 0px -10% 0px'});
+$$('.rv').forEach(el=>revealObs.observe(el));
+
+/* magnetic buttons */
+if(!reduce&&matchMedia('(pointer:fine)').matches)$$('.mag').forEach(b=>{
+  b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect();b.style.setProperty('--mx',(e.clientX-r.left-r.width/2)*.25+'px');b.style.setProperty('--my',(e.clientY-r.top-r.height/2)*.35+'px')});
+  b.addEventListener('pointerleave',()=>{b.style.setProperty('--mx','0px');b.style.setProperty('--my','0px')});
+});
+
+/* hero concept graph */
+const cv=$('#graph'),cx=cv.getContext('2d');
+const words=['Gradient','Level set','Norm','Metric','Continuity','Eigenvalue','Basis','Limit','Derivative','Integral','Taylor series','Jacobian','Compactness','Convergence','Hessian','Linear map','Inner product','Cauchy sequence','Open set','Chain rule','Determinant','Fixed point'];
+let W=0,H=0,dpr=1,nodes=[],mouse={x:-999,y:-999},pulses=[],graphOn=true;
+const sizeGraph=()=>{dpr=Math.min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+  const n=Math.round(clamp(W*H/26000,18,60));nodes=Array.from({length:n},(_,i)=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.25,vy:(Math.random()-.5)*.25,r:Math.random()*2+1.6,w:i<words.length&&Math.random()<.75?words[i]:'',c:Math.random()<.18}))};
+const graphRO=new ResizeObserver(sizeGraph);graphRO.observe(cv);
+cv.parentElement.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top});
+cv.parentElement.addEventListener('pointerleave',()=>{mouse.x=mouse.y=-999});
+const graphObs=new IntersectionObserver(es=>{graphOn=es[0].isIntersecting});graphObs.observe(cv);
+const tick=()=>{
+  requestAnimationFrame(tick);if(!graphOn||!W)return;
+  const acc=css('--accent'),con=css('--concept'),ink=css('--muted'),line=css('--line-strong');
+  cx.clearRect(0,0,W,H);const D=150;
+  for(const n of nodes){
+    if(!reduce){const dx=n.x-mouse.x,dy=n.y-mouse.y,d=Math.hypot(dx,dy);if(d<180&&d>1){const f=(180-d)/180*.06;n.vx-=dx/d*f*.6;n.vy-=dy/d*f*.6}
+      n.x+=n.vx;n.y+=n.vy;n.vx*=.985;n.vy*=.985;n.vx+=(Math.random()-.5)*.02;n.vy+=(Math.random()-.5)*.02;
+      if(n.x<0||n.x>W)n.vx*=-1;if(n.y<0||n.y>H)n.vy*=-1;n.x=clamp(n.x,0,W);n.y=clamp(n.y,0,H)}
+  }
+  cx.lineWidth=1;
+  for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){const a=nodes[i],b=nodes[j],d=Math.hypot(a.x-b.x,a.y-b.y);if(d<D){
+    const near=Math.min(Math.hypot(a.x-mouse.x,a.y-mouse.y),Math.hypot(b.x-mouse.x,b.y-mouse.y))<200;
+    cx.globalAlpha=(1-d/D)*(near?.9:.35);cx.strokeStyle=near?acc:line;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke();
+    if(!reduce&&Math.random()<.0009&&pulses.length<14)pulses.push({a,b,t:0})}}
+  pulses=pulses.filter(p=>{p.t+=.012;const x=p.a.x+(p.b.x-p.a.x)*p.t,y=p.a.y+(p.b.y-p.a.y)*p.t;cx.globalAlpha=Math.sin(p.t*Math.PI);cx.fillStyle=acc;cx.beginPath();cx.arc(x,y,2.4,0,7);cx.fill();return p.t<1});
+  cx.font='500 12px "IBM Plex Sans",sans-serif';
+  for(const n of nodes){const d=Math.hypot(n.x-mouse.x,n.y-mouse.y),near=d<200;
+    cx.globalAlpha=near?1:.75;cx.fillStyle=n.c?con:acc;cx.beginPath();cx.arc(n.x,n.y,n.r+(near?1.5:0),0,7);cx.fill();
+    if(near){cx.globalAlpha=.18*(1-d/200);cx.beginPath();cx.arc(n.x,n.y,n.r+10,0,7);cx.fill()}
+    if(n.w){cx.globalAlpha=near?.95:.4;cx.fillStyle=near?css('--ink'):ink;cx.fillText(n.w,n.x+8,n.y+4)}}
+  cx.globalAlpha=1;
+};
+tick();
+
+/* forgetting curve, scroll driven */
+const svg=$('#curveSvg'),NS='http://www.w3.org/2000/svg',steps=$$('#steps .step');
+const T=60,reviews=[1,4,11,30],stab=[1,3,7,19,45],k=.288;
+const R=t=>{let i=0;while(i<reviews.length&&t>=reviews[i])i++;const last=i?reviews[i-1]:0;return Math.exp(-k*(t-last)/stab[i])};
+const R0=t=>Math.exp(-k*t);
+let cw=0,ch=0,pathRev,pathNo,dotsG,head;
+const pad={l:28,r:28,t:130,b:44};
+const X=t=>pad.l+t/T*(cw-pad.l-pad.r),Y=r=>pad.t+(1-r)*(ch-pad.t-pad.b);
+const pts=(f,to)=>{let d='';const n=Math.ceil(to*8);for(let i=0;i<=n;i++){const t=i/n*to;d+=(i?'L':'M')+X(t).toFixed(1)+' '+Y(f(t)).toFixed(1)}return d};
+const el=(n,a)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e};
+const buildChart=()=>{cw=svg.clientWidth;ch=svg.clientHeight;if(!cw)return;svg.replaceChildren();
+  const g=el('g',{});[.25,.5,.75,1].forEach(v=>{g.append(el('line',{x1:pad.l,x2:cw-pad.r,y1:Y(v),y2:Y(v),stroke:'var(--line)','stroke-dasharray':'2 5'}))});
+  [0,15,30,45,60].forEach(t=>{const tx=el('text',{x:X(t),y:ch-16,fill:'var(--muted)','font-size':12,'text-anchor':t===0?'start':t===60?'end':'middle'});tx.textContent=t===0?'Day 0':'Day '+t;g.append(tx)});
+  svg.append(g);
+  pathNo=el('path',{fill:'none',stroke:'var(--line-strong)','stroke-width':2,'stroke-dasharray':'4 6',d:pts(R0,T)});
+  const lbl=el('text',{x:X(9),y:Y(R0(9))-10,fill:'var(--muted)','font-size':12});lbl.textContent='without reviews';lbl.id='noLbl';
+  pathRev=el('path',{fill:'none',stroke:'var(--accent)','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round',d:pts(R,T)});
+  const area=el('path',{fill:'var(--glow)',d:pts(R,T)+`L${X(T)} ${Y(0)}L${X(0)} ${Y(0)}Z`,id:'area'});
+  dotsG=el('g',{});reviews.forEach(r=>{const c=el('circle',{cx:X(r),cy:Y(1),r:0,fill:'var(--accent)',stroke:'var(--raised)','stroke-width':3});c.dataset.t=r;dotsG.append(c)});
+  head=el('circle',{r:6,fill:'var(--accent)'});
+  const clip=el('clipPath',{id:'clipA'}),cr=el('rect',{x:0,y:0,width:0,height:ch,id:'clipR'});clip.append(cr);svg.append(clip);area.setAttribute('clip-path','url(#clipA)');
+  svg.append(area,pathNo,lbl,pathRev,dotsG,head);
+  curve()};
+const chartRO=new ResizeObserver(buildChart);chartRO.observe($('#chart'));
+const retNum=$('#retNum'),retDay=$('#retDay'),sec=$('#curve');
+function curve(){
+  if(!pathRev)return;const r=sec.getBoundingClientRect(),p=clamp(-r.top/(r.height-innerHeight),0,1);
+  const t=p*T;
+  // revealed length by x fraction
+  pathRev.setAttribute('d',pts(R,Math.max(t,.01)));
+  $('#clipR').setAttribute('width',X(t));
+  pathNo.style.opacity=clamp(p*8,0,1)*.9;$('#noLbl').style.opacity=clamp((p-.12)*8,0,1);
+  head.setAttribute('cx',X(t));head.setAttribute('cy',Y(R(t)));
+  [...dotsG.children].forEach(c=>{const on=t>=+c.dataset.t;c.setAttribute('r',on?7:0);c.style.transition='r .4s cubic-bezier(.34,1.6,.64,1)'});
+  retNum.textContent=Math.round(R(t)*100)+'%';retDay.textContent=Math.round(t);
+  const idx=t<1?0:t<4?1:t<11?2:t<30?3:4;steps.forEach((s,i)=>s.classList.toggle('on',i===idx));
+}
+
+/* tabs with autoplay + tilt */
+const tabs=$$('.tab'),imgs=$$('#frame img'),tabsEl=$('#tabs'),frame=$('#frame');
+let cur=0,timer;
+const show=i=>{cur=i;tabs.forEach((t,k)=>{t.setAttribute('aria-selected',k===i);const b=t.querySelector('.bar');b.style.animation='none';b.offsetWidth;b.style.animation=''});imgs.forEach((m,k)=>m.classList.toggle('on',k===i));
+  clearTimeout(timer);if(!reduce)timer=setTimeout(()=>{if(!tabsEl.classList.contains('paused'))show((cur+1)%tabs.length)},7000)};
+tabs.forEach((t,i)=>t.addEventListener('click',()=>show(i)));
+tabsEl.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowRight'){show((cur+1)%4);tabs[cur].focus()}if(e.key==='ArrowUp'||e.key==='ArrowLeft'){show((cur+3)%4);tabs[cur].focus()}});
+const tabObs=new IntersectionObserver(es=>{if(es[0].isIntersecting)show(cur);else clearTimeout(timer)},{threshold:.3});tabObs.observe(tabsEl);
+frame.addEventListener('pointerenter',()=>tabsEl.classList.add('paused'));
+frame.addEventListener('pointerleave',()=>{tabsEl.classList.remove('paused');frame.style.setProperty('--rx','0deg');frame.style.setProperty('--ry','0deg');show(cur)});
+frame.addEventListener('pointermove',e=>{if(reduce)return;const r=frame.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  frame.style.setProperty('--ry',(x-.5)*8+'deg');frame.style.setProperty('--rx',(.5-y)*6+'deg');frame.style.setProperty('--sx',x*100+'%');frame.style.setProperty('--sy',y*100+'%')});
+
+/* session demo: typing + level sets */
+const msgs=$$('#chat .msg'),aiText=$('#aiText'),caret=$('#aiMsg .caret');
+const answer=[['t','Take a curve '],['m','\\gamma(t)'],['t',' that stays inside one level set, so '],['m','f(\\gamma(t)) = c'],['t','. Differentiate both sides with the chain rule:'],['d','\\nabla f(\\gamma(t)) \\cdot \\gamma\'(t) = 0'],['t','So '],['m','\\nabla f'],['t',' is orthogonal to every direction '],['m','\\gamma\''],['t',' you can move in without leaving the level set.']];
+const tex=(el,src,disp)=>{try{katex.render(src,el,{displayMode:!!disp,throwOnError:false})}catch{el.textContent=src}};
+$$('.tex[data-tex]').forEach(e=>tex(e,e.dataset.tex,e.classList.contains('disp')));
+let played=false;
+const playChat=async()=>{if(played)return;played=true;const wait=ms=>new Promise(r=>setTimeout(r,reduce?0:ms));
+  msgs[0].classList.add('in');await wait(700);msgs[1].classList.add('in');
+  for(const [k,v] of answer){
+    if(k==='t'){const n=document.createTextNode('');aiText.append(n);if(reduce){n.data=v;continue}for(let i=0;i<=v.length;i+=2){n.data=v.slice(0,i);await wait(16)}n.data=v}
+    else{const e=document.createElement('span');e.className=k==='d'?'tex disp':'tex';aiText.append(e);tex(e,v,k==='d');e.animate?.([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:reduce?0:350,easing:'ease-out'});await wait(250)}}
+  caret.remove();
+  const chip=document.createElement('span');chip.className='vchip';chip.innerHTML='<span class="spin"></span>Drawing a visual';$('#aiMsg').append(chip);
+  await wait(200);chip.classList.add('in');visEl.classList.add('busy');$('#visMsg').textContent='Drawing the level sets of f';await wait(1600);
+  visEl.classList.remove('busy');visEl.classList.add('on');visOn=true;
+  chip.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12M3.5 11c2-6 7-6 9 0"/><circle cx="8" cy="6.5" r="1.4"/></svg>Visual: level sets of f';
+  await wait(1600);msgs[2].classList.add('in');await wait(1100);msgs[3].classList.add('in')};
+const chatObs=new IntersectionObserver(es=>{if(es[0].isIntersecting){playChat();chatObs.disconnect()}},{threshold:.4});chatObs.observe($('#demo'));
+
+const lv=$('#level'),lx=lv.getContext('2d'),read=$('#read');
+const visEl=$('#vis');let visOn=false,grow=0;
+let lastRead='',lw=0,lh=0,lp={x:.62,y:.38},lt={x:.62,y:.38},auto=true,ang=0,lvOn=false;
+const sizeLevel=()=>{const d=Math.min(devicePixelRatio||1,2);lw=lv.clientWidth;lh=lv.clientHeight;lv.width=lw*d;lv.height=lh*d;lx.setTransform(d,0,0,d,0,0)};
+const levelRO=new ResizeObserver(sizeLevel);levelRO.observe(lv);
+const lvObs=new IntersectionObserver(es=>{lvOn=es[0].isIntersecting});lvObs.observe(lv);
+lv.addEventListener('pointermove',e=>{const r=lv.getBoundingClientRect();lt={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};auto=false});
+lv.addEventListener('pointerleave',()=>{auto=true});
+const drawLevel=()=>{requestAnimationFrame(drawLevel);if(!lvOn||!lw||!visOn)return;
+  grow=reduce?1:Math.min(1,grow+1/80);const g=1-(1-grow)**3,late=clamp((grow-.55)/.45,0,1);
+  const acc=css('--accent'),con=css('--concept'),line=css('--line-strong'),ink=css('--ink');
+  if(auto&&!reduce){ang+=.006;lt={x:.5+Math.cos(ang)*.24,y:.52+Math.sin(ang*1.3)*.16}}
+  lp.x+=(lt.x-lp.x)*.12;lp.y+=(lt.y-lp.y)*.12;
+  const s=Math.min(lw,lh)/5.2,ox=lw/2,oy=lh/2+14;
+  const toW=(px,py)=>[(px-ox)/s,-(py-oy)/s];
+  lx.clearRect(0,0,lw,lh);
+  // axes
+  lx.strokeStyle=line;lx.globalAlpha=.35;lx.lineWidth=1;lx.beginPath();lx.moveTo(0,oy);lx.lineTo(lw,oy);lx.moveTo(ox,0);lx.lineTo(ox,lh);lx.stroke();
+  const [wx,wy]=toW(lp.x*lw,lp.y*lh),fv=wx*wx+2*wy*wy;
+  lx.lineWidth=1.2;lx.strokeStyle=acc;
+  for(let c=.6;c<=14;c+=1.4){const a=Math.sqrt(c),b=Math.sqrt(c/2),k=clamp(g*1.25-(c/14)*.25,0,1);if(k<=0)continue;
+    lx.globalAlpha=(.22+.5*(1-c/12))*k;lx.beginPath();lx.ellipse(ox,oy,a*s*k,b*s*k,0,0,7);lx.stroke()}
+  if(late<=0)return;
+  // the level set through the point
+  lx.globalAlpha=late;lx.strokeStyle=con;lx.lineWidth=2.5;lx.beginPath();lx.ellipse(ox,oy,Math.sqrt(fv)*s,Math.sqrt(fv/2)*s,0,0,7);lx.stroke();
+  const gx=2*wx,gy=4*wy,gl=Math.hypot(gx,gy)||1,px=lp.x*lw,py=lp.y*lh,len=clamp(gl*18,44,100)*late;
+  // screen directions: gradient n = (gx, -gy), tangent t = (gy, gx)
+  const nx=gx/gl,ny=-gy/gl,tx=gy/gl,ty=gx/gl,ex=px+nx*len,ey=py+ny*len;
+  // tangent to the level set, with a right-angle mark
+  lx.strokeStyle=ink;lx.globalAlpha=.55*late;lx.lineWidth=1.5;lx.setLineDash([5,5]);lx.beginPath();lx.moveTo(px-tx*56,py-ty*56);lx.lineTo(px+tx*56,py+ty*56);lx.stroke();lx.setLineDash([]);
+  const m=9;lx.beginPath();lx.moveTo(px+tx*m,py+ty*m);lx.lineTo(px+tx*m+nx*m,py+ty*m+ny*m);lx.lineTo(px+nx*m,py+ny*m);lx.stroke();
+  lx.font='500 12px "IBM Plex Sans",sans-serif';lx.fillStyle=ink;lx.globalAlpha=.6*late;const lxp=px+tx*60,lyp=py+ty*60;lx.fillText('tangent',lxp+(tx>=0?4:-50),lyp+4);
+  // gradient arrow
+  lx.globalAlpha=late;lx.strokeStyle=acc;lx.fillStyle=acc;lx.lineWidth=3;lx.beginPath();lx.moveTo(px,py);lx.lineTo(ex,ey);lx.stroke();
+  const an=Math.atan2(ey-py,ex-px);lx.beginPath();lx.moveTo(ex+Math.cos(an)*4,ey+Math.sin(an)*4);lx.lineTo(ex-Math.cos(an-.45)*12,ey-Math.sin(an-.45)*12);lx.lineTo(ex-Math.cos(an+.45)*12,ey-Math.sin(an+.45)*12);lx.fill();
+  lx.beginPath();lx.arc(px,py,5,0,7);lx.fill();lx.globalAlpha=.2*late;lx.beginPath();lx.arc(px,py,14,0,7);lx.fill();lx.globalAlpha=late;
+  lx.font='italic 500 16px "Source Serif 4",serif';lx.fillStyle=acc;lx.textAlign='center';lx.fillText('∇f',ex+nx*18,ey+ny*18+5);lx.textAlign='start';
+  const rk=fv.toFixed(2)+gx.toFixed(2)+gy.toFixed(2);if(rk!==lastRead){lastRead=rk;tex(read,`\\begin{aligned}f&=${fv.toFixed(2)}\\\\ \\nabla f&=(${gx.toFixed(2)},\\ ${gy.toFixed(2)})\\end{aligned}`,false)}
+};
+drawLevel();
+
+/* flashcard deck */
+const cards=[
+  {c:'Gradient',m:'Analysis II',q:'What does the gradient of f at a point tell you?',a:'The direction of steepest ascent of f. Its length is the rate of change in that direction, and it is orthogonal to the level set through the point.'},
+  {c:'Norm',m:'Linear Algebra I',q:'Which metric does a norm induce?',a:'d(x, y) = ‖x − y‖. Every normed space is a metric space with this distance.'},
+  {c:'Compactness',m:'Analysis II',q:'When is a subset of ℝⁿ compact?',a:'Exactly when it is closed and bounded (Heine–Borel).'},
+  {c:'Eigenvalue',m:'Linear Algebra I',q:'What is an eigenvalue of a linear map A?',a:'A scalar λ with Av = λv for some vector v ≠ 0. Equivalently, det(A − λI) = 0.'},
+  {c:'Chain rule',m:'Analysis II',q:'State the chain rule for f ∘ g in several variables.',a:'D(f ∘ g)(x) = Df(g(x)) · Dg(x). The Jacobians multiply.'}
+];
+const deck=$('#deck'),rate=$('#rate'),toast=$('#toast'),labels=['1 min','2 days','5 days','12 days'],names=['Again','Hard','Good','Easy'];
+let ci=0,done=0,els=[];
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mk=(d,i)=>{const e=document.createElement('div');e.className='card';e.innerHTML=`<div class="side front"><div class="meta"><i>${esc(d.c)}</i><span>${esc(d.m)}</span></div><p class="q">${esc(d.q)}</p><p class="hint">Click or press Space to show the answer</p></div><div class="side back"><div class="meta"><i>${esc(d.c)}</i><span>Answer</span></div><p class="a">${esc(d.a)}</p><p class="hint">Rate it with 1 to 4</p></div>`;
+  e.addEventListener('click',()=>{if(e===els[0])flip()});return e};
+const layout=()=>els.forEach((e,k)=>{if(e.classList.contains('out'))return;e.style.zIndex=10-k;e.style.opacity=k>2?0:1;
+  const base=e.classList.contains('flip')?'rotateY(180deg)':'';e.style.transform=k===0?base:`translateY(${k*-16}px) scale(${1-k*.05})`});
+const fill=()=>{while(els.length<4){const e=mk(cards[ci%cards.length]);ci++;deck.insertBefore(e,rate);els.push(e)}layout()};
+const flip=()=>{const e=els[0];if(!e)return;e.classList.toggle('flip');rate.classList.toggle('on',e.classList.contains('flip'));layout()};
+const rateIt=r=>{const e=els[0];if(!e||!e.classList.contains('flip'))return;els.shift();e.classList.add('out');rate.classList.remove('on');
+  const dx=[-1,-.4,.4,1][r];e.style.transform=`translate(${dx*120}%,-30px) rotate(${dx*18}deg) rotateY(180deg)`;e.style.opacity=0;setTimeout(()=>e.remove(),800);
+  done++;$('#sDone').textContent=done;$('#sNext').textContent=labels[r];
+  toast.textContent=`${names[r]} · next in ${labels[r]}`;toast.classList.remove('go');void toast.offsetWidth;toast.classList.add('go');fill()};
+rate.addEventListener('click',e=>{const b=e.target.closest('button');if(b)rateIt(+b.dataset.r)});
+deck.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();flip()}if('1234'.includes(e.key)&&e.key.length===1)rateIt(+e.key-1)});
+fill();
+
+/* feature spotlight + tilt */
+$$('.feat').forEach(f=>{
+  f.addEventListener('pointermove',e=>{const r=f.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;f.style.setProperty('--x',x+'px');f.style.setProperty('--y',y+'px');
+    if(!reduce){f.style.setProperty('--rx',((r.height/2-y)/r.height*6)+'deg');f.style.setProperty('--ry',((x-r.width/2)/r.width*6)+'deg')}});
+  f.addEventListener('pointerleave',()=>{f.style.setProperty('--rx','0deg');f.style.setProperty('--ry','0deg')});
+});
+
+/* terminal */
+const cmd='curl -fsSL https://raw.githubusercontent.com/Sigabiel/Sokra/main/scripts/install.sh | bash';
+const term=$('#term');
+const lines=[['p','$ '],['t',cmd],['n'],['m','[1/3] Checking Node and pnpm'],['ok',' ✓'],['n'],['m','[2/3] Downloading Sokra'],['ok',' ✓'],['n'],['m','[3/3] Installing dependencies'],['ok',' ✓'],['n'],['n'],['p','$ '],['t','sokra'],['n'],['n'],['ok','  ● '],['t','Sokra is running'],['n'],['n'],['m','    Open   '],['p','http://localhost:8787'],['n'],['m','    Data   '],['t','~/.sokra'],['n'],['n'],['m','  Stop it with sokra stop']];
+let termPlayed=false;
+const playTerm=async()=>{if(termPlayed)return;termPlayed=true;const wait=ms=>new Promise(r=>setTimeout(r,reduce?0:ms));
+  for(const [k,v] of lines){if(k==='n'){term.append('\n');await wait(140);continue}
+    const s=document.createElement('span');if(k!=='t')s.className=k;term.append(s);
+    if(k==='t'&&!reduce){for(let i=0;i<=v.length;i+=3){s.textContent=v.slice(0,i);await wait(14)}s.textContent=v;await wait(300)}else{s.textContent=v;await wait(k==='m'?420:60)}}};
+const termObs=new IntersectionObserver(es=>{if(es[0].isIntersecting){playTerm();termObs.disconnect()}},{threshold:.5});termObs.observe(term);
+$('#copy').addEventListener('click',async e=>{try{await navigator.clipboard.writeText(cmd);e.target.textContent='Copied'}catch{e.target.textContent='Select the command to copy'}setTimeout(()=>e.target.textContent='Copy install command',1800)});
+
+/* end mark draws on view */
+const endPath=$('#endMark path');endPath.style.strokeDasharray=endPath.getTotalLength();endPath.style.strokeDashoffset=reduce?0:endPath.getTotalLength();
+const endObs=new IntersectionObserver(es=>{if(es[0].isIntersecting){drawPath(endPath,2400,0);endObs.disconnect()}},{threshold:.5});endObs.observe($('#endMark'));
+
+/* mobile phones: parallax, notification, offline review loop, voice wave */
+const phones=$('#phones'),pA=$('#phoneA'),pB=$('#phoneB'),mobSec=$('#mobile');
+const mobPar=()=>{if(reduce)return;const r=mobSec.getBoundingClientRect(),p=clamp((innerHeight-r.top)/(innerHeight+r.height),0,1)-.5;
+  pA.style.transform=`translateY(${p*-90}px) rotate(${-4+p*4}deg)`;pB.style.transform=`translateY(${40+p*70}px) rotate(${5-p*5}deg)`};
+addEventListener('scroll',mobPar,{passive:true});mobPar();
+const mcard=$('#mcard'),mrate=$('#mrate'),rates=[...mrate.children],notif=$('#notif'),offPill=$('#offPill');
+const mq=[['Metric','Which three properties make d a metric?','d(x, y) ≥ 0 with equality only for x = y, symmetry, and the triangle inequality.'],
+  ['Open ball','What is the open ball B(x, r)?','All points y with d(x, y) < r.'],
+  ['Cauchy sequence','When is a sequence Cauchy?','For every ε > 0 there is an N with d(xₙ, xₘ) < ε for all n, m ≥ N.'],
+  ['Partial derivative','What does ∂f/∂xᵢ measure?','The rate of change of f along the i-th coordinate, with the others held fixed.']];
+let mi=0,mDone=0,mOn=false,mLoop=null;
+const setCard=()=>{const [c,q,a]=mq[mi%mq.length];mcard.querySelectorAll('i').forEach(e=>e.textContent=c);mcard.querySelector('.mf p').textContent=q;mcard.querySelector('.mb p').textContent=a};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const runPhone=async()=>{if(mLoop)return;mLoop=true;
+  await sleep(600);notif.classList.add("in");await sleep(2600);notif.classList.remove('in');
+  while(mOn){await sleep(1400);mcard.classList.add('flip');mrate.classList.add('on');await sleep(1700);
+    const r=[2,2,3,1][mi%4];rates[r].classList.add('hit');await sleep(350);rates[r].classList.remove('hit');
+    mcard.style.transform=`translate(${[-1,-.5,.5,1][r]*140}%,-10px) rotate(${[-1,-.5,.5,1][r]*14}deg) rotateY(180deg)`;mcard.classList.add('fly');mrate.classList.remove('on');
+    mDone=mDone%12+1;$('#pDone').textContent=mDone;$('#pBar').style.width=mDone/12*100+'%';$('#syncN').textContent=mDone;offPill.classList.remove('bump');void offPill.offsetWidth;offPill.classList.add('bump');
+    await sleep(550);mcard.style.transition='none';mcard.classList.remove('fly','flip');mcard.classList.add('enter');mcard.style.transform='translateY(14px)';mi++;setCard();void mcard.offsetWidth;
+    mcard.style.transition='';mcard.style.transform='';mcard.classList.remove('enter')}
+  mLoop=null};
+const pms=$$('#phoneB .pm'),bars=$$('#wave i');
+let waveT=0;
+const wave=()=>{if(!mOn)return;waveT+=.18;bars.forEach((b,i)=>b.style.height=(25+Math.abs(Math.sin(waveT+i*.7)*Math.cos(waveT*.6+i))*75)+'%');setTimeout(wave,110)};
+const phoneObs=new IntersectionObserver(es=>{const was=mOn;mOn=es[0].isIntersecting;
+  if(mOn&&!was){pms.forEach((m,i)=>setTimeout(()=>m.classList.add('in'),reduce?0:500+i*900));if(!reduce){runPhone();wave()}}},{threshold:.35});
+phoneObs.observe(phones);
+
+/* smooth slide to sections, content centered below the nav */
+const navH=()=>nav.offsetHeight;
+const targetY=el=>{
+  if(el.id==='curve')return el.offsetTop;
+  if(el.id==='top')return 0;
+  const box=el.querySelector(':scope > .wrap')||el,r=box.getBoundingClientRect(),avail=innerHeight-navH();
+  // measure without the reveal offset of children that are not in yet
+  const y=scrollY+r.top-navH();
+  return Math.max(0,r.height<=avail?y-(avail-r.height)/2:y-16)};
+let scrollAnim=0;
+const slideTo=y=>{cancelAnimationFrame(scrollAnim);y=clamp(y,0,document.documentElement.scrollHeight-innerHeight);
+  if(reduce){scrollTo(0,y);return}
+  const y0=scrollY,d=y-y0,dur=clamp(Math.abs(d)*.35,500,1300),t0=performance.now(),ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
+  const step=now=>{const t=Math.min(1,(now-t0)/dur);scrollTo(0,y0+d*ease(t));if(t<1)scrollAnim=requestAnimationFrame(step)};
+  scrollAnim=requestAnimationFrame(step)};
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute('href').slice(1),el=id&&document.getElementById(id);
+  if(!el)return;e.preventDefault();slideTo(targetY(el))});
+addEventListener('wheel',()=>cancelAnimationFrame(scrollAnim),{passive:true});
+addEventListener('touchstart',()=>cancelAnimationFrame(scrollAnim),{passive:true});
+
+onScroll();
+}
+</script>
+</body>
+</html>

@@ -4,11 +4,11 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Check, MessageSquareText, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
+import { BackButton } from "@/components/BackButton.tsx";
 import { Markdown } from "@/components/Markdown.tsx";
 import { Placeholder } from "@/components/Page.tsx";
 import { type GoalMoment, GoalReached, MilestoneDialog } from "@/components/streak/Celebrations.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
 import { markSeen, STREAK_KEY, seen, useStreak, useStreakSettings } from "@/hooks/useStreak.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
@@ -146,26 +146,31 @@ export function ReviewView() {
   const scope = card?.moduleName ?? (moduleId ? null : t("review.allModules"));
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-6 py-6">
-      <header className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <SidebarTrigger className="-ml-2 md:hidden" />
-          <h1 className="type-body font-semibold">{t("review.title")}</h1>
-          {scope && <span className="text-muted-foreground">· {scope}</span>}
+    <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-4 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] md:min-h-0 md:gap-5 md:px-6 md:py-6">
+      <header className="flex flex-col gap-2 max-md:flex-row max-md:items-center max-md:gap-3">
+        <BackButton fallback="/flashcards" className="-ml-3 md:hidden" />
+        <div className="flex items-center gap-2 max-md:order-last">
+          <h1 className="type-body font-semibold max-md:sr-only">{t("review.title")}</h1>
+          {scope && <span className="text-muted-foreground max-md:hidden">· {scope}</span>}
           {card && !moment && (
-            <span className="text-muted-foreground">
+            <span className="text-muted-foreground max-md:hidden">
               · {t("review.progress", { current: index + 1, total })}
             </span>
           )}
-          <span className="flex-1" />
+          {card && !moment && (
+            <span className="type-small text-muted-foreground tabular-nums md:hidden">
+              {index + 1} / {total}
+            </span>
+          )}
+          <span className="flex-1 max-md:hidden" />
           {card && !moment && <TalkAboutCard card={card} />}
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="ghost" size="sm" className="max-md:hidden">
             <Link to="/flashcards/edit" search={moduleId ? { moduleId } : {}}>
               {t("view.flashcards.edit")}
             </Link>
           </Button>
         </div>
-        <div className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
+        <div className="h-1 overflow-hidden rounded-full bg-muted max-md:flex-1" aria-hidden>
           <div
             className="relative h-full overflow-hidden rounded-full bg-primary transition-all"
             style={{ width: `${total ? (index / total) * 100 : 0}%` }}
@@ -215,14 +220,21 @@ export function ReviewView() {
       {card && !moment && (
         <>
           <ReviewCardView key={card.id} card={card} revealed={revealed} />
-          {revealed ? (
-            <RatingButtons card={card} onRate={rate} disabled={review.isPending} />
-          ) : (
-            <Button size="lg" className="self-center" onClick={() => setRevealed(true)}>
-              {t("review.reveal")}
-            </Button>
-          )}
-          <p className="text-center type-small text-muted-foreground">
+          {/* On phones the reveal button and the ratings sit at the bottom, under the thumb. */}
+          <div className="flex flex-col max-md:sticky max-md:bottom-0 max-md:-mx-4 max-md:mt-auto max-md:border-t max-md:bg-background max-md:px-4 max-md:pt-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {revealed ? (
+              <RatingButtons card={card} onRate={rate} disabled={review.isPending} />
+            ) : (
+              <Button
+                size="lg"
+                className="self-center max-md:h-14 max-md:w-full"
+                onClick={() => setRevealed(true)}
+              >
+                {t("review.reveal")}
+              </Button>
+            )}
+          </div>
+          <p className="text-center type-small text-muted-foreground max-md:hidden">
             {revealed ? t("review.keysRate") : t("review.keysReveal")}
           </p>
           {review.isError && (
@@ -242,7 +254,7 @@ function ReviewCardView({ card, revealed }: { card: ReviewCard; revealed: boolea
   const last = card.schedule.lastReviewedAt;
   return (
     <article
-      className="flex animate-fade-up flex-col gap-5 rounded-xl border bg-card p-8 shadow-sm"
+      className="flex animate-fade-up flex-col gap-4 rounded-xl border bg-card p-5 shadow-sm md:gap-5 md:p-8"
       aria-live="polite"
     >
       <div className="flex items-center gap-2 type-small text-muted-foreground">
@@ -261,7 +273,7 @@ function ReviewCardView({ card, revealed }: { card: ReviewCard; revealed: boolea
         )}
       </div>
       <div className="type-reading" data-testid="card-front">
-        <div className="text-[1.625rem] leading-snug">
+        <div className="text-[1.375rem] leading-snug md:text-[1.625rem]">
           <Markdown text={card.front} />
         </div>
       </div>
@@ -314,12 +326,13 @@ function RatingButtons({
           data-rating={rating}
           disabled={disabled}
           onClick={() => onRate(rating)}
-          className="flex animate-fade-up flex-col items-center gap-1 rounded-lg border bg-card px-3 py-3 transition-[color,background-color,border-color,scale] stagger hover:border-line-strong hover:bg-muted active:scale-[0.97] disabled:opacity-50"
+          className="flex min-h-14 animate-fade-up flex-col items-center justify-center gap-1 rounded-lg border bg-card px-1 py-2 transition-[color,background-color,border-color,scale] stagger hover:border-line-strong hover:bg-muted active:scale-[0.97] disabled:opacity-50"
           style={staggerIndex(i)}
         >
           <span className={cn("font-semibold", RATING_STYLE[rating])}>{t(`cards.rating.${rating}`)}</span>
           <span className="type-small text-muted-foreground">
-            {i + 1} · {formatInterval(intl, now, card.next[rating])}
+            <span className="max-md:hidden">{i + 1} · </span>
+            {formatInterval(intl, now, card.next[rating])}
           </span>
         </button>
       ))}

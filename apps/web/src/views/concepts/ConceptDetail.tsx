@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
@@ -66,8 +67,8 @@ export function ConceptDetailView({ id }: { id: string }) {
   if (!concept.data) return null;
   const c = concept.data;
   return (
-    <div className="flex flex-col gap-5 px-9 py-7">
-      <header className="flex items-start justify-between gap-4">
+    <div className="flex flex-col gap-5 px-4 pt-1 pb-8 md:px-9 md:py-7">
+      <header className="flex flex-col items-start justify-between gap-4 md:flex-row">
         {editing ? (
           <EditForm concept={c} onDone={() => setEditing(false)} />
         ) : (
@@ -83,7 +84,7 @@ export function ConceptDetailView({ id }: { id: string }) {
           </div>
         )}
         {!editing && (
-          <div className="flex shrink-0 gap-2">
+          <div className="flex shrink-0 flex-wrap gap-2 max-md:chip-row max-md:flex-nowrap max-md:*:h-9! max-md:*:shrink-0 max-md:*:rounded-full!">
             <Button variant="outline" onClick={() => setEditing(true)}>
               <Pencil aria-hidden />
               {t("concepts.edit")}
@@ -99,7 +100,7 @@ export function ConceptDetailView({ id }: { id: string }) {
       </header>
 
       {c.contexts.length > 0 ? (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-4">
           {c.contexts.map((context) => (
             <ContextCard
               key={context.id}
@@ -547,6 +548,7 @@ function ContextCard({
 }
 
 function Relations({ concept }: { concept: ConceptDetail }) {
+  const isMobile = useIsMobile();
   const t = useT();
   const [, setSearch] = useConceptsSearch();
   const graph = useQuery({ queryKey: ["concepts", "graph"], queryFn: api.conceptGraph });
@@ -571,10 +573,10 @@ function Relations({ concept }: { concept: ConceptDetail }) {
 
   return (
     <section
-      className="flex flex-col gap-3 rounded-lg border bg-card px-5 py-4"
+      className="flex flex-col gap-3 rounded-lg border bg-card px-4 py-4 md:px-5"
       aria-labelledby="relations-title"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="relations-title" className="type-heading">
           {t("concepts.relations")}
         </h3>
@@ -592,6 +594,7 @@ function Relations({ concept }: { concept: ConceptDetail }) {
         <>
           <div className="rounded-md bg-[radial-gradient(circle,var(--line)_1px,transparent_1px)] bg-[length:22px_22px] py-2">
             <EgoGraph
+              width={isMobile ? 400 : 900}
               center={center}
               neighbours={neighbours}
               edges={edges}
