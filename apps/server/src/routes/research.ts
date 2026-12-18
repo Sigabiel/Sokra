@@ -1,6 +1,7 @@
 import type {
   ApiError,
   ResearchActivityKind,
+  ResearchModuleResult,
   ResearchPageDto,
   ResearchPlan,
   ResearchRunDetail,
@@ -12,6 +13,7 @@ import { z } from "zod";
 import { ProviderError } from "../ai/providers.ts";
 import type { AiContext } from "../ai/run.ts";
 import type { ResearchPage, ResearchRun, ResearchTask } from "../generated/prisma/client.ts";
+import { createResearchModule, PlanError, researchModuleInput } from "../research/apply.ts";
 import { briefComplete, briefPatch, budgetFor, estimate, mergeBrief, readBrief } from "../research/brief.ts";
 import { historyMessages, interviewMessageDto, runInterviewTurn } from "../research/interview.ts";
 import type { ResearchRunner } from "../research/runner.ts";
@@ -35,6 +37,8 @@ class HttpError extends Error {
 
 function fail(c: Context, error: unknown) {
   if (error instanceof HttpError) return c.json<ApiError>({ error: error.message }, error.status);
+  if (error instanceof PlanError)
+    return c.json<ApiError>({ error: error.message }, error.message === "plan_not_ready" ? 409 : 400);
   if (error instanceof z.ZodError) return c.json<ApiError>({ error: "invalid_request" }, 400);
   if (error instanceof ProviderError)
     return c.json<ApiError & { message: string }>({ error: error.code, message: error.message }, 400);
@@ -79,6 +83,7 @@ function summaryOf(run: ResearchRun, tasks: ResearchTask[], counts: { kept: numb
     startedAt: run.startedAt?.toISOString() ?? null,
     finishedAt: run.finishedAt?.toISOString() ?? null,
     seen: run.seenAt !== null,
+    appliedAt: run.appliedAt?.toISOString() ?? null,
     chapters: plan ? plan.chapters.length : tasks.filter((t) => t.role === "researcher").length,
     concepts: plan ? plan.chapters.reduce((n, ch) => n + ch.concepts.length, 0) : 0,
     sourcesKept: counts.kept,
@@ -332,7 +337,35 @@ export function researchRoutes(ctx: AiContext, runner: ResearchRunner) {
       try {
         const run = await load(c.req.param("id"));
         if (run.status !== "done" || !run.plan) throw new HttpError(409, "plan_not_ready");
-        return c.json<ResearchPlan>(run.plan as unknown as ResearchPlan);
+        const plan = run.plan as unknown as ResearchPlan;
+        // The saved page's part each source cites, so the review can open it at the quote.
+        const ids = plan.chapters.flatMap((ch) =>
+          ch.concepts.flatMap((x) => x.sources.map((s) => s.sectionId)),
+        );
+        const sections = await db.section.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, pageStart: true },
+        });
+        const page = new Map(sections.map((s) => [s.id, s.pageStart]));
+        return c.json<ResearchPlan>({
+          ...plan,
+          chapters: plan.chapters.map((ch) => ({
+            ...ch,
+            concepts: ch.concepts.map((x) => ({
+              ...x,
+              sources: x.sources.map((s) => ({ ...s, page: page.get(s.sectionId) ?? 1 })),
+            })),
+          })),
+        });
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
+    .post("/:id/module", async (c) => {
+      try {
+        const run = await load(c.req.param("id"));
+        const input = researchModuleInput.parse(await c.req.json());
+        return c.json<ResearchModuleResult>(await createResearchModule(ctx, run, input));
       } catch (error) {
         return fail(c, error);
       }

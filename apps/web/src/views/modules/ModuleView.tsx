@@ -34,25 +34,53 @@ function ExamLine({ module }: { module: ModuleDetail }) {
   return <p className="text-muted-foreground">{parts.join(" · ")}</p>;
 }
 
+const useResearchRun = (moduleId: string) => useResearchRuns().data?.find((r) => r.moduleId === moduleId);
+
 /** Research modules: where their research run is, and a link to it. */
 function ResearchLine({ moduleId }: { moduleId: string }) {
   const t = useT();
-  const runs = useResearchRuns();
-  const run = runs.data?.find((r) => r.moduleId === moduleId);
+  const run = useResearchRun(moduleId);
   if (!run) return <p className="text-muted-foreground">{t("module.research")}</p>;
   return (
     <p className="text-muted-foreground">
       {t("module.research")} ·{" "}
+      {run.appliedAt && <>{t("module.research.sources", { count: run.sourcesKept })} · </>}
       <Link
         to="/research/$runId"
         params={{ runId: run.id }}
         className="text-primary underline-offset-4 hover:underline"
+        data-testid="module-research-link"
       >
-        {run.status === "done"
-          ? t("module.research.plan")
-          : t("module.research.progress", { value: run.progress })}
+        {run.status !== "done"
+          ? t("module.research.progress", { value: run.progress })
+          : run.appliedAt
+            ? t("module.research.plan")
+            : t("module.research.review")}
       </Link>
     </p>
+  );
+}
+
+/** In place of concept extraction: the module was built by research, and the plan stays as accepted. */
+function ResearchPanel({ moduleId }: { moduleId: string }) {
+  const t = useT();
+  const run = useResearchRun(moduleId);
+  return (
+    <aside className="flex flex-col gap-2 rounded-lg border bg-card p-4" data-testid="research-panel">
+      <h2 className="type-heading">{t("module.research.panel.title")}</h2>
+      <p className="type-small text-muted-foreground">
+        {t("module.research.panel.text", { count: run?.sourcesKept ?? 0 })}
+      </p>
+      {run && (
+        <Link
+          to="/research/$runId"
+          params={{ runId: run.id }}
+          className="type-small text-primary underline-offset-4 hover:underline"
+        >
+          {t("module.research.panel.link")}
+        </Link>
+      )}
+    </aside>
   );
 }
 
@@ -183,13 +211,19 @@ function ModuleContent({ module }: { module: ModuleDetail }) {
           ) : (
             <div className="grid items-start gap-6 lg:grid-cols-[1fr_18rem]">
               <div className="flex min-w-0 flex-col gap-4">
-                <p className="max-w-prose text-muted-foreground">{t("outline.intro")}</p>
+                <p className="max-w-prose text-muted-foreground">
+                  {t(module.kind === "research" ? "outline.introResearch" : "outline.intro")}
+                </p>
                 <GoalFilterBar module={module} value={filter} onChange={setFilter} />
                 <OutlineEditor module={module} filter={filter} onPaste={() => setPasting(true)} />
               </div>
               <div className="flex flex-col gap-4">
                 <KeepPanel module={module} />
-                <ExtractionPanel module={module} />
+                {module.kind === "research" ? (
+                  <ResearchPanel moduleId={module.id} />
+                ) : (
+                  <ExtractionPanel module={module} />
+                )}
               </div>
             </div>
           )}

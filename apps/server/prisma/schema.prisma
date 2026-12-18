@@ -68,6 +68,8 @@ model ModuleOutlineNode {
   /// Order among siblings. Fractional, so a node can move between two others without renumbering.
   position Float
   title    String
+  /// Section IDs of the sources a researched chapter was built from: string[] (empty for material modules).
+  sourceSectionIds Json @default("[]")
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -82,6 +84,17 @@ model ModuleOutlineNode {
   sessions Session[]
 
   @@index([moduleId, parentId, position])
+}
+
+/**
+ * Where a concept of a module stands: not covered yet (cards locked until a lecture unlocks it), in
+ * rotation (its cards are scheduled), or known (in the module, its definition card suspended).
+ * Modules without unlocking keep every term in rotation.
+ */
+enum TermState {
+  not_covered
+  in_rotation
+  known
 }
 
 enum LearningGoal {
@@ -102,6 +115,7 @@ model ModuleTerm {
   suggested     Boolean       @default(false)
   /// Concept extraction found it in the lecture's learning outcomes, a hint that the exam asks for it.
   examHint      Boolean       @default(false)
+  state         TermState     @default(in_rotation)
   position      Float
 
   createdAt DateTime  @default(now())
@@ -199,6 +213,8 @@ model ConceptContext {
   examples            Json    @default("[]")
   /// Section IDs this context was taken from: string[].
   sourceSectionIds    Json    @default("[]")
+  /// The passages of sources that support the definition: { sectionId, quote }[].
+  sourceQuotes        Json    @default("[]")
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -442,11 +458,20 @@ enum CardStatus {
   active
   /// A proposal the learner discarded. Kept so it is not proposed again.
   dismissed
+  /// Kept but not scheduled: the definition card of a concept the learner already knows.
+  suspended
+}
+
+/// A definition card is made once per concept and module from the concept's definition; other cards are questions.
+enum CardKind {
+  question
+  definition
 }
 
 model Card {
   id               String    @id @default(uuid(7))
   status           CardStatus @default(active)
+  kind             CardKind   @default(question)
   /// The module the card belongs to; due counts and the exam date come from here.
   moduleId         String?
   conceptId        String?
@@ -613,6 +638,8 @@ model ResearchRun {
   finishedAt  DateTime?
   /// When the learner saw the "ready" notification.
   seenAt      DateTime?
+  /// When the reviewed plan was written into the module. Afterwards the plan never changes the module again.
+  appliedAt   DateTime?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt

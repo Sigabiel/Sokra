@@ -12,7 +12,8 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { AiContext } from "../ai/run.ts";
 import { ConceptExtractor } from "../concepts/extract.ts";
-import type { LearningGoal } from "../generated/prisma/enums.ts";
+import { sourceQuotes } from "../concepts/store.ts";
+import type { LearningGoal, TermState } from "../generated/prisma/enums.ts";
 import { type ParsedNode, parseOutline } from "../modules/outline-text.ts";
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
@@ -59,7 +60,13 @@ const importInput = z.object({ text: z.string().min(1).max(50_000) });
 
 class NotFound extends Error {}
 
-type Row = { id: string; parentId: string | null; position: number; title: string };
+type Row = {
+  id: string;
+  parentId: string | null;
+  position: number;
+  title: string;
+  sourceSectionIds: unknown;
+};
 type TermRow = {
   id: string;
   outlineNodeId: string;
@@ -68,6 +75,7 @@ type TermRow = {
   goal: LearningGoal | null;
   suggested: boolean;
   examHint: boolean;
+  state: TermState;
   concept: {
     shortDefinition: string;
     contexts: {
@@ -75,16 +83,17 @@ type TermRow = {
       definitionInContext: string;
       notation: string | null;
       sourceSectionIds: unknown;
+      sourceQuotes: unknown;
     }[];
   } | null;
 };
 
 const contextOf = (term: TermRow, moduleId: string) =>
   term.concept?.contexts.find((c) => c.moduleId === moduleId);
-const sourceIds = (term: TermRow, moduleId: string): string[] => {
-  const ids = contextOf(term, moduleId)?.sourceSectionIds;
-  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
-};
+const idList = (ids: unknown): string[] =>
+  Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+const sourceIds = (term: TermRow, moduleId: string): string[] =>
+  idList(contextOf(term, moduleId)?.sourceSectionIds);
 
 /** Builds the outline tree from flat rows, ordered by position. */
 function buildOutline(
@@ -95,7 +104,19 @@ function buildOutline(
 ): OutlineNodeDto[] {
   const byId = new Map<string, OutlineNodeDto>();
   const sorted = [...nodes].sort((a, b) => a.position - b.position);
-  for (const node of sorted) byId.set(node.id, { id: node.id, title: node.title, terms: [], children: [] });
+  const pick = (ids: string[], quotes = new Map<string, string>()) =>
+    ids
+      .map((id) => sources.get(id))
+      .filter((s): s is TermSource => Boolean(s))
+      .map((s) => ({ ...s, quote: quotes.get(s.sectionId) ?? null }));
+  for (const node of sorted)
+    byId.set(node.id, {
+      id: node.id,
+      title: node.title,
+      sources: pick(idList(node.sourceSectionIds)),
+      terms: [],
+      children: [],
+    });
   for (const term of terms) {
     const context = contextOf(term, moduleId);
     byId.get(term.outlineNodeId)?.terms.push({
@@ -105,11 +126,10 @@ function buildOutline(
       goal: term.goal,
       suggested: term.suggested,
       examHint: term.examHint,
+      state: term.state,
       definition: context?.definitionInContext || term.concept?.shortDefinition || null,
       notation: context?.notation ?? null,
-      sources: sourceIds(term, moduleId)
-        .map((id) => sources.get(id))
-        .filter((s): s is TermSource => Boolean(s)),
+      sources: pick(sourceIds(term, moduleId), sourceQuotes(context?.sourceQuotes)),
     });
   }
   const roots: OutlineNodeDto[] = [];
@@ -142,7 +162,13 @@ const moduleInclude = {
               shortDefinition: true,
               contexts: {
                 where: LIVE,
-                select: { moduleId: true, definitionInContext: true, notation: true, sourceSectionIds: true },
+                select: {
+                  moduleId: true,
+                  definitionInContext: true,
+                  notation: true,
+                  sourceSectionIds: true,
+                  sourceQuotes: true,
+                },
               },
             },
           },
@@ -209,7 +235,10 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
   }
   const loadDetail = async (id: string) => {
     const module = await load(id);
-    const ids = module.outline.flatMap((n) => n.terms.flatMap((t) => sourceIds(t, module.id)));
+    const ids = module.outline.flatMap((n) => [
+      ...idList(n.sourceSectionIds),
+      ...n.terms.flatMap((t) => sourceIds(t, module.id)),
+    ]);
     const sections = ids.length
       ? await db.section.findMany({
           where: { id: { in: ids }, document: LIVE },
@@ -218,12 +247,12 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
             title: true,
             pageStart: true,
             documentId: true,
-            document: { select: { title: true, url: true } },
+            document: { select: { title: true, url: true, site: true, trust: true } },
           },
         })
       : [];
     const sources = new Map(
-      sections.map((s) => [
+      sections.map((s): [string, TermSource] => [
         s.id,
         {
           sectionId: s.id,
@@ -232,6 +261,9 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
           title: s.title,
           page: s.pageStart,
           documentUrl: s.document.url,
+          site: s.document.site,
+          trust: s.document.trust,
+          quote: null,
         },
       ]),
     );

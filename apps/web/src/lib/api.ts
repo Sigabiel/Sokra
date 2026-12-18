@@ -51,6 +51,8 @@ import {
   type ProviderUpdate,
   type RegisterInput,
   type ResearchBriefUpdate,
+  type ResearchModuleInput,
+  type ResearchModuleResult,
   type ResearchPlan,
   type ResearchRunDetail,
   type ResearchRunSummary,
@@ -356,6 +358,8 @@ export const api = {
     request<ResearchRunDetail>(`/research/${id}/resume`, { method: "POST", body: { budgetUsd } }),
   researchSeen: (id: string) => request<void>(`/research/${id}/seen`, { method: "POST" }),
   researchPlan: (id: string) => request<ResearchPlan>(`/research/${id}/plan`),
+  createResearchModule: (id: string, body: ResearchModuleInput) =>
+    request<ResearchModuleResult>(`/research/${id}/module`, { method: "POST", body }),
   webSettings: () => request<WebStatus>("/settings/web"),
   setWebSettings: (change: Partial<WebSettings>) =>
     request<WebStatus>("/settings/web", { method: "PUT", body: change }),

@@ -1,4 +1,17 @@
-import type { ModuleSummary, ResearchPlan, ResearchRunDetail, ResearchRunSummary } from "@sokra/shared";
+import type {
+  CardDto,
+  CardOverview,
+  ConceptDetail,
+  ModuleDetail,
+  ModuleSummary,
+  ResearchModuleInput,
+  ResearchModuleResult,
+  ResearchPlan,
+  ResearchRunDetail,
+  ResearchRunSummary,
+  ReviewQueue,
+  StreakDto,
+} from "@sokra/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fakeClaim, withFakes } from "../ai/fake.ts";
 import type { AiContext } from "../ai/run.ts";
@@ -184,6 +197,122 @@ describe("interview and research run", () => {
       include: { document: true },
     });
     expect(new Set(sections.map((s) => s.document.moduleId))).toEqual(new Set([run.moduleId]));
+  });
+
+  it("turns the reviewed plan into the module: chapters, concepts, sources, known concepts", async () => {
+    const plan = await json<ResearchPlan>(await send("GET", `/research/${run.id}/plan`));
+    const [first, second] = plan.chapters;
+    if (!first || !second) throw new Error("plan has two chapters");
+    // The learner swaps the chapters, renames one, removes a concept, marks one as known and keeps
+    // "Git" from the interview as a known concept without a chapter of the plan.
+    const input: ResearchModuleInput = {
+      chapters: [
+        {
+          title: "Tooling",
+          concepts: second.concepts.map((c, i) => ({
+            ref: { chapter: 1, concept: i },
+            name: c.name,
+            known: false,
+          })),
+        },
+        {
+          title: first.title,
+          concepts: [
+            { ref: { chapter: 0, concept: 0 }, name: first.concepts[0]?.name ?? "", known: true },
+            { ref: { chapter: 0, concept: 1 }, name: "Workflow basics", known: false },
+          ],
+        },
+        { title: "What you already know", concepts: [{ ref: null, name: "Git", known: true }] },
+      ],
+    };
+    const res = await send("POST", `/research/${run.id}/module`, input);
+    expect(res.status).toBe(200);
+    const result = await json<ResearchModuleResult>(res);
+    const conceptCount = second.concepts.length + 3;
+    expect(result).toEqual({ moduleId: run.moduleId, chapters: 3, concepts: conceptCount, known: 2 });
+
+    const module = await json<ModuleDetail>(await send("GET", `/modules/${run.moduleId}`));
+    expect(module.outline.map((n) => n.title)).toEqual(["Tooling", "Core ideas", "What you already know"]);
+    const core = module.outline[1];
+    expect(core?.terms.map((t) => [t.label, t.state, t.goal])).toEqual([
+      ["Core ideas fundamentals", "known", "long_term"],
+      ["Workflow basics", "in_rotation", "long_term"],
+    ]);
+    // Sources with their quote, on the concept and (all of them) on the chapter.
+    const term = core?.terms[0];
+    expect(term?.definition).toBeTruthy();
+    expect(term?.sources).toHaveLength(2);
+    expect(term?.sources.map((s) => s.quote)).toContain(fakeClaim("Core ideas fundamentals", "Core ideas"));
+    expect(term?.sources[0]?.site).toBeTruthy();
+    expect(core?.sources.length).toBeGreaterThanOrEqual(2);
+    expect(module.outline[2]?.sources).toEqual([]);
+
+    // The concept view shows the same sources with the quote.
+    const concept = await json<ConceptDetail>(await send("GET", `/concepts/${term?.conceptId}`));
+    const context = concept.contexts.find((c) => c.moduleId === run.moduleId);
+    expect(context?.sources.map((s) => s.quote)).toContain(
+      fakeClaim("Core ideas fundamentals", "Core ideas"),
+    );
+    // A renamed concept keeps the plan's name as an alias; relations come along.
+    const renamed = await json<ConceptDetail>(await send("GET", `/concepts/${core?.terms[1]?.conceptId}`));
+    expect(renamed.aliases).toContain(first.concepts[1]?.name);
+    expect(renamed.relations.map((r) => r.concept.name)).toContain("Core ideas fundamentals");
+
+    // One definition card per concept; known ones suspended, the one without a definition has none.
+    const cards = await ctx.db.card.findMany({ where: { moduleId: run.moduleId, kind: "definition" } });
+    expect(cards).toHaveLength(conceptCount - 1);
+    const suspended = cards.filter((c) => c.status === "suspended");
+    expect(suspended.map((c) => c.front)).toEqual(["Core ideas fundamentals"]);
+  });
+
+  it("keeps suspended cards out of the review queue, due counts and the concept list", async () => {
+    const queue = await json<ReviewQueue>(await send("GET", `/cards/queue?moduleId=${run.moduleId}`));
+    expect(queue.cards.map((c) => c.front)).not.toContain("Core ideas fundamentals");
+    expect(queue.cards.every((c) => c.status === "active")).toBe(true);
+    const active = await ctx.db.card.count({ where: { moduleId: run.moduleId, status: "active" } });
+    expect(queue.cards).toHaveLength(active);
+    const overview = await json<CardOverview>(await send("GET", "/cards/overview"));
+    expect(overview.modules.find((m) => m.moduleId === run.moduleId)?.cards).toBe(active);
+    const list = await json<CardDto[]>(await send("GET", `/cards?moduleId=${run.moduleId}`));
+    expect(list.some((c) => c.status === "suspended")).toBe(false);
+    const streak = await json<StreakDto>(await send("GET", "/streak"));
+    expect(streak.goal.due).toBe(overview.due);
+  });
+
+  it("creates the module once: a second request changes nothing", async () => {
+    const before = {
+      nodes: await ctx.db.moduleOutlineNode.count({ where: { moduleId: run.moduleId ?? "" } }),
+      cards: await ctx.db.card.count({ where: { moduleId: run.moduleId } }),
+      concepts: await ctx.db.concept.count(),
+    };
+    // A deleted definition card is not made again either.
+    const card = await ctx.db.card.findFirstOrThrow({ where: { moduleId: run.moduleId, status: "active" } });
+    await send("DELETE", `/cards/${card.id}`);
+    const again = await send("POST", `/research/${run.id}/module`, {
+      chapters: [{ title: "Something else", concepts: [{ ref: null, name: "Other", known: false }] }],
+    });
+    expect(again.status).toBe(200);
+    expect(await json<ResearchModuleResult>(again)).toMatchObject({ chapters: 3 });
+    expect(await ctx.db.moduleOutlineNode.count({ where: { moduleId: run.moduleId ?? "" } })).toBe(
+      before.nodes,
+    );
+    expect(await ctx.db.card.count({ where: { moduleId: run.moduleId } })).toBe(before.cards);
+    expect(await ctx.db.concept.count()).toBe(before.concepts);
+    expect(await ctx.db.card.findUnique({ where: { id: card.id } })).toMatchObject({
+      deletedAt: expect.any(Date),
+    });
+    const detail = await json<ResearchRunDetail>(await send("GET", `/research/${run.id}`));
+    expect(detail.appliedAt).toBeTruthy();
+  });
+
+  it("refuses references outside the plan", async () => {
+    const created = await json<ResearchRunDetail>(await send("POST", "/research", { topic: "Elsewhere" }));
+    const res = await send("POST", `/research/${created.id}/module`, {
+      chapters: [{ title: "A", concepts: [{ ref: null, name: "B", known: false }] }],
+    });
+    expect(res.status).toBe(409);
+    expect((await send("POST", `/research/${run.id}/module`, { chapters: [] })).status).toBe(400);
+    await send("DELETE", `/research/${created.id}`);
   });
 
   it("lists runs and marks the notification seen", async () => {

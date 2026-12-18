@@ -3,9 +3,10 @@ import en from "../src/i18n/locales/en.json" with { type: "json" };
 
 /**
  * The research flow end to end, on the fake model and fake web pages (SOKRA_FAKE_AI=1 in
- * playwright.config.ts): interview with brief and scope pushback, the run's progress, the notification.
+ * playwright.config.ts): interview with brief and scope pushback, the run's progress, reviewing the
+ * plan and creating the module from it.
  */
-test("research a topic: interview, brief, research run, ready", async ({ page }) => {
+test("research a topic: interview, brief, research run, review, create the module", async ({ page }) => {
   test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
@@ -44,12 +45,86 @@ test("research a topic: interview, brief, research run, ready", async ({ page })
   await expect(page.getByTestId("research-agent").first()).toBeVisible();
   await expect(page.getByTestId("research-source").first()).toBeVisible({ timeout: 30_000 });
 
-  // Done: the plan at a glance, rejected listicles in the feed.
-  await expect(page.getByTestId("research-plan")).toBeVisible({ timeout: 60_000 });
+  // Done: the plan waits for review; the research itself (plan at a glance, rejected listicles in
+  // the feed) stays one click away.
+  await expect(page.getByTestId("research-review")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: en["research.review.showResearch"] }).click();
+  await expect(page.getByTestId("research-plan")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${topic} foundations`);
   await expect(page.getByTestId("research-plan")).toContainText("Core ideas fundamentals");
   await expect(page.locator('[data-testid="research-source"][data-kept="false"]').first()).toContainText(
     en["research.source.rejected"],
   );
+  await page.getByRole("button", { name: en["research.review"] }).click();
+
+  // Review: chapters with concepts and sources; what the learner said they know is pre-marked.
+  const review = page.getByTestId("research-review");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en["research.review"]);
+  const chapters = review.getByTestId("review-chapter");
+  await expect(chapters).toHaveCount(5);
+  await expect(chapters.last()).toContainText(en["research.review.knownChapter"]);
+  await chapters.last().click();
+  await expect(review.getByTestId("review-concept").filter({ hasText: "Git" })).toHaveAttribute(
+    "data-known",
+    "true",
+  );
+
+  // A source opens its saved copy with the quote highlighted.
+  await chapters.first().click();
+  const concepts = review.getByTestId("review-concept");
+  await expect(concepts.first()).toContainText("Core ideas fundamentals");
+  await concepts.first().getByTestId("source-chip").first().click();
+  await expect(page.getByTestId("web-page")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Learn it anyway and back; then the learner knows every concept, so no cards get scheduled
+  // (other e2e tests count due cards).
+  await concepts.first().getByRole("button", { name: en["research.review.knowThis"] }).click();
+  await expect(concepts.first()).toHaveAttribute("data-known", "true");
+  await concepts.first().getByRole("button", { name: en["research.review.learnAnyway"] }).click();
+  await expect(concepts.first()).toHaveAttribute("data-known", "false");
+  // Rename a chapter and move it up.
+  await review.getByRole("button", { name: "Actions for Tools and setup" }).click();
+  await page.getByRole("menuitem", { name: en["outline.rename"] }).click();
+  await review.getByLabel(en["research.review.chapterName"]).fill("Tooling");
+  await review.getByLabel(en["research.review.chapterName"]).press("Enter");
+  await review.getByRole("button", { name: "Actions for Tooling" }).click();
+  await page.getByRole("menuitem", { name: en["outline.moveUp"] }).click();
+  await expect(chapters.first()).toContainText("Tooling");
+  const knowThis = review.getByRole("button", { name: en["research.review.knowThis"] });
+  for (let i = 0; i < 5; i++) {
+    await chapters.nth(i).click();
+    await expect(review.getByRole("heading", { level: 2 })).toContainText(`${i + 1} · `);
+    while ((await knowThis.count()) > 0) await knowThis.first().click();
+    await expect(knowThis).toHaveCount(0);
+  }
+  const counts = page.getByTestId("review-counts");
+  await expect(counts).toContainText(`${en["research.review.count.chapters"]}5`);
+  await expect(counts).toContainText(`${en["research.review.count.concepts"]}14`);
+  await expect(counts).toContainText(`${en["research.review.count.known"]}14`);
+
+  // Create module: the module with its chapters, concepts and sources.
+  await page.getByTestId("create-module").click();
+  await expect(page).toHaveURL(/\/modules\//);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${topic} foundations`);
+  const outline = page.getByTestId("chapter");
+  await expect(outline).toHaveCount(5);
+  await expect(outline.first()).toContainText("Tooling");
+  await expect(outline.nth(1)).toContainText("Core ideas fundamentals");
+  await expect(
+    outline.nth(1).getByTestId("chapter-sources").getByTestId("source-chip").first(),
+  ).toBeVisible();
+  await expect(outline.last()).toContainText("Git");
+  await expect(outline.last()).toContainText(en["outline.known"]);
+  await expect(page.getByTestId("research-panel")).toBeVisible();
+  await expect(page.getByTestId("module-research-link")).toHaveText(en["module.research.plan"]);
+
+  // The concept shows its sources with the quote; opening one highlights it in the saved copy.
+  const moduleId = page.url().split("/modules/")[1] ?? "";
+  await page.goto(`/concepts?moduleId=${moduleId}&q=${encodeURIComponent("Core ideas fundamentals")}`);
+  const sources = page.getByTestId("concept-sources").first();
+  await expect(sources.locator('q[data-quote="true"]').first()).toBeVisible();
+  await sources.getByRole("listitem").first().getByRole("button").first().click();
+  await expect(page.getByTestId("web-page")).toBeVisible();
   expect(errors).toEqual([]);
 });

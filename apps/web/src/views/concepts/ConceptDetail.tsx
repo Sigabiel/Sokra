@@ -371,9 +371,15 @@ function ContextSources({ conceptId, context }: { conceptId: string; context: Co
                   t("editCards.meta.sourceValue", { document: source.label, page: source.page })
                 )}
               </span>
-              {source.excerpt && (
-                <q className="line-clamp-3 border-l-2 pl-2.5 type-small text-foreground/80 before:content-none after:content-none">
-                  {source.excerpt}
+              {(source.quote || source.excerpt) && (
+                <q
+                  className={cn(
+                    "line-clamp-3 border-l-2 pl-2.5 before:content-none after:content-none",
+                    source.quote ? "type-reading text-[15px] leading-6" : "type-small text-foreground/80",
+                  )}
+                  data-quote={Boolean(source.quote)}
+                >
+                  {source.quote || source.excerpt}
                 </q>
               )}
             </div>
@@ -436,6 +442,7 @@ function ContextSources({ conceptId, context }: { conceptId: string; context: Co
         <PageDialog
           doc={{ id: open.documentId, title: open.label, url: open.url }}
           page={open.page}
+          quote={open.quote}
           onClose={() => setOpen(null)}
         />
       )}

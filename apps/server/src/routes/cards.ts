@@ -18,7 +18,7 @@ import { inRotation, type LoadedCard, loadCard, loadCards, overview, retireExpir
 import { agentLanguage } from "../settings/store.ts";
 
 const LIVE = { deletedAt: null } as const;
-const STATUSES = ["proposed", "active", "dismissed"] as const;
+const STATUSES = ["proposed", "active", "dismissed", "suspended"] as const;
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const cardInput = z.object({

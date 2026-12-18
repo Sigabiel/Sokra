@@ -110,3 +110,32 @@ export function ProgressRing({ value, label }: { value: number; label: string })
     </svg>
   );
 }
+
+/** A source as a small pill: site tile and site name. Opens the saved copy when clicked. */
+export function SourceChip({
+  site,
+  trust,
+  title,
+  onOpen,
+}: {
+  site: string;
+  trust: SourceTrust | null;
+  title?: string;
+  onOpen?: () => void;
+}) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      disabled={!onOpen}
+      title={title ?? site}
+      aria-label={t("research.review.openSource", { site, title: title ?? site })}
+      className="inline-flex max-w-64 items-center gap-1.5 rounded-full border bg-card py-0.5 pr-2 pl-0.5 type-small hover:border-line-strong focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
+      data-testid="source-chip"
+    >
+      <SiteTile site={site} kept trust={trust} size="sm" />
+      <span className="truncate">{site}</span>
+    </button>
+  );
+}

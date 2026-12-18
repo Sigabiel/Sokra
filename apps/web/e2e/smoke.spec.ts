@@ -256,7 +256,8 @@ test("a card is written by hand, reviewed with FSRS and deleted", async ({ page 
 });
 
 test("concepts: list with relations, graph with side panel, aliases edited", async ({ page }) => {
-  await page.goto("/concepts");
+  // Filtered to the example module: research runs in research.spec.ts add concepts of their own.
+  await page.goto(`/concepts?moduleId=${EXAMPLE_MODULE_ID}`);
   await expect(page.getByTestId("concept-name")).toHaveText("Gradient");
   await expect(page.getByText(en["concepts.noRelations"])).toBeVisible();
   await page.getByRole("button", { name: en["concepts.alias"], exact: true }).click();

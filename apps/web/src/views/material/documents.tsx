@@ -334,10 +334,13 @@ const flattenOutline = (nodes: OutlineNodeDto[], prefix = ""): { id: string; lab
 export function PageDialog({
   doc,
   page,
+  quote,
   onClose,
 }: {
   doc: { id: string; title: string; url?: string | null };
   page: number;
+  /** Web pages: the passage to highlight and scroll to. */
+  quote?: string | null;
   onClose: () => void;
 }) {
   const t = useT();
@@ -360,7 +363,7 @@ export function PageDialog({
           </DialogDescription>
         </DialogHeader>
         {doc.url ? (
-          <WebPageView documentId={doc.id} page={page} />
+          <WebPageView documentId={doc.id} page={page} quote={quote} />
         ) : (
           <img
             src={api.pageImageUrl(doc.id, page)}

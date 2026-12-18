@@ -41,6 +41,7 @@ import type { MessageKey } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
 import { PageDialog } from "@/views/material/documents.tsx";
+import { SourceChip } from "@/views/research/parts.tsx";
 import { useStartSession } from "@/views/sessions/SessionsView.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { GOALS, useModuleMutation } from "./shared.tsx";
@@ -115,7 +116,7 @@ type Collapse = ReturnType<typeof useCollapsed>;
 const nodeIds = (nodes: OutlineNodeDto[]): string[] =>
   nodes.flatMap((n) => (n.children.length || n.terms.length ? [n.id, ...nodeIds(n.children)] : []));
 
-function RowMenu({
+export function RowMenu({
   label,
   onRename,
   onMove,
@@ -207,10 +208,25 @@ function SourceLinks({
   onOpen: (source: ModuleTermDto["sources"][number]) => void;
 }) {
   const t = useT();
+  const web = sources.filter((src) => src.documentUrl);
   const byDocument = new Map<string, ModuleTermDto["sources"]>();
-  for (const src of sources) byDocument.set(src.documentId, [...(byDocument.get(src.documentId) ?? []), src]);
+  for (const src of sources)
+    if (!src.documentUrl) byDocument.set(src.documentId, [...(byDocument.get(src.documentId) ?? []), src]);
   return (
-    <span className="flex flex-col type-small">
+    <span className="flex flex-col gap-1 type-small">
+      {web.length > 0 && (
+        <span className="flex flex-wrap gap-1.5">
+          {web.map((src) => (
+            <SourceChip
+              key={src.sectionId}
+              site={src.site ?? src.documentTitle}
+              trust={src.trust}
+              title={src.documentTitle}
+              onOpen={() => onOpen(src)}
+            />
+          ))}
+        </span>
+      )}
       {[...byDocument.values()].map((group) => (
         <span key={group[0]?.documentId} className="flex min-w-0 items-baseline gap-1.5">
           <span className="truncate text-muted-foreground">{group[0]?.documentTitle}</span>
@@ -276,6 +292,11 @@ function TermRow({
           <span className="flex flex-wrap items-center gap-2">
             {term.label}
             {term.suggested && <Badge variant="secondary">{t("outline.suggested")}</Badge>}
+            {term.state === "known" && (
+              <Badge variant="secondary" title={t("outline.knownNote")}>
+                {t("outline.known")}
+              </Badge>
+            )}
             {term.examHint && (
               <Badge variant="outline" title={t("outline.examHintNote")}>
                 {t("outline.examHint")}
@@ -292,6 +313,7 @@ function TermRow({
         <PageDialog
           doc={{ id: source.documentId, title: source.documentTitle, url: source.documentUrl }}
           page={source.page}
+          quote={source.quote}
           onClose={() => setSource(null)}
         />
       )}
@@ -378,6 +400,7 @@ function NodeBlock({
 }) {
   const t = useT();
   const [mode, setMode] = useState<"idle" | "rename" | "addTerm" | "addSection">("idle");
+  const [source, setSource] = useState<OutlineNodeDto["sources"][number] | null>(null);
   const start = useStartSession();
   const terms = node.terms.filter((term) => matches(term, filter));
   const children = node.children.filter((child) => hasMatch(child, filter));
@@ -477,6 +500,34 @@ function NodeBlock({
         />
       </header>
 
+      {chapter && node.sources.length > 0 && !folded && (
+        <div
+          className="flex flex-wrap items-center gap-1.5 border-t px-4 py-2 pl-12"
+          data-testid="chapter-sources"
+        >
+          <span className="mr-1 type-label tracking-[.02em] text-muted-foreground uppercase">
+            {t("outline.chapterSources")}
+          </span>
+          {node.sources
+            .filter((src, i, all) => all.findIndex((x) => x.documentId === src.documentId) === i)
+            .map((src) => (
+              <SourceChip
+                key={src.sectionId}
+                site={src.site ?? src.documentTitle}
+                trust={src.trust}
+                title={src.documentTitle}
+                onOpen={() => setSource(src)}
+              />
+            ))}
+        </div>
+      )}
+      {source && (
+        <PageDialog
+          doc={{ id: source.documentId, title: source.documentTitle, url: source.documentUrl }}
+          page={source.page}
+          onClose={() => setSource(null)}
+        />
+      )}
       {!folded && terms.length > 0 && (
         <ul>
           {visibleTerms.map(({ term, i }) => (

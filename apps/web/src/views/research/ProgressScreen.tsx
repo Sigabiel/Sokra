@@ -218,7 +218,7 @@ function AgentCard({ task, live }: { task: ResearchTaskDto; live: boolean }) {
 }
 
 /** Minutes since the run started, updated every few seconds while it runs. */
-function useMinutes(run: ResearchRunDetail) {
+export function useMinutes(run: ResearchRunDetail) {
   const [now, setNow] = useState(() => Date.now());
   const live = isActive(run);
   useEffect(() => {
@@ -314,7 +314,7 @@ function SourceFeed({ run }: { run: ResearchRunDetail }) {
   );
 }
 
-/** The finished plan at a glance; reviewing and creating the module come in the next step. */
+/** The finished plan at a glance, once the module is created from it (or while the research is shown). */
 function PlanPreview({ run }: { run: ResearchRunDetail }) {
   const t = useT();
   const format = useFormat();
@@ -327,7 +327,9 @@ function PlanPreview({ run }: { run: ResearchRunDetail }) {
           <Check className="size-4.5" />
         </span>
         <div className="flex flex-1 flex-col">
-          <b className="font-semibold">{t("research.ready.title", { topic: run.topic })}</b>
+          <b className="font-semibold">
+            {t(run.appliedAt ? "research.ready.created" : "research.ready.title", { topic: run.topic })}
+          </b>
           <span className="type-small text-muted-foreground">
             {t("research.ready.detail", {
               chapters: run.chapters,
@@ -338,9 +340,6 @@ function PlanPreview({ run }: { run: ResearchRunDetail }) {
             })}
           </span>
         </div>
-        <Button variant="outline" disabled title={t("research.review.later")}>
-          {t("research.review")}
-        </Button>
       </div>
       <ol className="grid gap-x-6 gap-y-3 md:grid-cols-2">
         {plan.data?.chapters.map((ch, i) => (
@@ -358,7 +357,7 @@ function PlanPreview({ run }: { run: ResearchRunDetail }) {
           </li>
         ))}
       </ol>
-      <p className="type-small text-muted-foreground">{t("research.review.later")}</p>
+      {run.appliedAt && <p className="type-small text-muted-foreground">{t("research.review.applied")}</p>}
     </section>
   );
 }

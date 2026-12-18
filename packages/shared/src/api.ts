@@ -32,7 +32,18 @@ export interface TermSource {
   page: number;
   /** Set when the document is a saved web page. */
   documentUrl: string | null;
+  /** Web pages only. */
+  site: string | null;
+  trust: SourceTrust | null;
+  /** The passage that supports the definition (research modules), highlighted when the source opens. */
+  quote: string | null;
 }
+
+/**
+ * Where a concept of a module stands: not covered yet, in rotation (cards scheduled), or known (in
+ * the module, definition card suspended). Modules without unlocking keep every term in rotation.
+ */
+export type TermState = "not_covered" | "in_rotation" | "known";
 
 export interface ModuleTermDto {
   id: string;
@@ -44,6 +55,7 @@ export interface ModuleTermDto {
   suggested: boolean;
   /** Named in the lecture's learning outcomes. */
   examHint: boolean;
+  state: TermState;
   /** How this module uses the concept, else its general definition. */
   definition: string | null;
   notation: string | null;
@@ -66,6 +78,8 @@ export interface ExtractionStatus {
 export interface OutlineNodeDto {
   id: string;
   title: string;
+  /** Research modules: the saved pages the chapter was built from. */
+  sources: TermSource[];
   terms: ModuleTermDto[];
   children: OutlineNodeDto[];
 }
@@ -364,7 +378,8 @@ export interface PageHighlight {
 export const RATINGS = ["again", "hard", "good", "easy"] as const;
 export type Rating = (typeof RATINGS)[number];
 
-export type CardStatus = "proposed" | "active" | "dismissed";
+/** `suspended`: kept but not scheduled (the definition card of a concept the learner already knows). */
+export type CardStatus = "proposed" | "active" | "dismissed" | "suspended";
 
 /** Where a card is in FSRS: never reviewed, still in short learning steps, or spaced out. */
 export type CardPhase = "new" | "learning" | "review" | "relearning";
@@ -526,6 +541,8 @@ export interface ConceptSource {
   title: string;
   /** The start of the section's text. */
   excerpt: string;
+  /** The passage that supports the definition, when one was cited (research). */
+  quote: string | null;
   /** Web pages only. */
   url: string | null;
   site: string | null;
@@ -810,6 +827,8 @@ export interface ResearchRunSummary {
   finishedAt: string | null;
   /** The learner has seen the "ready" notification. */
   seen: boolean;
+  /** When the reviewed plan was written into the module; null while it waits for review. */
+  appliedAt: string | null;
   chapters: number;
   concepts: number;
   sourcesKept: number;
@@ -848,6 +867,8 @@ export interface ResearchSource {
   title: string;
   trust: SourceTrust | null;
   quote: string;
+  /** The part of the saved page the section is (filled in when the plan is served). */
+  page?: number;
 }
 
 export interface ResearchConcept {
@@ -873,4 +894,23 @@ export interface ResearchPlan {
   dropped: { name: string; reason: string }[];
   /** Known concepts from the brief. */
   known: string[];
+}
+
+/**
+ * The reviewed plan, sent with "Create module": chapters in the learner's order and names. A concept
+ * points into the stored plan (`ref`, its definition and sources come from there) or, for something
+ * the learner said they know that no chapter covers, has no ref.
+ */
+export interface ResearchModuleInput {
+  chapters: {
+    title: string;
+    concepts: { ref: { chapter: number; concept: number } | null; name: string; known: boolean }[];
+  }[];
+}
+
+export interface ResearchModuleResult {
+  moduleId: string;
+  chapters: number;
+  concepts: number;
+  known: number;
 }

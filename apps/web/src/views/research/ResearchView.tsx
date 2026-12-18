@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Page, Placeholder } from "@/components/Page.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
@@ -10,6 +10,7 @@ import { ApiError, api } from "@/lib/api.ts";
 import { InterviewScreen } from "./InterviewScreen.tsx";
 import { ProgressActions, ProgressScreen } from "./ProgressScreen.tsx";
 import { isActive } from "./parts.tsx";
+import { ReviewScreen } from "./ReviewScreen.tsx";
 
 /**
  * A research module in the making (docs/mockups/Research.html): the interview with its brief, then
@@ -34,6 +35,7 @@ export function ResearchView() {
     },
   });
   const data = run.data;
+  const [showResearch, setShowResearch] = useState(false);
 
   // Seeing the finished run here counts as seeing its notification.
   const done = data?.status === "done" && !data.seen;
@@ -61,6 +63,8 @@ export function ResearchView() {
   }
 
   const interview = data.status === "interview";
+  // A finished plan waits for review until the module is created from it.
+  const review = data.status === "done" && !data.appliedAt && !showResearch;
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-5 px-10 pt-7 pb-8">
       <header className="flex items-end justify-between gap-4">
@@ -94,11 +98,11 @@ export function ResearchView() {
               )}
             </nav>
             <h1 className="type-title text-[28px] leading-[34px] font-semibold">
-              {interview
-                ? data.topic
-                : data.status === "done"
-                  ? data.topic
-                  : t("research.researching", { topic: data.topic })}
+              {interview || data.status === "done"
+                ? review
+                  ? t("research.review")
+                  : data.topic
+                : t("research.researching", { topic: data.topic })}
             </h1>
           </div>
         </div>
@@ -107,12 +111,20 @@ export function ResearchView() {
             <Button variant="ghost" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
               {t("common.cancel")}
             </Button>
+          ) : review ? null : showResearch && !data.appliedAt ? (
+            <Button onClick={() => setShowResearch(false)}>{t("research.review")}</Button>
           ) : (
             <ProgressActions run={data} />
           )}
         </div>
       </header>
-      {interview ? <InterviewScreen run={data} /> : <ProgressScreen run={data} />}
+      {interview ? (
+        <InterviewScreen run={data} />
+      ) : review ? (
+        <ReviewScreen run={data} onShowResearch={() => setShowResearch(true)} />
+      ) : (
+        <ProgressScreen run={data} />
+      )}
     </div>
   );
 }
