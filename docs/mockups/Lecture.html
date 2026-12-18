@@ -113,6 +113,16 @@ main{flex:1 1 560px;min-width:0;box-sizing:border-box;padding:28px 40px 32px;dis
 .fc-tip{position:absolute;pointer-events:none;background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:8px 10px;font:var(--text-small);min-width:150px;display:none}
 .fc-tip .r{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .fc-tip b{font-weight:600;color:var(--ink)}
+.fc{animation:rise 520ms var(--ease-out) both}
+.fc-wipe{transform-box:fill-box;transform-origin:left center;animation:fcWipe 1100ms var(--ease-in-out) 250ms both}
+.fc-wipe.w2{animation-delay:500ms;animation-duration:1200ms}
+.fc-band{animation:fadeIn 700ms var(--ease-out) 900ms both}
+.fc-pop{transform-box:fill-box;transform-origin:center;animation:popIn 420ms cubic-bezier(0.34,1.56,0.64,1) 600ms both}
+.fc-fade{animation:fadeIn 400ms var(--ease-out) 750ms both}
+.fc-fade.l1{animation-delay:1300ms}.fc-fade.l2{animation-delay:1650ms}
+@keyframes fcWipe{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes popIn{0%{transform:scale(0)}100%{transform:scale(1)}}
 @keyframes wv{0%,100%{height:3px}50%{height:14px}}
 @keyframes pulse{0%,100%{scale:.7;opacity:.6}50%{scale:1;opacity:1}}
 @keyframes rise{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
@@ -269,21 +279,32 @@ function forecast(){
   const day=new Date(2026,11,19), lbl=i=>{const d=new Date(day);d.setDate(d.getDate()+i);return i===0?"Tomorrow":d.toLocaleDateString("en-US",{weekday:"short",day:"numeric"})};
   const W=680,H=240,L=34,R=112,T=12,B=28,max=50;
   const x=i=>L+i*(W-L-R)/(base.length-1), y=v=>T+(1-v/max)*(H-T-B);
-  const line=a=>a.map((v,i)=>`${i?"L":"M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join("");
-  const band=line(withL)+base.map((v,i)=>`L${x(base.length-1-i).toFixed(1)} ${y(base[base.length-1-i]).toFixed(1)}`).join("")+"Z";
+  // Monotone cubic interpolation (Fritsch–Carlson): smooth, never overshoots below zero or past a peak.
+  const smooth=(pts,move=true)=>{const n=pts.length,d=[],m=[];
+    for(let i=0;i<n-1;i++)d.push((pts[i+1][1]-pts[i][1])/(pts[i+1][0]-pts[i][0]));
+    m[0]=d[0];m[n-1]=d[n-2];for(let i=1;i<n-1;i++)m[i]=0;
+    for(let i=1;i<n-1;i++){if(d[i-1]*d[i]>0){const w1=2*(pts[i+1][0]-pts[i][0])+(pts[i][0]-pts[i-1][0]),w2=(pts[i+1][0]-pts[i][0])+2*(pts[i][0]-pts[i-1][0]);m[i]=(w1+w2)/(w1/d[i-1]+w2/d[i]);}}
+    let p=(move?"M":"L")+pts[0][0].toFixed(1)+" "+pts[0][1].toFixed(1);
+    for(let i=0;i<n-1;i++){const h=(pts[i+1][0]-pts[i][0])/3;
+      p+=`C${(pts[i][0]+h).toFixed(1)} ${(pts[i][1]+m[i]*h).toFixed(1)} ${(pts[i+1][0]-h).toFixed(1)} ${(pts[i+1][1]-m[i+1]*h).toFixed(1)} ${pts[i+1][0].toFixed(1)} ${pts[i+1][1].toFixed(1)}`;}
+    return p;};
+  const P=a=>a.map((v,i)=>[x(i),y(v)]);
+  const line=a=>smooth(P(a));
+  const band=smooth(P(withL))+smooth(P(base).reverse(),false)+"Z";
   const grid=[0,10,20,30,40,50].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--ink-muted)">${v}</text>`).join("");
   const ticks=base.map((_,i)=>i%2?``:`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--ink-muted)">${lbl(i)}</text>`).join("");
   const n=base.length-1;
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Projected due cards per day for the next 14 days, with and without this lecture">
+    <defs><clipPath id="fc-c1"><rect class="fc-wipe" x="${L-6}" y="0" width="${W-L-R+12}" height="${H}"/></clipPath><clipPath id="fc-c2"><rect class="fc-wipe w2" x="${L-6}" y="0" width="${W-L-R+12}" height="${H}"/></clipPath></defs>
     ${grid}${ticks}
     <line x1="${L}" x2="${W-R}" y1="${y(20)}" y2="${y(20)}" stroke="var(--ink-muted)" stroke-width="1" stroke-dasharray="1 3"/>
-    <path d="${band}" fill="var(--accent-soft)" opacity=".8"/>
-    <path d="${line(base)}" fill="none" stroke="var(--line-strong)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>
-    <path d="${line(withL)}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
-    <circle cx="${x(0)}" cy="${y(withL[0])}" r="4.5" fill="var(--accent)" stroke="var(--surface-raised)" stroke-width="2"/>
-    <text x="${x(0)+10}" y="${y(withL[0])-6}" font-size="12" font-weight="600" fill="var(--ink)">42</text>
-    <text x="${x(n)+8}" y="${y(withL[n])-4}" font-size="12" fill="var(--ink)">With this lecture</text>
-    <text x="${x(n)+8}" y="${y(base[n])+12}" font-size="12" fill="var(--ink-muted)">Without it</text>
+    <path class="fc-band" d="${band}" fill="var(--accent-soft)" opacity=".8" clip-path="url(#fc-c2)"/>
+    <path d="${line(base)}" fill="none" stroke="var(--line-strong)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" clip-path="url(#fc-c1)"/>
+    <path d="${line(withL)}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" clip-path="url(#fc-c2)"/>
+    <circle class="fc-pop" cx="${x(0)}" cy="${y(withL[0])}" r="4.5" fill="var(--accent)" stroke="var(--surface-raised)" stroke-width="2"/>
+    <text class="fc-fade" x="${x(0)+10}" y="${y(withL[0])-6}" font-size="12" font-weight="600" fill="var(--ink)">42</text>
+    <text class="fc-fade l2" x="${x(n)+8}" y="${y(withL[n])-4}" font-size="12" fill="var(--ink)">With this lecture</text>
+    <text class="fc-fade l1" x="${x(n)+8}" y="${y(base[n])+12}" font-size="12" fill="var(--ink-muted)">Without it</text>
     <line id="fc-x" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="var(--ink-muted)" stroke-width="1" visibility="hidden"/>
     <rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent" id="fc-hit"/></svg><div class="fc-tip" id="fc-tip"></div>`;
   const svgEl=el.querySelector("svg"),hit=el.querySelector("#fc-hit"),hair=el.querySelector("#fc-x"),tip=el.querySelector("#fc-tip");
