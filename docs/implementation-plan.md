@@ -80,6 +80,8 @@ docs/                      architecture, design system, mockups, this plan
 
 **Streak and celebrations.** Requested 2026-12-17: a daily streak on flashcards (a daily goal, default 20, or all due cards when fewer are due; days with nothing due count on their own), a streak freeze every 14 days of streak (hold two), milestones at 7/30/100/365 days, and animations with particles at those moments only. Mockups in `docs/mockups/Streak.html`.
 
+**Research modules.** Requested 2026-12-18: modules on topics without lecture material, built from an interview and a web research run with subagents. Design and decisions in architecture.md, Research modules; mockups in `docs/mockups/Research.html`. Proposed as three PRs: (1) web sources: Settings → Web research (Ollama web search first), `Document` kind `web` with saved copies, sources with trust level shown on every concept, adding a source by URL; (2) interview with research brief and scope pushback, the research run (lead, researchers, writers, verifier) as a resumable background job, progress view, notification; (3) reviewing the plan, creating the module, known concepts with suspended definition cards.
+
 **Afterwards (order agreed when we get there):** AI quiz and editing by text and voice; concept extraction, matching across modules, review queue and Konzepte view; local embeddings with `sqlite-vec`; code mode and `ask_knowledge`; Python worker with Marker and formula checks; pre-generated visuals with manifest and Playwright review; more voice adapters (OpenAI Realtime, local cascade); Tauri shell; sync.
 
 ## Open

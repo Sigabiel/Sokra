@@ -182,6 +182,61 @@ Concepts from material in different languages (e.g. “Ableitung” in German no
 **Current state (semantic search):** Off by default; Settings → Semantic search downloads the model once (about 310 MB) into `<data>/models`. The model is EmbeddingGemma 300M (`onnx-community/embeddinggemma-300m-ONNX`, 8-bit, 768 dimensions, 100+ languages), run in the server process through `@huggingface/transformers` (ONNX Runtime), with its retrieval prompts for queries and documents. Vectors live in `<data>/vectors.db` (better-sqlite3 + sqlite-vec, a `vec0` table partitioned by module): a file of its own because it is derived data and Prisma never sees it; a different model or size drops it on open. Indexing is a reconcile, not a set of hooks: content sections of ready documents (chunks of about 1,200 characters at paragraph or sentence ends, title in front) and live concepts (name, aliases, short definition, up to three context definitions) are hashed and compared with what is stored; only missing or changed passages are embedded, gone ones dropped. It runs on start, after a document is indexed and, debounced, after any API change. Search (Material view and the tutor's `search_material`) fuses FTS5 and vector ranks by reciprocal rank fusion (k = 60; the any-word FTS fallback counts half), so exact notation still wins and meaning or another language finds the rest. The concept match check gets pairs close in meaning (three nearest per concept, similarity ≥ 0.62, at most 150) as extra hints. The Python worker is not needed for this.
 - Prefetch: when a section is opened, the core preloads the contexts of its concepts. With voice this saves a tool round trip mid-sentence.
 
+## Research modules (topics without lecture material)
+
+Requested 2026-12-18: after university Ben wants to learn topics nobody lectures him on, such as DevOps. A *research module* has no professor and no slides: an interview finds out what the learner knows and wants, then a research agent builds chapters and concepts from the web. Everything after that (sessions, cards, FSRS, Concepts view) works as for any module. Mockups: `docs/mockups/Research.html` (`?s=interview`, `scope`, `progress`, `result`, `concept`).
+
+**Decisions (Ben, 2026-12-18)**
+
+| Question | Decision |
+| --- | --- |
+| Where knowledge comes from | Only from the web, preferably reputable sites, never from the model's own knowledge. Every chapter and concept carries its sources. |
+| Duration and cost | May take long. The agent uses subagents so no single context rots. A progress view shows what each subagent is doing; a notification says when it is done. |
+| Interview channel | Text or dictation, like a session. Dictation is transcription only: the interview and research run on a text model, which researches better than a speech model. |
+| What the learner already knows | Becomes a concept in the module, but without a card (definition card suspended, can be turned back on). |
+| Scope | No graph of prerequisite modules. When the learner packs too much into one module, the agent pushes back, says it is too much and suggests a first module; the rest is named as later modules of their own. |
+| Depth | The interview asks how deep it should go: overview, working knowledge, or formal (down to specs and theory). The depth steers how many concepts and how formal their definitions are. |
+| Goal | Set by the learner. For now the goal is “the whole module learned”; an exam generator may come later. |
+| Practice | Cards are enough for now; practice projects may come later. |
+| Changing the plan | The plan stays as accepted. The agent does not rebuild it on its own. |
+
+**Flow**
+
+1. **New module → Research a topic.** A third structure option next to “From the material” and “Start empty”. No semester or exam date.
+2. **Interview.** A chat with the interview agent (chat model). It asks what the learner already knows, what they want to be able to do, and how deep it should go; it pushes back when the scope is more than one module. While it talks, a *research brief* fills in next to the chat: topic, goal, depth, already known (concept names), in scope, later modules, and an estimate of chapters, duration and cost. The learner can edit the brief directly. “Start research” freezes it.
+3. **Research run** (background job on the server, survives closing the tab, not a restart; a restart resumes from the last finished step).
+   - *Plan:* the lead agent splits the brief into 4–8 topics and writes one task per topic (questions to answer, what is out of scope, the depth).
+   - *Explore:* one researcher subagent per topic, up to four at once. Each has its own fresh context with only its task, searches, reads pages and returns a short structured result: the subtopics, candidate concepts with a definition, and for every claim the source page and the supporting quote. Only that result goes back to the lead; the pages read stay out of its context.
+   - *Outline:* the lead merges the results into chapters and subchapters in learning order, removes overlaps between topics (assigns each concept to one chapter) and drops what is out of scope.
+   - *Concepts:* per chapter, a subagent writes the final concepts (name, short definition, definition in context, relations such as prerequisite) at the chosen depth, using only the saved sources.
+   - *Check:* a verifier subagent checks every definition against its quoted sources. A claim no source supports is rewritten or dropped. Every concept needs one primary source or two independent reference sources.
+4. **Notification.** In the app (toast, sidebar entry with progress) and as a push notification when the installable app with reminders is set up.
+5. **Review the plan.** Chapters on the left, a chapter's summary, concepts and sources on the right. Per concept: *I know this*, *Remove*, or for known ones *Learn it anyway*. “Ask for changes” returns to the interview with the plan as context and runs only the affected steps again. “Create module” writes the module.
+
+**Sources**
+
+- **Search:** Sokra's own tools `web_search(query)` and `read_page(url)`, so every chat model can research, not only the providers with a built-in search. The search backend is chosen in Settings → Web research. First backend: Ollama's web search API (`/api/web_search`, `/api/web_fetch`, needs an ollama.com key, which an Ollama Cloud provider already has). Others (Brave Search, Tavily, a self-hosted SearXNG) fit behind the same interface. Pages are fetched by the server and reduced to their readable text.
+- **Quality:** every page is classified before use. *Primary*: official documentation, standards and RFCs, specifications, university courses, peer-reviewed papers. *Reference*: established books and authors, encyclopedias, well-known engineering blogs. *Rejected*: content farms, listicles, SEO pages, pages that only repeat others without a primary source, AI-generated aggregators. The classification is a model judgement guided by a small built-in domain list; the learner can always allow or block domains in Settings. Rejected pages are shown in the progress view but never cited.
+- **Saved copies:** a kept page becomes a `Document` of kind `web` in the module (URL, site, title, fetched date, trust level, readable text as sections). Pages change or disappear; the copy is what the concept was checked against. Because it is ordinary material, the tutor searches, reads, shows and highlights it in sessions like a PDF, and the Raw material view lists it.
+- **Sources on every concept:** a concept's sources are the sections its module context points to (`ConceptContext.sourceSectionIds`, already there), now shown in the Concepts view with title, site, trust level and the quote. This works the same for lecture slides. The learner can add a source by hand (a URL, which is fetched and saved, or a section of their material).
+
+**Data model changes**
+
+```
+Module            + kind (material | research), goal?, depth? (overview | working | formal)
+Document          + kind web, url?, site?, fetchedAt?, trust? (primary | reference)
+ModuleTerm        + known (bool): the learner knows it; its definition card is suspended
+Card.status       + suspended (kept, not scheduled; “Learn it anyway” makes it active)
+ResearchRun       id, moduleId, brief (JSON), status, phase, budget, cost, startedAt, finishedAt, error
+ResearchTask      id, runId, role (lead | researcher | writer | verifier), title, status, activity, pagesRead, pagesKept, result (JSON)
+ResearchPage      runId, taskId, url, title, trust, reason (for rejected pages), documentId?
+InterviewMessage  stored as a Session with kind interview, so the transcript and dictation reuse the session code
+```
+
+The progress view polls (or streams) `ResearchRun` with its tasks and the newest pages. Every model call is logged with purpose `research`, and the run stops at the budget set in the brief (default from Settings).
+
+**Not in the first version:** exam generator, practice projects, a plan that adapts itself, prerequisite modules.
+
 ## Code mode and background agent
 
 Data-heavy queries are written by a background agent as a short script against a typed API. Only the final result enters the context, not the intermediate results.

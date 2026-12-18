@@ -84,6 +84,7 @@ const SCREENS = {
   Module:     { title: "Module",             h: 1180, x: 0,    y: 1520 },
   Settings:   { title: "Settings",           h: 1240, x: 1040, y: 1500, note: "via sidebar" },
   Login:      { title: "Sign in",            h: 960,  x: 1040, y: 1880, note: "online only" },
+  Research:   { title: "Research a topic",   h: 960,  x: 0,    y: 1920 },
 };
 
 // back: true = jump back (dashed). route: [start side, end side] forces the path
@@ -113,6 +114,9 @@ const FLOWS = [
   { from: "Quiz",       to: "Session",    label: "Go to source",           where: "Source reference on the flashcard", back: true },
   { from: "Bearbeiten", to: "Session",    label: "Edit by voice",          where: "Header", back: true },
   { from: "Settings",   to: "Login",      label: "Sign out",               where: "Account: “Sign out” (online only)" },
+  { from: "Modules",    to: "Research",   label: "Research a topic",       where: "New module: Structure “Research a topic”", route: ["l", "l"] },
+  { from: "Research",   to: "Module",     label: "Create module",          where: "Review the plan: “Create module”", back: true },
+  { from: "Research",   to: "Konzepte",   label: "Concept sources",        where: "A concept in the plan; Concepts view shows its sources" },
   { from: "Login",      to: "Main",       label: "Signed in",              where: "Sign in, create account or first setup", back: true },
 ];
 

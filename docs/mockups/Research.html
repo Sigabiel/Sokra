@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../design-system/logo/favicon.svg" type="image/svg+xml">
+<title>Research · modules on free topics</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../design-system/tokens.css">
+<link rel="stylesheet" href="../design-system/components.css">
+<style>
+/* Proposed new tokens (not in tokens.json yet): trust levels of a web source. */
+:root{
+  --trust-primary:#067647; --trust-primary-soft:#DDF3E4;
+  --trust-reference:#175CD3; --trust-reference-soft:#E1ECFB;
+  --trust-rejected:#B42318; --trust-rejected-soft:#FBE0DD;
+}
+body{margin:0;background:var(--surface)}
+a{color:var(--accent)}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;line-height:20px}
+.nav:hover{background:var(--surface-sunken)}
+.nav.on{background:var(--accent-soft);font-weight:600}
+.lbl{font:var(--text-label);color:var(--ink-muted);letter-spacing:.02em;text-transform:uppercase}
+.muted{color:var(--ink-muted)}.small{font:var(--text-small)}.mono{font:var(--text-mono)}
+.num{font-variant-numeric:tabular-nums}
+.btn{font:inherit;font-size:14px;line-height:20px;font-weight:500;min-height:36px;padding:0 14px;border-radius:var(--radius-md);border:1px solid var(--line-strong);background:var(--surface-raised);color:var(--ink);display:inline-flex;align-items:center;gap:8px;cursor:pointer;text-decoration:none;box-sizing:border-box;white-space:nowrap}
+.btn.p{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.g{border-color:transparent;background:transparent}
+.btn.sm{min-height:30px;padding:0 10px;font-size:13px}
+.panel{background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-lg)}
+.chip{display:inline-flex;align-items:center;gap:6px;font:var(--text-small);font-weight:500;padding:2px 8px;border-radius:var(--radius-sm);background:var(--concept-soft);color:var(--concept);white-space:nowrap}
+.chip.k{background:var(--surface-sunken);color:var(--ink-muted)}
+.chip.a{background:var(--accent-soft);color:var(--accent)}
+.app{display:flex;min-height:900px;background:var(--surface);color:var(--ink);font-family:var(--font-sans);font-size:15px;line-height:22px;position:relative}
+main{flex:1 1 560px;min-width:0;box-sizing:border-box;padding:28px 40px 32px;display:flex;flex-direction:column;gap:20px}
+h1{margin:0;font:var(--text-title);font-size:28px;line-height:34px;font-weight:600}
+h2{margin:0;font:var(--text-heading)}
+.crumb{margin:0;font:var(--text-small);color:var(--ink-muted)}
+.spin-dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--accent-soft);border-top-color:var(--accent);box-sizing:border-box;animation:spin 1s linear infinite}
+
+/* Trust badges for sources */
+.trust{display:inline-flex;align-items:center;gap:4px;font:var(--text-label);padding:1px 6px;border-radius:var(--radius-sm);white-space:nowrap}
+.trust.primary{background:var(--trust-primary-soft);color:var(--trust-primary)}
+.trust.reference{background:var(--trust-reference-soft);color:var(--trust-reference)}
+.trust.rejected{background:var(--trust-rejected-soft);color:var(--trust-rejected)}
+.fav{width:20px;height:20px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font:600 11px/1 var(--font-sans);color:#fff;flex:none}
+
+/* Interview */
+.iv{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:24px;flex:1}
+.chat{display:flex;flex-direction:column;min-height:0}
+.msgs{flex:1;display:flex;flex-direction:column;gap:18px;padding:8px 4px 20px}
+.m{max-width:640px;display:flex;flex-direction:column;gap:8px}
+.m.ai{align-self:flex-start}
+.m.me{align-self:flex-end;background:var(--accent-soft);padding:10px 14px;border-radius:14px 14px 4px 14px;max-width:520px}
+.m .who{font:var(--text-label);color:var(--ink-muted)}
+.m p{margin:0}
+.m.ai p{font:var(--text-reading);font-size:16px;line-height:26px}
+.opts{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface-raised);cursor:pointer}
+.opt:hover{border-color:var(--line-strong)}
+.opt.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.opt b{font-weight:600}
+.opt .r{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line-strong);flex:none;margin-top:3px;box-sizing:border-box}
+.opt.on .r{border:5px solid var(--accent)}
+.depth{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.depth .opt{flex-direction:column;gap:6px}
+.scale{display:flex;gap:3px}.scale i{width:14px;height:6px;border-radius:2px;background:var(--line)}.scale i.f{background:var(--accent)}
+.composer{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border:1px solid var(--line-strong);border-radius:var(--radius-lg);background:var(--surface-raised)}
+.composer .ph{flex:1;color:var(--ink-muted)}
+.mic{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:var(--radius-md);border:1px solid var(--line);background:var(--surface);font-size:13px;color:var(--ink)}
+.mic.rec{border-color:var(--live);color:var(--live);background:var(--live-soft)}
+.wave{display:flex;gap:2px;align-items:center;height:16px}.wave i{width:2px;background:var(--live);border-radius:1px;animation:wv 900ms ease-in-out infinite}
+.pushback{border-left:3px solid var(--concept);padding:12px 16px;background:var(--concept-soft);border-radius:0 var(--radius-md) var(--radius-md) 0}
+.pushback p{font:var(--text-body)!important}
+
+/* Brief */
+.brief{padding:20px 22px;display:flex;flex-direction:column;gap:16px;align-self:start;position:sticky;top:0}
+.bf{display:flex;flex-direction:column;gap:6px}
+.bf .v{font-size:15px;line-height:22px}
+.bf .v.empty{color:var(--ink-muted);font-style:italic}
+.bf .chips{display:flex;flex-wrap:wrap;gap:6px}
+.fresh{animation:flash 1.6s var(--ease-out)}
+.est{display:flex;justify-content:space-between;padding:12px 14px;border-radius:var(--radius-md);background:var(--surface-sunken);font:var(--text-small)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mod{padding:10px 12px;border-radius:var(--radius-md);border:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.mod.on{border-color:var(--accent);background:var(--accent-soft)}
+
+/* Progress */
+.top{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:flex-end}
+.phases{display:grid;grid-template-columns:repeat(5,1fr);gap:0;padding:18px 22px}
+.ph{display:flex;flex-direction:column;gap:8px;position:relative;padding-right:16px}
+.ph .bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden;position:relative}
+.ph .bar i{position:absolute;inset:0 auto 0 0;background:var(--accent);border-radius:2px}
+.ph.run .bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:sheen 1.6s linear infinite}
+.ph .t{font-size:14px;font-weight:600}
+.ph .s{font:var(--text-small);color:var(--ink-muted)}
+.ph.todo .t{color:var(--ink-muted);font-weight:500}
+.grid3{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+.agents{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ag{padding:14px 16px;display:flex;flex-direction:column;gap:10px;position:relative;overflow:hidden}
+.ag.lead{grid-column:1/-1;flex-direction:row;align-items:center;gap:16px;background:linear-gradient(180deg,var(--surface-raised),var(--accent-soft) 260%)}
+.ag .hd{display:flex;align-items:center;gap:10px}
+.ag .hd b{font-weight:600;font-size:15px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{width:10px;height:10px;border-radius:50%;flex:none;position:relative}
+.st.run{background:var(--accent)}
+.st.run::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--accent);animation:ping 1.4s var(--ease-out) infinite}
+.st.done{background:var(--rate-good)}
+.st.wait{background:var(--line-strong)}
+.act{display:flex;align-items:center;gap:8px;font:var(--text-small);min-height:20px}
+.act .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.act.live .tx{background:linear-gradient(90deg,var(--ink) 0 40%,var(--ink-muted) 50%,var(--ink) 60% 100%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 2.4s linear infinite}
+.trail{display:flex;gap:4px;align-items:center}
+.trail .fav{width:16px;height:16px;font-size:9px;border-radius:4px}
+.trail .fav.x{opacity:.35;filter:grayscale(1)}
+.meta{display:flex;gap:14px;font:var(--text-small);color:var(--ink-muted)}
+.meta b{color:var(--ink);font-weight:600}
+.feed{display:flex;flex-direction:column}
+.feed .row{display:grid;grid-template-columns:20px 1fr;gap:10px;padding:10px 16px;border-top:1px solid var(--line)}
+.feed .row .t{font-size:14px;line-height:20px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feed .row .u{display:flex;gap:8px;align-items:center;font:var(--text-small);color:var(--ink-muted)}
+.feed .row.rej .t{text-decoration:line-through;color:var(--ink-muted)}
+.feed .row.new{animation:slideDown 600ms var(--ease-out) both}
+.leave{display:flex;gap:12px;align-items:center;padding:12px 16px;border-radius:var(--radius-md);background:var(--surface-sunken);font:var(--text-small)}
+.ring{width:56px;height:56px;flex:none}
+.ag.lead .meta{flex:none;white-space:nowrap}
+.ag.lead .act .tx{white-space:normal}
+
+/* Result */
+.res{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}
+.ol{padding:8px 0}
+.ol .ch{display:grid;grid-template-columns:28px 1fr auto;gap:8px;padding:10px 16px;align-items:baseline;text-decoration:none;color:var(--ink);border-left:3px solid transparent}
+.ol .ch.on{background:var(--accent-soft);border-left-color:var(--accent)}
+.ol .ch .n{font:var(--text-mono);color:var(--ink-muted)}
+.ol .ch .c{font:var(--text-small);color:var(--ink-muted)}
+.ol .sub{padding:4px 16px 8px 55px;display:flex;flex-direction:column;gap:4px;font:var(--text-small);color:var(--ink-muted)}
+.cl{display:flex;flex-direction:column}
+.cr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;padding:14px 20px;border-top:1px solid var(--line)}
+.cr .name{font-weight:600}
+.cr .def{grid-column:1/2;font:var(--text-small);color:var(--ink-muted)}
+.cr .srcs{grid-column:1/2;display:flex;gap:6px;flex-wrap:wrap}
+.cr.known{background:repeating-linear-gradient(135deg,transparent 0 10px,var(--surface-sunken) 10px 11px)}
+.cr.known .name{color:var(--ink-muted)}
+.sref{display:inline-flex;align-items:center;gap:6px;font:var(--text-small);padding:2px 8px 2px 3px;border:1px solid var(--line);border-radius:var(--radius-pill);color:var(--ink);text-decoration:none;background:var(--surface-raised)}
+.sref .fav{width:16px;height:16px;font-size:9px;border-radius:50%}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden;font-size:13px}
+.seg span{padding:4px 10px}.seg span.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.toast{position:absolute;right:32px;bottom:28px;width:380px;padding:14px 16px;display:flex;gap:12px;box-shadow:var(--shadow-card);z-index:5;animation:toastIn 700ms var(--ease-panel) both}
+.check{width:32px;height:32px;border-radius:50%;background:var(--trust-primary-soft);color:var(--trust-primary);display:flex;align-items:center;justify-content:center;flex:none}
+
+/* Concept with sources */
+.cd{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+.src{display:grid;grid-template-columns:28px 1fr;gap:12px;padding:14px 18px;border-top:1px solid var(--line)}
+.src .fav{width:28px;height:28px;font-size:13px;border-radius:7px}
+.src q{display:block;font:var(--text-reading);font-size:15px;line-height:24px;color:var(--ink);border-left:2px solid var(--line);padding-left:12px;margin-top:6px;quotes:none}
+.field{display:flex;flex-direction:column;gap:6px;font:var(--text-small)}
+.input{display:flex;align-items:center;justify-content:space-between;min-height:36px;padding:0 12px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface-raised);font-size:14px}
+
+@keyframes spin{to{rotate:360deg}}
+@keyframes ping{0%{scale:.6;opacity:.9}100%{scale:1.8;opacity:0}}
+@keyframes sheen{from{translate:-100% 0}to{translate:100% 0}}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:-200% 0}}
+@keyframes slideDown{from{opacity:0;translate:0 -10px}to{opacity:1;translate:0 0}}
+@keyframes flash{0%{background:var(--accent-soft)}100%{background:transparent}}
+@keyframes wv{0%,100%{height:4px}50%{height:16px}}
+@keyframes toastIn{from{opacity:0;translate:0 16px;scale:.98}to{opacity:1;translate:0 0;scale:1}}
+@keyframes dash{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<nav aria-label="Main navigation" style="flex:0 1 232px;box-sizing:border-box;padding:20px 12px;border-right:1px solid #DEDAD0;background:#EFECE5;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:10px;padding:0 10px 16px"><span style="display:flex;color:#0B6E69"><svg width="36" height="17" viewBox="0 0 48 22.7" fill="none" aria-hidden="true"><path d="M4.70 2.00C4.57 2.05 4.19 2.10 3.95 2.28C3.71 2.47 3.47 2.76 3.26 3.12C3.05 3.48 2.85 3.94 2.69 4.45C2.52 4.97 2.38 5.57 2.27 6.21C2.16 6.84 2.08 7.55 2.04 8.27C2.00 9.00 1.99 9.77 2.02 10.53C2.05 11.29 2.12 12.08 2.23 12.83C2.33 13.59 2.48 14.35 2.65 15.05C2.83 15.75 3.05 16.44 3.29 17.04C3.53 17.65 3.81 18.22 4.11 18.69C4.40 19.17 4.73 19.58 5.07 19.90C5.40 20.21 5.77 20.45 6.13 20.58C6.49 20.72 6.87 20.76 7.24 20.71C7.61 20.66 7.98 20.51 8.34 20.27C8.70 20.04 9.06 19.70 9.40 19.30C9.73 18.89 10.05 18.39 10.34 17.84C10.64 17.29 10.91 16.65 11.15 15.99C11.39 15.32 11.60 14.59 11.78 13.85C11.96 13.12 12.11 12.33 12.22 11.57C12.33 10.81 12.41 10.02 12.45 9.28C12.50 8.53 12.51 7.79 12.49 7.11C12.47 6.43 12.42 5.77 12.35 5.20C12.27 4.63 12.17 4.10 12.05 3.66C11.94 3.23 11.80 2.86 11.65 2.59C11.51 2.33 11.34 2.14 11.19 2.06C11.03 1.97 10.86 1.98 10.71 2.09C10.56 2.19 10.40 2.39 10.27 2.68C10.14 2.96 10.02 3.34 9.92 3.79C9.83 4.24 9.75 4.78 9.71 5.37C9.67 5.96 9.66 6.62 9.68 7.31C9.70 8.00 9.75 8.75 9.85 9.50C9.94 10.24 10.07 11.03 10.23 11.80C10.40 12.56 10.61 13.34 10.85 14.07C11.09 14.80 11.37 15.53 11.68 16.18C11.99 16.83 12.33 17.46 12.70 18.00C13.07 18.54 13.47 19.02 13.88 19.41C14.30 19.80 14.74 20.12 15.19 20.34C15.64 20.56 16.11 20.69 16.57 20.73C17.03 20.76 17.51 20.70 17.97 20.54C18.43 20.39 18.89 20.13 19.33 19.80C19.77 19.47 20.21 19.04 20.62 18.55C21.02 18.06 21.42 17.48 21.78 16.86C22.14 16.25 22.47 15.55 22.77 14.84C23.07 14.13 23.35 13.37 23.58 12.61C23.82 11.86 24.02 11.06 24.19 10.31C24.36 9.55 24.50 8.78 24.60 8.06C24.71 7.35 24.78 6.65 24.82 6.02C24.87 5.40 24.88 4.81 24.88 4.30C24.87 3.80 24.84 3.36 24.80 3.01C24.77 2.67 24.70 2.40 24.64 2.23C24.59 2.06 24.51 1.98 24.45 2.00C24.39 2.02 24.32 2.14 24.27 2.34C24.22 2.55 24.18 2.85 24.16 3.23C24.14 3.61 24.14 4.08 24.17 4.61C24.20 5.14 24.25 5.75 24.33 6.40C24.42 7.04 24.54 7.76 24.69 8.49C24.85 9.21 25.03 9.99 25.26 10.75C25.49 11.51 25.76 12.31 26.06 13.06C26.36 13.81 26.70 14.56 27.08 15.26C27.45 15.95 27.86 16.63 28.30 17.22C28.74 17.82 29.21 18.37 29.70 18.83C30.19 19.29 30.71 19.69 31.24 19.99C31.77 20.29 32.32 20.50 32.88 20.62C33.43 20.74 34.00 20.77 34.56 20.70C35.11 20.63 35.68 20.46 36.23 20.20C36.77 19.95 37.32 19.60 37.84 19.17C38.36 18.75 38.87 18.24 39.34 17.67C39.82 17.11 40.28 16.46 40.70 15.79C41.12 15.12 41.52 14.38 41.88 13.64C42.24 12.90 42.57 12.11 42.87 11.35C43.16 10.58 43.42 9.80 43.65 9.06C43.88 8.32 44.07 7.58 44.24 6.91C44.40 6.24 44.53 5.59 44.65 5.03C44.76 4.47 44.84 3.96 44.91 3.54C44.98 3.12 45.03 2.77 45.07 2.52C45.11 2.27 45.14 2.10 45.17 2.04C45.20 1.97 45.22 2.00 45.26 2.12C45.30 2.24 45.33 2.46 45.39 2.76C45.46 3.06 45.53 3.46 45.63 3.93C45.73 4.39 45.94 5.28 46.00 5.54" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span style="font-weight:600;font-size:16px">Sokra</span></div>
+<a class="nav" href="Main.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Learning Hub</span></a><a class="nav on" href="Modules.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg><span>Modules</span></a><a class="nav" href="Session.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Sessions</span></a><a class="nav" href="Quiz.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg><span>Flashcards</span></a><a class="nav" href="Konzepte.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.3 7l7.4.6M7.2 8.2l2 7.4M16.6 10l-5 6.3"/></svg><span>Concepts</span></a><a class="nav" href="Material.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Raw material</span></a>
+<div class="lbl" style="padding:20px 10px 6px">Modules · due</div>
+<a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:#8A5A00"></span><span style="flex:1">Analysis II</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5E6259">18</span></a><a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:#8A5A00"></span><span style="flex:1">Machine Learning</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5E6259">21</span></a><a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:#8A5A00"></span><span style="flex:1">Linear Algebra</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5E6259">3</span></a>
+<a class="nav" href="Research.html?s=progress" id="side-research"><span class="spin-dot" aria-hidden="true"></span><span style="flex:1">DevOps foundations</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--accent)">62%</span></a>
+<div style="flex:1"></div>
+<a class="nav" href="Settings.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
+<div style="padding:10px;border-top:1px solid #DEDAD0;margin-top:8px;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:18px">
+<span style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:#067647"></span>Gemini Live connected</span>
+<span style="color:#5E6259">Local · nothing synced</span>
+</div>
+</nav>
+<main id="main"></main>
+</div>
+<script>
+/* ---------- Helpers ---------- */
+const svg=(d,sz=16,sw=1.6)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I={
+  mic:svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+  send:svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  stop:svg('<rect x="6" y="6" width="12" height="12" rx="2"/>'),
+  pause:svg('<path d="M9 5v14M15 5v14"/>'),
+  check:svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>',18,2),
+  link:svg('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',14),
+  search:svg('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',14),
+  read:svg('<path d="M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h7z"/>',14),
+  write:svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>',14),
+  verify:svg('<path d="M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',14),
+  bell:svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>'),
+  plus:svg('<path d="M12 5v14M5 12h14"/>'),
+  ext:svg('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',14),
+  eye:svg('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',14),
+};
+// Letter tiles stand in for favicons of the source sites.
+const SITE={
+  "kubernetes.io":["K","#326CE5"],"docs.docker.com":["D","#1D63ED"],"git-scm.com":["G","#F05133"],"sre.google":["S","#4285F4"],
+  "martinfowler.com":["M","#8A5A00"],"aws.amazon.com":["A","#232F3E"],"developer.mozilla.org":["M","#1B1B1B"],"rfc-editor.org":["R","#A3212C"],
+  "learn.microsoft.com":["L","#0067B8"],"docs.github.com":["G","#24292F"],"linux.die.net":["L","#5E6259"],"en.wikipedia.org":["W","#5E6259"],
+  "dora.dev":["D","#0B6E69"],"cncf.io":["C","#0086FF"],"devopscube.top":["d","#B9B4A8"],"medium.com":["M","#B9B4A8"],"opentelemetry.io":["O","#425CC7"],
+  "kernel.org":["K","#5E6259"],"terraform.io":["T","#7B42BC"],"nginx.org":["N","#009639"]
+};
+const fav=(d,cls="")=>{const [l,c]=SITE[d]||["?","#84877E"];return `<span class="fav ${cls}" style="background:${c}" title="${d}">${l}</span>`};
+const trust=t=>({primary:`<span class="trust primary">Official</span>`,standard:`<span class="trust primary">Standard</span>`,uni:`<span class="trust primary">University</span>`,reference:`<span class="trust reference">Reference</span>`,book:`<span class="trust reference">Book</span>`,rejected:`<span class="trust rejected">Rejected</span>`})[t];
+const sref=(d,label)=>`<a class="sref" href="#">${fav(d)}${label||d}</a>`;
+const header=(crumb,title,right="")=>`<header style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px"><div><p class="crumb">${crumb}</p><h1>${title}</h1></div><div style="display:flex;gap:10px;align-items:center">${right}</div></header>`;
+
+/* ---------- Brief (fills while the interview runs) ---------- */
+function brief(stage){
+  const f=(label,val,cls="")=>`<div class="bf ${cls}"><span class="lbl">${label}</span>${val}</div>`;
+  const empty=t=>`<span class="v empty">${t}</span>`;
+  const known=["Git basics","Bash scripting","Linux file system","HTTP","Python"].map(k=>`<span class="chip k">${k}</span>`).join("");
+  return `<aside class="panel brief" aria-label="Research brief">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2>Research brief</h2><span class="small muted">${stage==="early"?"Fills in as you talk":"Complete"}</span></div>
+    ${f("Topic",`<span class="v">DevOps${stage!=="early"?" foundations":""}</span>`)}
+    ${f("Your goal",`<span class="v">Junior DevOps role. Done when the whole module is learned.</span>`)}
+    ${f("You already know",`<div class="chips">${known}</div><span class="small muted">Taken as concepts, without cards</span>`)}
+    ${f("Depth",stage==="early"?empty("Not set yet"):`<div style="display:flex;align-items:center;gap:10px"><span class="scale"><i class="f"></i><i class="f"></i><i></i></span><span class="v">Working knowledge</span></div>`,stage==="scope"?"fresh":"")}
+    ${f("Scope",stage==="early"?empty("Not set yet"):`<div class="split"><div class="mod on"><b style="font-weight:600;font-size:14px">This module</b><span class="small">Linux for ops, networking, containers, CI/CD, infrastructure as code, monitoring</span></div><div class="mod"><b style="font-weight:600;font-size:14px">Later, own modules</b><span class="small muted">Kubernetes in depth, cloud certifications, security</span></div></div>`,stage==="scope"?"fresh":"")}
+    <div class="est"><span class="muted">Estimate</span><span class="num">${stage==="early"?"–":"6–8 chapters · 30–60 min · about $2.40"}</span></div>
+    <a class="btn ${stage==="early"?"":"p"}" href="Research.html?s=progress" style="justify-content:center;${stage==="early"?"opacity:.5;pointer-events:none":""}">Start research</a>
+    <span class="small muted" style="text-align:center">Uses Claude Sonnet 5.5 for research · web search via Ollama</span>
+  </aside>`;
+}
+function composer(rec){
+  return `<div class="composer">${rec?`<span class="wave" aria-hidden="true">${[0,1,2,3,4,5,6,7].map(i=>`<i style="animation-delay:${i*90}ms"></i>`).join("")}</span><span class="ph" style="color:var(--ink)">I want something that gets me hired, so mostly the practical side, but I want to know why things work…</span>`:`<span class="ph">Answer, or dictate with the microphone</span>`}
+    <span class="mic ${rec?"rec":""}">${I.mic}${rec?"0:14 · transcribing":"Dictate"}</span><a class="btn p sm" href="#">${I.send}</a></div>`;
+}
+const ai=(html)=>`<div class="m ai"><span class="who">Sokra</span>${html}</div>`;
+const me=(t)=>`<div class="m me">${t}</div>`;
+
+const SCREENS={
+/* 1. Interview: what do you know, what is the goal, how deep */
+interview:()=>`${header("Modules › New module › Research a topic","DevOps",`<a class="btn g" href="Modules.html">Cancel</a>`)}
+  <div class="iv"><section class="chat"><div class="msgs">
+    ${ai(`<p>Before I research anything I want to know where you start, so the module skips what you already have. What do you already know about DevOps, and what do you want to be able to do afterwards?</p>`)}
+    ${me(`I finish my CS degree in spring. Git and Bash I use daily, I know Linux and HTTP from uni, Python too. Docker I have only used by copying commands. I want to apply for junior DevOps jobs.`)}
+    ${ai(`<p>Then Git, Bash, the Linux file system, HTTP and Python go into the module as concepts you know: no cards for them. Docker we start from scratch.</p><p>How deep should it go?</p>
+      <div class="depth">
+        <div class="opt"><span class="scale"><i class="f"></i><i></i><i></i></span><b>Overview</b><span class="small muted">What each tool is for and how the parts fit together</span></div>
+        <div class="opt"><span class="scale"><i class="f"></i><i class="f"></i><i></i></span><b>Working knowledge</b><span class="small muted">How it works inside, enough to set it up and debug it</span></div>
+        <div class="opt"><span class="scale"><i class="f"></i><i class="f"></i><i class="f"></i></span><b>Formal</b><span class="small muted">Down to the specs, protocols and the theory behind them</span></div>
+      </div>`)}
+  </div>${composer(true)}</section>${brief("early")}</div>`,
+
+/* 2. Scope: the agent pushes back when the module gets too big */
+scope:()=>`${header("Modules › New module › Research a topic","DevOps foundations",`<a class="btn g" href="Modules.html">Cancel</a>`)}
+  <div class="iv"><section class="chat"><div class="msgs">
+    ${me(`Working knowledge. And please put Kubernetes, AWS, Terraform, security and observability in there too, I want all of it.`)}
+    ${ai(`<div class="pushback"><p><b>That is more than one module.</b> With everything in it this becomes about 20 chapters and 300 concepts. At your pace that is many months before anything feels finished, and Kubernetes makes little sense before containers and networking sit well.</p></div>
+      <p>I suggest starting with the foundations and giving the rest their own modules once you get there.</p>
+      <div class="opts">
+        <div class="opt on"><span class="r"></span><span><b>Start with DevOps foundations</b> · recommended<br><span class="small muted">Linux for ops, networking, containers, CI/CD, infrastructure as code, monitoring. About 7 chapters.</span></span></div>
+        <div class="opt"><span class="r"></span><span><b>Keep everything in one module</b><br><span class="small muted">About 20 chapters. Research takes around two hours and costs about $7.</span></span></div>
+        <div class="opt"><span class="r"></span><span><b>Narrow it differently</b><br><span class="small muted">Tell me what matters most to you.</span></span></div>
+      </div>`)}
+    ${me(`Okay, foundations first.`)}
+    ${ai(`<p>Good. The brief on the right is complete. Check it, then I start the research. It runs in the background, and you get a notification when the plan is ready.</p>`)}
+  </div>${composer(false)}</section>${brief("scope")}</div>`,
+
+/* 3. Research progress: lead agent and subagents */
+progress:()=>{
+  const agents=[
+    {t:"Linux for operations",st:"done",act:"Done · 6 concepts, 9 sources kept",ic:I.check,trail:["kernel.org","linux.die.net","learn.microsoft.com","en.wikipedia.org","devopscube.top"],x:[4],kept:9,read:14},
+    {t:"Networking basics",st:"run",act:"Reading “Subnetting and CIDR”",u:"rfc-editor.org/rfc/rfc4632",ic:I.read,trail:["rfc-editor.org","developer.mozilla.org","learn.microsoft.com","medium.com"],x:[3],kept:6,read:11},
+    {t:"Containers",st:"run",act:"Searching “docker image layers copy-on-write”",ic:I.search,trail:["docs.docker.com","docs.docker.com","opentelemetry.io"],x:[],kept:5,read:7},
+    {t:"CI/CD pipelines",st:"run",act:"Writing chapter notes · 4 of 7 concepts",ic:I.write,trail:["martinfowler.com","docs.github.com","dora.dev","medium.com","docs.github.com"],x:[3],kept:8,read:13},
+    {t:"Infrastructure as code",st:"run",act:"Checking “Terraform state” against 3 sources",ic:I.verify,trail:["terraform.io","terraform.io","martinfowler.com"],x:[],kept:6,read:8},
+    {t:"Monitoring and incidents",st:"wait",act:"Waits for a free slot (4 run at once)",ic:"",trail:[],x:[],kept:0,read:0},
+  ];
+  const card=a=>`<article class="panel ag"><div class="hd"><span class="st ${a.st}"></span><b>${a.t}</b><span class="small muted">${a.st==="done"?"Done":a.st==="run"?"Running":"Queued"}</span></div>
+    <div class="act ${a.st==="run"?"live":""}"><span class="muted" style="display:flex">${a.ic}</span><span class="tx">${a.act}</span></div>
+    ${a.u?`<span class="mono muted" style="font-size:12px;margin-top:-6px">${a.u}</span>`:""}
+    <div style="display:flex;justify-content:space-between;align-items:center"><div class="trail">${a.trail.map((d,i)=>fav(d,a.x.includes(i)?"x":"")).join("")}</div><div class="meta"><span><b class="num">${a.read}</b> read</span><span><b class="num">${a.kept}</b> kept</span></div></div></article>`;
+  const feed=[
+    ["rfc-editor.org","RFC 4632: Classless Inter-domain Routing (CIDR)","standard",1,"Networking"],
+    ["medium.com","10 Networking Concepts Every DevOps Engineer MUST Know","rejected",1,"Networking · listicle, no primary source"],
+    ["docs.docker.com","Storage drivers: images and layers","primary",0,"Containers"],
+    ["dora.dev","DORA metrics: the four keys","reference",0,"CI/CD pipelines"],
+    ["martinfowler.com","Continuous Integration","book",0,"CI/CD pipelines"],
+    ["devopscube.top","Linux commands for DevOps (2026 updated)","rejected",0,"Linux · copied content"],
+    ["kernel.org","cgroup v2 documentation","primary",0,"Linux for operations"],
+  ];
+  const phases=[["Plan","Brief split into 6 topics","done",100],["Explore","4 researchers running","run",62],["Outline","Chapters and order","todo",0],["Concepts","Definitions with sources","todo",0],["Check","Every claim against its sources","todo",0]];
+  return `${header("Modules › DevOps foundations","Researching DevOps foundations",`<a class="btn" href="#">${I.pause}Pause</a><a class="btn" href="#">${I.stop}Stop</a>`)}
+  <section class="panel phases">${phases.map(([t,s,st,p])=>`<div class="ph ${st}"><div class="bar"><i style="width:${p}%"></i></div><span class="t">${t}</span><span class="s">${s}</span></div>`).join("")}</section>
+  <div class="grid3"><div style="display:flex;flex-direction:column;gap:12px">
+    <article class="panel ag lead"><svg class="ring" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="24" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="28" cy="28" r="24" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="57" transform="rotate(-90 28 28)"/><text x="28" y="33" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)" font-family="IBM Plex Sans">62%</text></svg>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><div class="hd"><b>Lead researcher</b></div><div class="act live"><span class="tx">Waiting for 4 researchers. Containers and networking overlap on “bridge network”: assigned to Containers.</span></div></div>
+      <div class="meta" style="flex-direction:column;gap:2px;text-align:right"><span><b class="num">18 min</b> running</span><span><b class="num">$0.94</b> of $3.00 budget</span><span><b class="num">34</b> sources kept · <b class="num">19</b> rejected</span></div></article>
+    <div class="agents">${agents.map(card).join("")}</div>
+    <div class="leave">${I.bell}<span style="flex:1">You can close this page. Sokra keeps researching on the server and notifies you when the plan is ready to review.</span><a class="btn sm" href="Research.html?s=result">Show finished state</a></div>
+  </div>
+  <section class="panel feed" aria-label="Sources"><div style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center"><h2>Sources</h2><span class="small muted">Newest first</span></div>
+    ${feed.map(([d,t,tr,n,u])=>`<div class="row ${tr==="rejected"?"rej":""} ${n?"new":""}">${fav(d)}<div style="min-width:0"><div class="t">${t}</div><div class="u">${trust(tr)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${d} · ${u}</span></div></div></div>`).join("")}
+    <div style="padding:12px 16px;border-top:1px solid var(--line)" class="small muted">Kept: official docs, standards, university courses, established books and authors. Rejected: content farms, listicles, pages without a primary source.</div>
+  </section></div>`;
+},
+
+/* 4. Result: review the plan, then create the module */
+result:()=>{
+  const ch=[["1","Linux for operations",6,9],["2","Networking basics",8,12],["3","Containers",9,11],["4","CI/CD pipelines",7,10],["5","Infrastructure as code",6,8],["6","Monitoring and incidents",7,9],["7","Putting it together",3,4]];
+  const cs=[
+    ["Container image","A read-only template made of stacked filesystem layers plus metadata (entrypoint, environment). Containers are started from it.",["docs.docker.com","opencontainers.org"],0],
+    ["Image layer","One filesystem diff in an image. Layers are shared between images and cached, so unchanged steps in a Dockerfile are not rebuilt.",["docs.docker.com"],0],
+    ["Namespace","A Linux kernel feature that gives a process its own view of a resource, such as process IDs, network interfaces or mount points.",["kernel.org","learn.microsoft.com"],0],
+    ["cgroup","A kernel mechanism that limits and accounts the CPU, memory and I/O a group of processes may use.",["kernel.org"],0],
+    ["Linux file system hierarchy","Where things live in /etc, /var, /usr and /proc.",["linux.die.net"],1],
+    ["Bridge network","The default Docker network: a virtual switch on the host that connects containers and does NAT to the outside.",["docs.docker.com","rfc-editor.org"],0],
+  ];
+  return `<div class="panel toast"><span class="check">${I.check}</span><div style="flex:1"><b style="font-weight:600">DevOps foundations is ready to review</b><div class="small muted">7 chapters, 46 concepts, 63 sources · 41 min · $2.18</div></div></div>
+  ${header("Modules › DevOps foundations","Review the plan",`<a class="btn" href="#">Ask for changes</a><a class="btn p" href="Module.html">Create module</a>`)}
+  <p class="small muted" style="margin:-8px 0 0;max-width:780px">Nothing is learned yet. Check chapters and concepts, take out what you do not want, then create the module. Concepts you already know stay in the module without cards. The plan does not change by itself afterwards.</p>
+  <div class="res"><section class="panel ol" aria-label="Chapters">${ch.map(([n,t,c,s],i)=>`<a class="ch ${i==2?"on":""}" href="#"><span class="n">${n}</span><span>${t}</span><span class="c num">${c} · ${s} src</span></a>${i==2?`<div class="sub"><span>3.1 Images and layers</span><span>3.2 Isolation: namespaces and cgroups</span><span>3.3 Container networking</span><span>3.4 Volumes and state</span></div>`:""}`).join("")}
+    <div style="padding:12px 16px;border-top:1px solid var(--line);margin-top:8px;display:flex;flex-direction:column;gap:4px" class="small"><span class="lbl">Later, own modules</span><span class="muted">Kubernetes in depth · Cloud certification (AWS) · Security for DevOps</span></div></section>
+  <section class="panel" style="overflow:hidden"><div style="padding:18px 20px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><h2>3 · Containers</h2><span class="seg"><span class="on">Concepts</span><span>Sources (11)</span><span>Summary</span></span></div>
+      <p style="margin:0;font:var(--text-reading);font-size:15px;line-height:24px">What a container is under the hood: an ordinary Linux process with its own namespaces and cgroup limits, started from a layered image. Builds on chapter 1 (processes, file system) and chapter 2 (bridges, NAT).</p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${sref("docs.docker.com","Docker docs")}${sref("kernel.org","Linux kernel docs")}${sref("opencontainers.org","OCI image spec")}${sref("learn.microsoft.com","Microsoft Learn")}<span class="small muted" style="align-self:center">+7</span></div></div>
+    <div class="cl">${cs.map(([n,d,s,k])=>`<div class="cr ${k?"known":""}"><span class="name">${n}${k?` <span class="chip k" style="margin-left:6px">You know this · no card</span>`:""}</span><span style="grid-row:span 3;display:flex;gap:6px;align-items:flex-start">${k?`<a class="btn sm" href="#">Learn it anyway</a>`:`<a class="btn sm g" href="#">I know this</a><a class="btn sm g" href="#">Remove</a>`}</span><span class="def">${d}</span><span class="srcs">${s.map(x=>sref(x)).join("")}</span></div>`).join("")}</div>
+    <div style="padding:12px 20px;border-top:1px solid var(--line)" class="small muted">3 more concepts in this chapter</div></section></div>`;
+},
+
+/* 5. A concept with its sources (also for modules from material) */
+concept:()=>`${header("Concepts › Containers","Image layer",`<a class="btn" href="Session.html">Learn this</a><a class="btn" href="Bearbeiten.html">2 cards</a>`)}
+  <div class="cd"><section class="panel" style="padding:20px 22px;display:flex;flex-direction:column;gap:14px">
+    <span class="lbl">Definition · DevOps foundations</span>
+    <p style="margin:0;font:var(--text-reading)">One filesystem diff in an image. Layers are stacked read-only with a union file system; a running container adds one writable layer on top. Layers are content-addressed, shared between images and cached, so a Dockerfile step whose inputs did not change is not rebuilt.</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip">Container image</span><span class="chip">Copy-on-write</span><span class="chip">Dockerfile</span></div>
+    <span class="small muted">In the module: 3.1 Images and layers · goal: long-term</span>
+  </section>
+  <section class="panel" aria-label="Sources"><div style="padding:16px 18px;display:flex;justify-content:space-between;align-items:center"><h2>Sources</h2><a class="btn sm" href="#">${I.plus}Add source</a></div>
+    <div class="src">${fav("docs.docker.com")}<div><div style="display:flex;gap:8px;align-items:center"><b style="font-weight:600">Storage drivers: images and layers</b>${trust("primary")}</div><div class="small muted">docs.docker.com · saved Dec 18, 2026</div><q>Each layer is only a set of differences from the layer before it. … The layers are stacked on top of each other.</q><div style="display:flex;gap:12px;margin-top:8px" class="small"><a href="#" style="display:inline-flex;gap:4px;align-items:center">${I.eye}Saved copy</a><a href="#" style="display:inline-flex;gap:4px;align-items:center">${I.ext}Open site</a></div></div></div>
+    <div class="src">${fav("opencontainers.org")}<div><div style="display:flex;gap:8px;align-items:center"><b style="font-weight:600">OCI Image Format Specification: layers</b>${trust("standard")}</div><div class="small muted">github.com/opencontainers/image-spec · saved Dec 18, 2026</div><q>A layer changeset is a tar archive of the files added, changed or deleted relative to its parent layer.</q></div></div>
+    <div class="src" style="opacity:.8">${fav("VL07.pdf")}<div><div style="display:flex;gap:8px;align-items:center"><b style="font-weight:600">Lecture: Virtualisation, slide 14</b><span class="trust reference">Your material</span></div><div class="small muted">Operating Systems · VL07.pdf · added by you</div></div></div>
+    <div style="padding:12px 18px;border-top:1px solid var(--line)" class="small muted">Sources are saved copies: the tutor reads and shows them in sessions like your own material.</div>
+  </section></div>`
+};
+SITE["opencontainers.org"]=["O","#262261"];SITE["VL07.pdf"]=["P","#8A5A00"];
+const q=new URLSearchParams(location.search);
+const s=q.get("s")||"interview";
+document.getElementById("main").innerHTML=SCREENS[s]();
+if(s==="concept"){document.querySelector(".nav.on").classList.remove("on");document.querySelector('a[href="Konzepte.html"]').classList.add("on");}
+if(s==="progress"||s==="result"){document.querySelector(".nav.on").classList.remove("on");document.getElementById("side-research").classList.add("on");}
+if(s==="result"){const r=document.getElementById("side-research");r.querySelector(".spin-dot").outerHTML='<span style="width:8px;height:8px;border-radius:2px;background:var(--accent)"></span>';r.lastElementChild.textContent="Review";}
+if(s==="interview"||s==="scope"){document.getElementById("side-research").remove();}
+</script>
+</body>
+</html>
