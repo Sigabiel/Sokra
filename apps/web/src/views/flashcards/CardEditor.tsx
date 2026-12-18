@@ -143,6 +143,9 @@ export function CardEditor({
       </div>
 
       <aside className="flex flex-col gap-4">
+        {card?.kind === "definition" && (
+          <p className="type-small text-muted-foreground">{t("editCards.definitionNote")}</p>
+        )}
         {!card && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="card-module" className="type-label text-muted-foreground">

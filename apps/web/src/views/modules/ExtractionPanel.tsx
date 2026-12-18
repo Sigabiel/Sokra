@@ -1,12 +1,11 @@
 import type { ModuleDetail } from "@sokra/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, LoaderCircle, RotateCcw, Sparkles, Trash2 } from "lucide-react";
-import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { useModuleMutation } from "./shared.tsx";
+import { useExtraction } from "./useExtraction.ts";
 
 /**
  * Starts concept extraction for the module and shows its progress. Proposals land in the outline
@@ -14,34 +13,12 @@ import { useModuleMutation } from "./shared.tsx";
  */
 export function ExtractionPanel({ module }: { module: ModuleDetail }) {
   const t = useT();
-  const queryClient = useQueryClient();
-  const status = useQuery({
-    queryKey: ["extraction", module.id],
-    queryFn: () => api.extraction(module.id),
-    refetchInterval: (query) => (query.state.data?.state === "running" ? 1500 : false),
-  });
+  const { status: s, start, running } = useExtraction(module.id);
   const restore = useModuleMutation(module.id, (id: string) => api.restoreTerm(id));
   const restoreAll = useModuleMutation(module.id, () => api.restoreDismissed(module.id));
   const remove = useModuleMutation(module.id, (id: string) => api.deleteTerm(id));
-  const start = useMutation({
-    mutationFn: () => api.startExtraction(module.id),
-    onSuccess: (data) => queryClient.setQueryData(["extraction", module.id], data),
-  });
-
-  // Reload the outline while proposals arrive and once the run is over.
-  const s = status.data;
-  const seen = useRef("");
-  useEffect(() => {
-    const mark = s ? `${s.state}:${s.chaptersDone}` : "";
-    if (s && mark !== seen.current && (s.state === "running" || seen.current.startsWith("running"))) {
-      queryClient.invalidateQueries({ queryKey: ["module", module.id] });
-      queryClient.invalidateQueries({ queryKey: ["modules"] });
-    }
-    seen.current = mark;
-  }, [s, module.id, queryClient]);
 
   if (!s) return null;
-  const running = s.state === "running";
   const suggested = module.outline
     .flatMap(function all(n): ModuleDetail["outline"] {
       return [n, ...n.children.flatMap(all)];

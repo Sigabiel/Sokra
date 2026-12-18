@@ -15,6 +15,7 @@ import type { ConceptsSearch } from "@/router.tsx";
 import { ConceptDetailView } from "./ConceptDetail.tsx";
 import { GraphTab } from "./GraphTab.tsx";
 import { ReviewTab } from "./ReviewTab.tsx";
+import { SuggestConceptsButton } from "./SuggestConcepts.tsx";
 
 const ALL = "all";
 
@@ -120,14 +121,20 @@ export function ConceptsHeader({ compact = false }: { compact?: boolean }) {
   );
   if (isMobile)
     return (
-      <AppBar back="/more" title={t("view.concepts.title")} className={cn("pb-2", compact && "border-b")}>
+      <AppBar
+        back="/more"
+        title={t("view.concepts.title")}
+        actions={<SuggestConceptsButton moduleId={search.moduleId} />}
+        className={cn("pb-2", compact && "border-b")}
+      >
         {nav}
       </AppBar>
     );
   return (
     <>
       <div className="flex items-center gap-2 px-1">
-        <h1 className="type-heading">{t("view.concepts.title")}</h1>
+        <h1 className="flex-1 type-heading">{t("view.concepts.title")}</h1>
+        <SuggestConceptsButton moduleId={search.moduleId} />
       </div>
       {nav}
     </>

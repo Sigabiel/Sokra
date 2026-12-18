@@ -5,12 +5,16 @@ import en from "../src/i18n/locales/en.json" with { type: "json" };
 /** ID of the example module from apps/server/src/seed.ts, seeded into the e2e database. */
 const EXAMPLE_MODULE_ID = "019b0000-0000-7000-8000-000000000001";
 
-/** The hub's title with nothing due: the "=0" branch of the plural message. */
-const nothingDue = (messages: typeof en) => /=0 \{([^}]*)\}/.exec(messages["hub.greeting"])?.[1] ?? "";
+/**
+ * The hub's title with the seeded definition card due: the "one" branch. The example module's
+ * "Gradient ∇f" is learned long-term, so it gets a definition card when the server starts.
+ */
+const oneDue = (messages: typeof en) =>
+  (/one \{([^}]*)\}/.exec(messages["hub.greeting"])?.[1] ?? "").replace("#", "1");
 
 /** Every view from docs/mockups, with the path and the message key (or literal text) of its title. */
 const VIEWS: { path: string; title: keyof typeof en | { text: string } | ((m: typeof en) => string) }[] = [
-  { path: "/", title: nothingDue },
+  { path: "/", title: oneDue },
   { path: "/modules", title: "view.modules.title" },
   { path: `/modules/${EXAMPLE_MODULE_ID}`, title: { text: "Analysis II" } },
   { path: "/sessions", title: "view.session.title" },
@@ -111,7 +115,7 @@ test("the sidebar reaches every main view", async ({ page }) => {
     ["nav.hub", null],
   ] as const) {
     await nav.getByRole("link", { name: en[label], exact: true }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title ? en[title] : nothingDue(en));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title ? en[title] : oneDue(en));
     await expect(nav.getByRole("link", { name: en[label], exact: true })).toHaveAttribute(
       "aria-current",
       "page",
@@ -134,7 +138,7 @@ test("the sidebar lists modules from the database", async ({ page }) => {
   await page.goto("/");
   await page
     .locator("[data-sidebar=sidebar]")
-    .getByRole("link", { name: "Analysis II", exact: true })
+    .getByRole("link", { name: /^Analysis II/ })
     .click();
   await expect(page).toHaveURL(new RegExp(`/modules/${EXAMPLE_MODULE_ID}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Analysis II");
@@ -269,6 +273,16 @@ test("a chapter opens a text session with its breadcrumb", async ({ page }) => {
 
 test("a card is written by hand, reviewed with FSRS and deleted", async ({ page }) => {
   await page.goto(`/flashcards/edit?moduleId=${EXAMPLE_MODULE_ID}`);
+  // The learned concept already has its definition card; delete it to start from an empty module.
+  const definition = page.getByTestId("card-row");
+  await expect(definition).toHaveCount(1);
+  await expect(definition).toContainText("Gradient");
+  await expect(definition).toContainText(en["editCards.definitionBadge"]);
+  await definition.getByRole("checkbox").click();
+  await page.getByRole("toolbar").getByRole("button", { name: "Delete 1" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: en["editCards.delete"] }).click();
+  await expect(page.getByText(en["editCards.none"])).toBeVisible();
+
   await page.getByRole("button", { name: en["editCards.new"] }).click();
   await page.getByLabel(en["cards.front"]).fill("What does $\\nabla f$ point to?");
   await page.getByLabel(en["cards.back"]).fill("The direction of steepest ascent.");

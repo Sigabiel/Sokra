@@ -9,6 +9,7 @@
 import { z } from "zod";
 import { outputLanguage } from "../ai/language.ts";
 import { type AiContext, generateFor } from "../ai/run.ts";
+import { syncDefinitionCards } from "../cards/definitions.ts";
 import { parseJsonObject } from "../ingest/structure.ts";
 import { agentLanguage } from "../settings/store.ts";
 
@@ -357,6 +358,8 @@ export class ConceptExtractor {
       }
       status.chaptersDone++;
     }
+    // Terms the learner had already chosen to learn may have just gained their concept.
+    await syncDefinitionCards(this.ctx, moduleId);
     status.state = "done";
   }
 }

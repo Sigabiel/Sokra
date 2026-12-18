@@ -1,6 +1,6 @@
 import type { ModuleDetail } from "@sokra/shared";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ChevronRight, MoreVertical } from "lucide-react";
 import { useState } from "react";
 import { AppBar, appBarIcon } from "@/components/AppBar.tsx";
@@ -15,6 +15,7 @@ import type { MessageKey } from "@/i18n/locales.ts";
 import { ApiError, api } from "@/lib/api.ts";
 import { MaterialBrowser, SearchField, SearchResults } from "@/views/material/MaterialView.tsx";
 import { ExtractionPanel } from "./ExtractionPanel.tsx";
+import { ModuleGuide } from "./ModuleGuide.tsx";
 import { ModuleSettingsDialog, PasteOutlineDialog } from "./ModuleSettingsDialog.tsx";
 import { type GoalFilter, OutlineEditor } from "./OutlineEditor.tsx";
 import { GOALS, GoalDot, termCount, useExamFormat } from "./shared.tsx";
@@ -118,9 +119,12 @@ function GoalFilterBar({
   );
 }
 
-function ModuleContent({ module }: { module: ModuleDetail }) {
+function ModuleContent({ module, review }: { module: ModuleDetail; review: boolean }) {
   const t = useT();
-  const [filter, setFilter] = useState<GoalFilter>("all");
+  const [filter, setFilter] = useState<GoalFilter>(
+    review && module.goals.unassigned > 0 ? "unassigned" : "all",
+  );
+  const [tab, setTab] = useState("structure");
   const [settings, setSettings] = useState(false);
   const [pasting, setPasting] = useState(false);
   const [query, setQuery] = useState("");
@@ -144,7 +148,8 @@ function ModuleContent({ module }: { module: ModuleDetail }) {
 
   return (
     <Tabs
-      defaultValue="structure"
+      value={tab}
+      onValueChange={setTab}
       className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pb-8 md:gap-6 md:px-10 md:py-8"
     >
       {isMobile ? (
@@ -194,8 +199,21 @@ function ModuleContent({ module }: { module: ModuleDetail }) {
           </Button>
         </header>
       )}
+      <ModuleGuide
+        module={module}
+        onPaste={() => {
+          setTab("structure");
+          setPasting(true);
+        }}
+        onShowMaterial={() => setTab("material")}
+        onShowProposals={() => {
+          setTab("structure");
+          setFilter(module.goals.unassigned > 0 ? "unassigned" : "all");
+          document.getElementById("module-outline")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />
       {!isMobile && tabs}
-      <TabsContent value="structure">
+      <TabsContent value="structure" id="module-outline" className="scroll-mt-4">
         {empty ? (
           <div className="flex max-w-2xl flex-col gap-4">
             <Placeholder>{t("outline.empty")}</Placeholder>
@@ -236,13 +254,15 @@ function ModuleContent({ module }: { module: ModuleDetail }) {
 export function ModuleView() {
   const t = useT();
   const { moduleId } = useParams({ from: "/modules/$moduleId" });
+  const { review } = useSearch({ from: "/modules/$moduleId" });
   const module = useQuery({
     queryKey: ["module", moduleId],
     queryFn: () => api.module(moduleId),
     retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
   });
 
-  if (module.data) return <ModuleContent module={module.data} />;
+  if (module.data)
+    return <ModuleContent key={module.data.id} module={module.data} review={review === "proposals"} />;
   const notFound = module.error instanceof ApiError && module.error.status === 404;
   return (
     <Page title={t("view.module.title")} description={t("view.module.description")} back="/modules">

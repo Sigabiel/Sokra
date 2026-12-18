@@ -58,6 +58,9 @@ export function useModuleMutation<V>(moduleId: string, fn: (vars: V) => Promise<
     onSuccess: (module) => {
       queryClient.setQueryData(["module", moduleId], module);
       queryClient.invalidateQueries({ queryKey: ["modules"] });
+      // A learning goal can add a definition card, and terms carry concepts.
+      queryClient.invalidateQueries({ queryKey: ["cards"] });
+      queryClient.invalidateQueries({ queryKey: ["concepts"] });
     },
   });
 }
