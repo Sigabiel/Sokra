@@ -106,7 +106,7 @@ export function CardEditor({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Esc and Ctrl+Enter for everything inside the editor
     <div
-      className="grid grid-cols-[minmax(0,1fr)_17rem] gap-x-6 gap-y-4 border-t border-b bg-card px-5 pt-4 pb-3 shadow-sm"
+      className="grid grid-cols-1 gap-x-6 gap-y-4 border-t border-b bg-card px-4 pt-4 pb-3 shadow-sm md:grid-cols-[minmax(0,1fr)_17rem] md:px-5"
       onKeyDown={onKeyDown}
       data-testid="card-editor"
     >
@@ -226,7 +226,7 @@ export function CardEditor({
         )}
       </aside>
 
-      <footer className="col-span-2 flex flex-wrap items-center gap-2 border-t pt-3">
+      <footer className="flex flex-wrap items-center gap-2 border-t pt-3 md:col-span-2">
         <span className="mr-auto type-small text-muted-foreground">
           {save.isError ? (
             <span className="text-destructive">{save.error.message}</span>

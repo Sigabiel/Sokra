@@ -3,13 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { appBarIcon } from "@/components/AppBar.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
+import { chipTabsList, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
+import { cn } from "@/lib/utils.ts";
 import { NewModulePanel } from "./NewModulePanel.tsx";
 import { GOALS, termCount, useExamFormat } from "./shared.tsx";
 
@@ -90,8 +92,8 @@ function ArchivedModules({ modules }: { modules: ModuleSummary[] }) {
         <TableHeader>
           <TableRow>
             <TableHead className="pl-4 type-label">{t("modules.table.module")}</TableHead>
-            <TableHead className="type-label">{t("modules.table.semester")}</TableHead>
-            <TableHead className="type-label">{t("modules.table.longTerm")}</TableHead>
+            <TableHead className="type-label max-md:hidden">{t("modules.table.semester")}</TableHead>
+            <TableHead className="type-label max-md:hidden">{t("modules.table.longTerm")}</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>
@@ -99,8 +101,8 @@ function ArchivedModules({ modules }: { modules: ModuleSummary[] }) {
           {modules.map((m) => (
             <TableRow key={m.id}>
               <TableCell className="pl-4">{m.name}</TableCell>
-              <TableCell className="text-muted-foreground">{m.semester ?? "–"}</TableCell>
-              <TableCell>
+              <TableCell className="text-muted-foreground max-md:hidden">{m.semester ?? "–"}</TableCell>
+              <TableCell className="max-md:hidden">
                 {t("modules.table.keptOf", { kept: m.goals.long_term, total: termCount(m.goals) })}
               </TableCell>
               <TableCell className="pr-4 text-right">
@@ -136,6 +138,19 @@ export function ModulesView() {
           ? t("modules.summary", { total: all.length, active: active.length })
           : t("view.modules.description")
       }
+      mobileActions={
+        !creating && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className={appBarIcon}
+            aria-label={t("modules.new")}
+            onClick={() => setCreating(true)}
+          >
+            <Plus className="text-primary" aria-hidden />
+          </Button>
+        )
+      }
       actions={
         !creating && (
           <Button onClick={() => setCreating(true)}>
@@ -145,7 +160,7 @@ export function ModulesView() {
         )
       }
     >
-      <div className="grid items-start gap-8 lg:grid-cols-[1fr_auto]">
+      <div className="grid items-start gap-6 md:gap-8 lg:grid-cols-[1fr_auto]">
         {modules.isSuccess && all.length === 0 && !creating ? (
           <Placeholder>
             <p className="mb-4">{t("modules.empty")}</p>
@@ -156,7 +171,13 @@ export function ModulesView() {
           </Placeholder>
         ) : (
           <Tabs defaultValue="active" className="gap-6">
-            <TabsList variant="line" className="w-full justify-start border-b pb-1">
+            <TabsList
+              variant="line"
+              className={cn(
+                "scrollbar-none w-full justify-start overflow-x-auto border-b pb-1",
+                chipTabsList,
+              )}
+            >
               <TabsTrigger value="active" className="flex-none px-3">
                 {t("modules.tab.active", { count: active.length })}
               </TabsTrigger>
@@ -185,7 +206,11 @@ export function ModulesView() {
             </TabsContent>
           </Tabs>
         )}
-        {creating && <NewModulePanel onCancel={() => setCreating(false)} />}
+        {creating && (
+          <div className="max-lg:order-first">
+            <NewModulePanel onCancel={() => setCreating(false)} />
+          </div>
+        )}
       </div>
     </Page>
   );

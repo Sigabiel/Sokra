@@ -102,6 +102,8 @@ function Step({ index, step, state }: { index: number; step: GuideStepId; state:
       className={cn(
         "flex items-start gap-2.5 rounded-md border border-transparent px-3 py-2.5",
         current && "border-primary/30 bg-accent",
+        // Phones show only the current step; the header counts the rest.
+        !current && "max-md:hidden",
       )}
       aria-current={current ? "step" : undefined}
       data-testid={`guide-step-${step}`}

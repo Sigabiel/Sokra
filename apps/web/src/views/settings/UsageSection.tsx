@@ -135,7 +135,7 @@ export function UsageSection() {
     >
       {u && (
         <>
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Tile
               label={t("settings.usage.total")}
               value={fmt.usd(u.totalUsd)}
@@ -193,16 +193,16 @@ export function UsageSection() {
                   <th scope="col" className="py-2.5 pr-4 pl-4 font-medium">
                     {t("settings.usage.table.model")}
                   </th>
-                  <th scope="col" className="py-2.5 pr-4 font-medium">
+                  <th scope="col" className="py-2.5 pr-4 font-medium max-md:hidden">
                     {t("settings.usage.table.purposes")}
                   </th>
-                  <th scope="col" className="py-2.5 pr-4 text-right font-medium">
+                  <th scope="col" className="py-2.5 pr-4 text-right font-medium max-md:hidden">
                     {t("settings.usage.table.input")}
                   </th>
-                  <th scope="col" className="py-2.5 pr-4 text-right font-medium">
+                  <th scope="col" className="py-2.5 pr-4 text-right font-medium max-md:hidden">
                     {t("settings.usage.table.output")}
                   </th>
-                  <th scope="col" className="py-2.5 pr-4 text-right font-medium">
+                  <th scope="col" className="py-2.5 pr-4 text-right font-medium max-md:hidden">
                     {t("settings.usage.table.minutes")}
                   </th>
                   <th scope="col" className="py-2.5 pr-4 text-right font-medium">
@@ -223,16 +223,16 @@ export function UsageSection() {
                     <td className="py-2.5 pr-4 pl-4">
                       {t(`provider.${m.provider}.name` as MessageKey)} · {m.model}
                     </td>
-                    <td className="py-2.5 pr-4 text-muted-foreground">
+                    <td className="py-2.5 pr-4 text-muted-foreground max-md:hidden">
                       {m.purposes.map((p) => t(`usagePurpose.${p}` as MessageKey)).join(", ")}
                     </td>
-                    <td className="py-2.5 pr-4 text-right type-mono">
+                    <td className="py-2.5 pr-4 text-right type-mono max-md:hidden">
                       {m.inputTokens ? fmt.compact(m.inputTokens) : "–"}
                     </td>
-                    <td className="py-2.5 pr-4 text-right type-mono">
+                    <td className="py-2.5 pr-4 text-right type-mono max-md:hidden">
                       {m.outputTokens ? fmt.compact(m.outputTokens) : "–"}
                     </td>
-                    <td className="py-2.5 pr-4 text-right type-mono">
+                    <td className="py-2.5 pr-4 text-right type-mono max-md:hidden">
                       {m.audioSeconds ? Math.round(m.audioSeconds / 60) : "–"}
                     </td>
                     <td className="py-2.5 pr-4 text-right type-mono">

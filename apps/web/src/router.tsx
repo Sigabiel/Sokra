@@ -1,6 +1,7 @@
 import { CARD_FILTER_STATES, CARD_SORTS, type CardFilterState, type CardSort } from "@sokra/shared";
 import { createRootRoute, createRoute, createRouter, Outlet, useMatches } from "@tanstack/react-router";
 import { AppSidebar } from "@/components/AppSidebar.tsx";
+import { MobileTabBar } from "@/components/MobileTabBar.tsx";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar.tsx";
 import { AuthGate } from "@/views/auth/AuthGate.tsx";
 import { ConceptsView } from "@/views/concepts/ConceptsView.tsx";
@@ -11,6 +12,7 @@ import { HubView } from "@/views/hub/HubView.tsx";
 import { MaterialView } from "@/views/material/MaterialView.tsx";
 import { ModulesView } from "@/views/modules/ModulesView.tsx";
 import { ModuleView } from "@/views/modules/ModuleView.tsx";
+import { MoreView } from "@/views/more/MoreView.tsx";
 import { SessionsView } from "@/views/sessions/SessionsView.tsx";
 import { SessionView } from "@/views/sessions/SessionView.tsx";
 import { SettingsView } from "@/views/settings/SettingsView.tsx";
@@ -20,9 +22,10 @@ const rootRoute = createRootRoute({
     <AuthGate>
       <SidebarProvider>
         <AppSidebar />
-        <SidebarInset className="min-w-0">
+        <SidebarInset className="min-w-0 pb-(--tabbar-h)">
           <ViewFade />
         </SidebarInset>
+        <MobileTabBar />
       </SidebarProvider>
     </AuthGate>
   ),
@@ -117,6 +120,8 @@ const routeTree = rootRoute.addChildren([
   }),
   createRoute({ ...parent, path: "/material", component: MaterialView }),
   createRoute({ ...parent, path: "/settings", component: SettingsView }),
+  // The More tab on phones (docs/mockups/Mobile.html).
+  createRoute({ ...parent, path: "/more", component: MoreView }),
 ]);
 
 export const router = createRouter({ routeTree });

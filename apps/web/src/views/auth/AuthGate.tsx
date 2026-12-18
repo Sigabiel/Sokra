@@ -87,8 +87,9 @@ function AuthCard({
   footer?: ReactNode;
 }) {
   return (
-    <main className="flex min-h-svh items-center justify-center bg-background p-6">
-      <div className="flex w-full max-w-md flex-col gap-6 rounded-2xl border bg-card p-8 shadow-sm">
+    <main className="flex min-h-dvh items-center justify-center bg-background p-6 max-md:items-start max-md:px-6 max-md:pt-[max(3rem,env(safe-area-inset-top))]">
+      {/* Phones: one column on the page, without the card frame. */}
+      <div className="flex w-full max-w-md flex-col gap-6 rounded-2xl border bg-card p-8 shadow-sm max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none">
         <div className="flex items-center gap-3">
           <img src={logo} alt="" className="h-7" />
           <span className="type-title">Sokra</span>
