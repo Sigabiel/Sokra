@@ -11,7 +11,7 @@
 :root{color-scheme:light}
 body{margin:0;background:var(--surface);color:var(--ink);font:var(--text-body)}
 a{color:var(--accent)}
-.app{display:flex;min-height:1240px}
+.app{display:flex;min-height:3780px}
 .app>nav{flex:0 0 232px}
 .nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;line-height:20px}
 .nav:hover{background:color-mix(in srgb,var(--ink) 7%,var(--surface-sunken));color:var(--ink)}
@@ -59,6 +59,38 @@ tr:last-child td{border-bottom:0}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .sw{width:10px;height:10px;border-radius:2px;display:inline-block}
 .later{padding:var(--space-4);display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--surface-sunken);border:1px dashed var(--line-strong);border-radius:var(--radius-md)}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;font-weight:600;flex:none}
+.avatar.sm{width:28px;height:28px;font-size:13px}
+.who{display:flex;align-items:center;gap:10px;line-height:18px}
+.role{font:var(--text-label);padding:3px 8px;border-radius:var(--radius-sm);background:var(--accent-soft);color:var(--accent)}
+.role.member{background:var(--surface-sunken);color:var(--ink-muted)}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.pbody{padding:12px 16px;margin:0}
+.act{text-align:right;white-space:nowrap}
+.act a{font-size:13px;margin-left:12px}
+a.danger,.danger{color:var(--rate-again)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.linked{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center}
+.linked>span{display:flex;flex-direction:column}
+.linked b{font-weight:600;font-size:14px}
+.menu{position:absolute;right:8px;top:40px;z-index:3;background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:4px;display:flex;flex-direction:column;min-width:230px;text-align:left}
+.menu span{padding:7px 10px;border-radius:var(--radius-sm);font-size:14px;line-height:20px}
+.menu span:first-child{background:var(--surface-sunken)}
+.state{font:var(--text-label);color:var(--ink-muted)}
+.state.on{color:var(--rate-good)}
+.choice{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:var(--radius-md);padding:12px 14px}
+.choice.on{border-color:var(--accent);background:var(--accent-soft)}
+.choice b{font-weight:600;font-size:14px;line-height:20px;display:block}
+.radio{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line-strong);flex:none;margin-top:2px;box-sizing:border-box}
+.choice.on .radio{border:5px solid var(--accent)}
+.toggle{display:inline-block;width:32px;height:18px;border-radius:9px;background:var(--line-strong);position:relative;vertical-align:middle}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--surface-raised)}
+.toggle.on{background:var(--accent)}
+.toggle.on::after{left:16px}
+tr.editing td{background:var(--surface-sunken)}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;padding:4px 0}
+.form .field{font-weight:500}
+.input.mono{font-family:var(--font-mono)}
 </style>
 </head>
 <body>
@@ -79,21 +111,68 @@ tr:last-child td{border-bottom:0}
 <div class="head"><h1>Settings</h1></div>
 <div class="wrap">
 <nav class="sub" aria-label="Settings sections">
-  <a class="on" href="#providers">Providers</a>
+  <a class="on" href="#account">Account</a>
+  <a href="#providers">Providers</a>
   <a href="#usage">Usage and costs</a>
   <a href="#learning">Spaced repetition <span class="soon">later</span></a>
   <a href="#language">Language</a>
   <a href="#data">Data and sync <span class="soon">later</span></a>
   <a href="#keys">Shortcuts</a>
+  <span class="lbl" style="padding:16px 10px 4px">Admin</span>
+  <a href="#users">Users and invites</a>
+  <a href="#signin">Sign-in</a>
 </nav>
 <div style="display:flex;flex-direction:column;gap:var(--space-12)">
 
+<section class="sec" id="account">
+  <header><div><h2 style="font:var(--text-title)">Account</h2><p class="small muted">How you sign in to this Sokra. Locally there is no sign-in: Sokra uses this account automatically.</p></div>
+  <button class="lh-btn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg>Sign out</button></header>
+  <div class="panel" style="padding:14px 16px;display:flex;align-items:center;gap:14px">
+    <span class="avatar">B</span>
+    <span style="flex:1;display:flex;flex-direction:column"><b style="font-weight:600">Ben</b><span class="small muted">ben@example.org</span></span>
+    <span class="role">Admin</span>
+    <button class="lh-btn lh-btn-sm" type="button">Edit</button>
+  </div>
+  <div class="panel">
+    <div class="phead"><h2>Passkeys</h2><button class="lh-btn lh-btn-sm" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add passkey</button></div>
+    <table>
+      <thead><tr><th>Name</th><th>Stored in</th><th>Added</th><th>Last used</th><th style="width:120px"></th></tr></thead>
+      <tbody>
+        <tr><td>MacBook</td><td class="muted">iCloud Keychain</td><td class="muted">Dec 17</td><td class="muted">Today</td><td class="act"><a href="#account">Rename</a><a href="#account" class="danger">Remove</a></td></tr>
+        <tr><td>Pixel 8</td><td class="muted">Google Password Manager</td><td class="muted">Dec 17</td><td class="muted">2 days ago</td><td class="act"><a href="#account">Rename</a><a href="#account" class="danger">Remove</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="two">
+    <div class="panel">
+      <div class="phead"><h2>Password</h2><button class="lh-btn lh-btn-sm" type="button">Change</button></div>
+      <p class="small muted pbody">Set on Dec 17. Without a password you can still sign in with a passkey or a linked account.</p>
+    </div>
+    <div class="panel">
+      <div class="phead"><h2>Linked accounts</h2></div>
+      <div class="pbody linked">
+        <span><b>Authentik</b><span class="small muted">ben@example.org</span></span><a href="#account" class="small">Unlink</a>
+        <span><b>Google</b><span class="small muted">Not linked</span></span><a href="#account" class="small">Link</a>
+      </div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="phead"><h2>Signed in on</h2><a href="#account" class="small">Sign out everywhere else</a></div>
+    <table>
+      <tbody>
+        <tr><td>Chrome on macOS <span class="small muted">· this device</span></td><td class="muted">Berlin</td><td class="muted">Active now</td><td class="act"></td></tr>
+        <tr><td>Sokra app on Android</td><td class="muted">Berlin</td><td class="muted">2 hours ago</td><td class="act"><a href="#account">Sign out</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <section class="sec" id="providers">
-  <header><div><h2 style="font:var(--text-title)">Providers</h2><p class="small muted">Connect your own AI providers. Keys are stored in the system keychain, never in files.</p></div>
+  <header><div><h2 style="font:var(--text-title)">Providers</h2><p class="small muted">Your own AI providers. Every account on this Sokra brings its own keys; they stay on the server and never reach the browser.</p></div>
   <button class="lh-btn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add provider</button></header>
   <div class="prov">
-    <div class="panel pcard"><span class="t">Google Gemini <span class="ok"><span class="dot" style="background:var(--rate-good)"></span>Connected</span></span><span class="small muted">API key · keychain</span><span class="small muted">Voice, vision</span></div>
-    <div class="panel pcard"><span class="t">Anthropic <span class="ok"><span class="dot" style="background:var(--rate-good)"></span>Connected</span></span><span class="small muted">API key · keychain</span><span class="small muted">Text, background agent</span></div>
+    <div class="panel pcard"><span class="t">Google Gemini <span class="ok"><span class="dot" style="background:var(--rate-good)"></span>Connected</span></span><span class="small muted">API key · your account</span><span class="small muted">Voice, vision</span></div>
+    <div class="panel pcard"><span class="t">Anthropic <span class="ok"><span class="dot" style="background:var(--rate-good)"></span>Connected</span></span><span class="small muted">API key · your account</span><span class="small muted">Text, background agent</span></div>
     <div class="panel pcard"><span class="t">OpenAI <span class="small muted" style="font-weight:400">Not set up</span></span><span class="small muted">Realtime voice, text, vision</span><a class="small" href="#providers">Connect</a></div>
     <div class="panel pcard"><span class="t">Ollama <span class="ok"><span class="dot" style="background:var(--rate-good)"></span>Local</span></span><span class="small muted mono" style="font-size:12px">localhost:11434</span><span class="small muted">2 models installed</span></div>
   </div>
@@ -146,6 +225,80 @@ tr:last-child td{border-bottom:0}
 <section class="sec" id="learning">
   <div class="later"><span><b style="font-weight:600">Spaced repetition</b><br><span class="small muted">Algorithm and parameters (FSRS, desired retention, daily limits). Comes later.</span></span><span class="small muted">FSRS · 90 % retention</span></div>
 </section>
+<div class="lbl" style="margin-bottom:calc(-1 * var(--space-8))">Admin</div>
+
+<section class="sec" id="users">
+  <header><div><h2 style="font:var(--text-title)">Users and invites</h2><p class="small muted">Everyone with an account on this Sokra. Each person has their own modules, cards and API keys.</p></div>
+  <button class="lh-btn lh-btn-primary" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Create invite code</button></header>
+  <div class="panel" style="overflow:visible">
+    <table>
+      <thead><tr><th>Name</th><th>Role</th><th>Signs in with</th><th>Last active</th><th class="num">Cost this month</th><th style="width:48px"></th></tr></thead>
+      <tbody>
+        <tr><td><span class="who"><span class="avatar sm">B</span><span>Ben <span class="small muted">· you</span><br><span class="small muted">ben@example.org</span></span></span></td><td><span class="role">Admin</span></td><td class="small muted">Passkey, password, Authentik</td><td class="muted">Now</td><td class="num">$4.80</td><td></td></tr>
+        <tr><td><span class="who"><span class="avatar sm">L</span><span>Lena Hoffmann<br><span class="small muted">lena@example.org</span></span></span></td><td><span class="role member">Member</span></td><td class="small muted">Passkey</td><td class="muted">Yesterday</td><td class="num">$1.12</td>
+          <td style="position:relative"><button class="lh-btn lh-btn-ghost lh-btn-sm" type="button" aria-label="More">⋯</button>
+            <div class="menu" role="menu"><span>Create password reset link</span><span>Make admin</span><span>Disable account</span><span class="danger">Delete account and data</span></div></td></tr>
+        <tr><td><span class="who"><span class="avatar sm">J</span><span>Jonas Weber<br><span class="small muted">jonas@example.org</span></span></span></td><td><span class="role member">Member</span></td><td class="small muted">Google</td><td class="muted">Dec 9</td><td class="num">$0.00</td><td><button class="lh-btn lh-btn-ghost lh-btn-sm" type="button" aria-label="More">⋯</button></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="panel">
+    <div class="phead"><h2>Invite codes</h2><span class="small muted">Share a code with someone. It works on the “Create account” page.</span></div>
+    <table>
+      <thead><tr><th>Code</th><th>Note</th><th>Used</th><th>Valid until</th><th>Status</th><th style="width:120px"></th></tr></thead>
+      <tbody>
+        <tr><td class="mono">R2VD-8HNC-T5WQ</td><td class="muted">Study group</td><td class="mono small">1 of 5</td><td class="muted">Jan 31</td><td><span class="state on">Active</span></td><td class="act"><a href="#users">Copy</a><a href="#users" class="danger">Revoke</a></td></tr>
+        <tr><td class="mono">K7QF-29XM-PL4D</td><td class="muted">Lena</td><td class="mono small">1 of 1</td><td class="muted">Jan 15</td><td><span class="state">Used by Lena</span></td><td class="act"></td></tr>
+        <tr><td class="mono">9MZP-4KLE-B3RT</td><td class="muted">–</td><td class="mono small">0 of 1</td><td class="muted">Dec 10</td><td><span class="state">Expired</span></td><td class="act"></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="sec" id="signin">
+  <header><div><h2 style="font:var(--text-title)">Sign-in</h2><p class="small muted">Who can create an account and which ways to sign in this Sokra offers.</p></div></header>
+  <div class="panel" style="padding:14px 16px;display:flex;align-items:center;gap:14px">
+    <span class="dot" style="background:var(--rate-good)"></span>
+    <span style="flex:1;display:flex;flex-direction:column"><span>Public address <span class="mono" style="font-size:13px">https://sokra.example.org</span></span><span class="small muted">Sign-in required. HTTPS comes from your reverse proxy. Change it on the server with <span class="mono">sokra config set url</span> or <span class="mono">SOKRA_PUBLIC_URL</span>.</span></span>
+  </div>
+  <div class="panel">
+    <div class="phead"><h2>New accounts</h2></div>
+    <div class="pbody" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+      <div class="choice on"><span class="radio"></span><span><b>Invite code only</b><span class="small muted">People need a code from an admin.</span></span></div>
+      <div class="choice"><span class="radio"></span><span><b>Open</b><span class="small muted">Anyone who reaches this address can create an account.</span></span></div>
+      <div class="choice"><span class="radio"></span><span><b>Closed</b><span class="small muted">Only existing users. Admins can still create invite codes for later.</span></span></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="phead"><h2>Sign-in methods</h2></div>
+    <table>
+      <tbody>
+        <tr><td style="width:30%">Passkey</td><td class="small muted">Always on</td><td class="act"></td></tr>
+        <tr><td>Email and password</td><td class="small muted">On · at least 12 characters</td><td class="act"><span class="toggle on" aria-label="On"></span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="panel">
+    <div class="phead"><h2>Single sign-on (OIDC)</h2><button class="lh-btn lh-btn-sm" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add provider</button></div>
+    <table>
+      <thead><tr><th>Provider</th><th>Issuer</th><th>Users</th><th style="width:120px"></th></tr></thead>
+      <tbody>
+        <tr><td>Authentik</td><td class="mono small">https://auth.example.org/application/o/sokra/</td><td class="mono small">1</td><td class="act"><a href="#signin">Edit</a></td></tr>
+        <tr class="editing"><td colspan="4">
+          <div class="form">
+            <div class="field">Button label<span class="input">Google</span></div>
+            <div class="field">Issuer URL<span class="input mono" style="font-size:13px">https://accounts.google.com</span></div>
+            <div class="field">Client ID<span class="input mono" style="font-size:13px">48210…apps.googleusercontent.com</span></div>
+            <div class="field">Client secret<span class="input">••••••••••••••••<span class="small muted">Stored on the server</span></span></div>
+            <div class="field" style="grid-column:1/-1"><span>Redirect URL <span class="muted" style="font-weight:400">· enter this at the provider</span></span><span class="input mono" style="font-size:13px;background:var(--surface-sunken)">https://sokra.example.org/api/auth/callback/google<a href="#signin" class="small" style="font-family:var(--font-sans)">Copy</a></span></div>
+            <div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px"><span class="small muted">Found the provider’s settings at the issuer URL. New accounts through Google follow “New accounts” above.</span><span style="display:flex;gap:8px"><button class="lh-btn lh-btn-sm" type="button">Cancel</button><button class="lh-btn lh-btn-primary lh-btn-sm" type="button">Save provider</button></span></div>
+          </div>
+        </td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
 </div>
 </div>
 </main>
