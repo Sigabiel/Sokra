@@ -30,6 +30,7 @@ import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
 import { ConfirmDialog } from "@/views/flashcards/ConfirmDialog.tsx";
+import { RotationSwitch } from "@/views/lectures/parts.tsx";
 import { PageDialog, WEB_ERRORS } from "@/views/material/documents.tsx";
 import { useConceptsSearch } from "./ConceptsView.tsx";
 import { EgoGraph, type GraphNodeData } from "./graph.tsx";
@@ -515,6 +516,17 @@ function ContextCard({
             : t("concepts.cardsRetention", { count: context.cards, retention })}
         </dd>
       </dl>
+      {context.rotation && (
+        <div className="flex items-center gap-2 type-small" data-testid="concept-rotation">
+          <RotationSwitch
+            moduleId={context.moduleId}
+            termId={context.rotation.termId}
+            label={context.moduleName}
+            state={context.rotation.state}
+          />
+          <span>{t(`concepts.rotation.${context.rotation.state}`)}</span>
+        </div>
+      )}
       <ContextSources conceptId={conceptId} context={context} />
       {retention !== null && (
         <span className="block h-1.5 rounded-full bg-muted">

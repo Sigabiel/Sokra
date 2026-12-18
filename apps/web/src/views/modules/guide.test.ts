@@ -10,6 +10,8 @@ const term = (patch: Partial<ModuleTermDto>): ModuleTermDto => ({
   suggested: false,
   examHint: false,
   state: "in_rotation",
+  learned: false,
+  lapsing: false,
   definition: null,
   notation: null,
   sources: [],
@@ -26,6 +28,11 @@ const moduleWith = (terms: ModuleTermDto[], chapters = 1): ModuleDetail => ({
   kind: "material",
   chapterCount: chapters,
   goals: { long_term: 0, until_exam: 0, reference: 0, unassigned: 0 },
+  unlocking: false,
+  progress: { total: 0, known: 0, inRotation: 0, learned: 0 },
+  chapters: [],
+  nextChapterId: null,
+  continueLectureId: null,
   outline: chapters
     ? [
         {

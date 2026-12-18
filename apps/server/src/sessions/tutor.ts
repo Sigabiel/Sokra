@@ -492,7 +492,7 @@ export async function runTutorTurn(
 
 export const ASIDE_PROMPT = `This is a side question (/btw) asked in the middle of the session. Answer it briefly and directly, then stop: no follow-up questions, no exercises. You cannot open or highlight pages here; mention document and page in the text instead. The main conversation continues afterwards without this exchange.`;
 
-export const DEEPEN_PROMPT = `This is /deepen, a side panel next to the lecture: the learner wants to go deeper on the concept being taught. Go beyond the module's depth: the details and the mechanism underneath, other explanations, an analogy, a contrast with a related idea, and many concrete examples (commands, numbers, code where it fits). Use short headed parts. You cannot open or highlight pages here; mention document and page in the text instead. Nothing here changes the lecture: never propose unlocking or cards. The lecture continues afterwards without this exchange.`;
+export const DEEPEN_PROMPT = `This is /deepen, a side panel next to the session: the learner wants to go deeper on the concept being taught or discussed. Go beyond the module's depth: the details and the mechanism underneath, other explanations, an analogy, a contrast with a related idea, and many concrete examples (commands, numbers, code where it fits). Use short headed parts. You cannot open or highlight pages here; mention document and page in the text instead. Nothing here changes the lecture or the session: never propose unlocking or cards. The main conversation continues afterwards without this exchange.`;
 
 /** The side-question rules plus the main conversation so far (text only, the last turns). */
 export function asidePrompt(

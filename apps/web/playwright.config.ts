@@ -19,7 +19,18 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL: `http://localhost:${webPort}`, trace: "off" },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
+    {
+      name: "chromium",
+      testIgnore: /lecture\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+    // Lectures unlock concepts, which puts cards due; the other tests count due cards, so this runs after them.
+    {
+      name: "lectures",
+      testMatch: /lecture\.spec\.ts/,
+      dependencies: ["chromium"],
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
   ],
   webServer: {
     // Migrate and seed the e2e database, then start web app and API server as `pnpm dev` does.

@@ -34,6 +34,7 @@ import {
   type InviteDto,
   type InviteInput,
   type LanguageSettings,
+  type LecturePlan,
   type ModelChoices,
   type ModelOption,
   type ModelPurpose,
@@ -72,6 +73,7 @@ import {
   type StreakSettings,
   type TermInput,
   type TermUpdate,
+  type UnlockDecision,
   type UpdateStatus,
   type UsageRange,
   type UsageSummary,
@@ -268,7 +270,19 @@ export const api = {
     text: string,
     onEvent: (event: ChatStreamEvent) => void,
     signal?: AbortSignal,
-  ) => streamEvents(`/sessions/${sessionId}/messages`, { text }, onEvent, signal),
+    dictated = false,
+  ) =>
+    streamEvents(
+      `/sessions/${sessionId}/messages`,
+      dictated ? { text, dictated } : { text },
+      onEvent,
+      signal,
+    ),
+  /** The lecture plan; `tz` is the browser's offset, so "today" is the learner's day. */
+  lecture: (sessionId: string) =>
+    request<LecturePlan>(`/sessions/${sessionId}/lecture?tz=${new Date().getTimezoneOffset()}`),
+  decideProposal: (sessionId: string, decision: UnlockDecision) =>
+    request<SessionDetail>(`/sessions/${sessionId}/proposals`, { method: "POST", body: decision }),
   askAside: (
     sessionId: string,
     input: AsideInput,

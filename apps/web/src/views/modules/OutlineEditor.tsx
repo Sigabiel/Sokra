@@ -50,6 +50,7 @@ import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
+import { RotationSwitch, useStartLecture } from "@/views/lectures/parts.tsx";
 import { PageDialog } from "@/views/material/documents.tsx";
 import { SourceChip } from "@/views/research/parts.tsx";
 import { useStartSession } from "@/views/sessions/SessionsView.tsx";
@@ -389,11 +390,15 @@ function TermRow({
   actions,
   first,
   last,
+  moduleId,
+  unlocking,
 }: {
   term: ModuleTermDto;
   actions: Actions;
   first: boolean;
   last: boolean;
+  moduleId: string;
+  unlocking: boolean;
 }) {
   const t = useT();
   const [renaming, setRenaming] = useState(false);
@@ -433,6 +438,11 @@ function TermRow({
           <span className="flex flex-wrap items-center gap-2">
             {term.label}
             {term.suggested && <Badge variant="secondary">{t("outline.suggested")}</Badge>}
+            {unlocking && term.learned && (
+              <Badge variant="secondary" className="bg-diff-add" title={t("outline.learnedNote")}>
+                {t("outline.learned")}
+              </Badge>
+            )}
             {term.state === "known" && (
               <Badge variant="secondary" title={t("outline.knownNote")}>
                 {t("outline.known")}
@@ -457,6 +467,10 @@ function TermRow({
           quote={source.quote}
           onClose={() => setSource(null)}
         />
+      )}
+      {unlocking && term.lapsing && <RepeatButton moduleId={moduleId} term={term} />}
+      {unlocking && term.goal !== "reference" && term.goal !== null && (
+        <RotationSwitch moduleId={moduleId} termId={term.id} label={term.label} state={term.state} />
       )}
       <GoalPicker
         term={term.label}
@@ -497,8 +511,29 @@ function TermRow({
   );
 }
 
+/** Cards of this concept keep lapsing: a short repeat lecture on it. */
+function RepeatButton({ moduleId, term }: { moduleId: string; term: ModuleTermDto }) {
+  const t = useT();
+  const start = useStartLecture(moduleId);
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="h-7 shrink-0 border-rate-again/40 px-2 text-rate-again"
+      title={t("outline.repeatFor", { term: term.label })}
+      aria-label={t("outline.repeatFor", { term: term.label })}
+      disabled={start.isPending}
+      onClick={() => start.mutate({ repeatTermId: term.id })}
+      data-testid="repeat-lecture"
+    >
+      {t("outline.repeat")}
+    </Button>
+  );
+}
+
 function NodeBlock({
   moduleId,
+  unlocking,
   node,
   number,
   depth,
@@ -509,6 +544,7 @@ function NodeBlock({
   last,
 }: {
   moduleId: string;
+  unlocking: boolean;
   node: OutlineNodeDto;
   number: string;
   depth: number;
@@ -659,6 +695,8 @@ function NodeBlock({
               actions={actions}
               first={i === 0}
               last={i === node.terms.length - 1}
+              moduleId={moduleId}
+              unlocking={unlocking}
             />
           ))}
         </ul>
@@ -681,6 +719,7 @@ function NodeBlock({
         return (
           <NodeBlock
             moduleId={moduleId}
+            unlocking={unlocking}
             key={child.id}
             node={child}
             number={`${number}.${index + 1}`}
@@ -758,6 +797,7 @@ export function OutlineEditor({
         return (
           <NodeBlock
             moduleId={module.id}
+            unlocking={module.unlocking}
             key={node.id}
             node={node}
             number={String(index + 1)}

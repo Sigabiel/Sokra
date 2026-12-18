@@ -13,6 +13,7 @@ import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { ApiError, api } from "@/lib/api.ts";
+import { ModuleLectures } from "@/views/lectures/ModuleLectures.tsx";
 import { MaterialBrowser, SearchField, SearchResults } from "@/views/material/MaterialView.tsx";
 import { useResearchRuns } from "@/views/research/parts.tsx";
 import { ExtractionPanel } from "./ExtractionPanel.tsx";
@@ -255,6 +256,7 @@ function ModuleContent({ module, review }: { module: ModuleDetail; review: boole
           </Button>
         </header>
       )}
+      {module.unlocking && !empty && <ModuleLectures module={module} />}
       {/* The guide walks through material and concept extraction; research did both already. */}
       {module.kind !== "research" && (
         <ModuleGuide
