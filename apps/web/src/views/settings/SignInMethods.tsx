@@ -59,7 +59,7 @@ export function PasskeysCard() {
   return (
     <Card className="py-4 shadow-none">
       <CardContent className="flex flex-col gap-3">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h3 className="type-heading flex-1">{t("settings.passkeys.title")}</h3>
           <Button variant="outline" onClick={() => add.mutate()} disabled={add.isPending}>
             {t("settings.passkeys.add")}
@@ -267,7 +267,7 @@ export function SessionsCard() {
   return (
     <Card className="py-4 shadow-none">
       <CardContent className="flex flex-col gap-3">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h3 className="type-heading flex-1">{t("settings.sessions.title")}</h3>
           <Button
             variant="outline"

@@ -1,11 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
+import { BackButton } from "@/components/BackButton.tsx";
+import { Page } from "@/components/Page.tsx";
 import { Card, CardContent } from "@/components/ui/card.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useLocaleSettings, useT } from "@/i18n/LocaleProvider.tsx";
 import { isLocale, LANGUAGE_NAMES, type MessageKey, SUPPORTED_LOCALES } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
 import { useAuthState } from "@/views/auth/AuthGate.tsx";
+import { RowGroup } from "@/views/more/MoreView.tsx";
 import { AccountSection } from "./AccountSection.tsx";
 import { ModelsTable } from "./ModelsSection.tsx";
 import { ProvidersSection } from "./ProvidersSection.tsx";
@@ -40,13 +47,13 @@ function LanguageSection() {
       description={t("settings.language.description")}
     >
       <Card className="py-4 shadow-none">
-        <CardContent className="flex items-center gap-4">
+        <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Label htmlFor="locale">{t("settings.language.label")}</Label>
           <Select
             value={preference}
             onValueChange={(value) => setPreference(isLocale(value) ? value : "system")}
           >
-            <SelectTrigger id="locale" className="w-72">
+            <SelectTrigger id="locale" className="w-full md:w-72">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -81,10 +88,10 @@ function AgentLanguage() {
   return (
     <Card className="py-4 shadow-none">
       <CardContent className="flex flex-col gap-2">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Label htmlFor="agent-language">{t("settings.agentLanguage.label")}</Label>
           <Select value={language.data.agent} onValueChange={(value) => save.mutate(value)}>
-            <SelectTrigger id="agent-language" className="w-72">
+            <SelectTrigger id="agent-language" className="w-full md:w-72">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -109,14 +116,74 @@ function AgentLanguage() {
 export function SettingsView() {
   const t = useT();
   const auth = useAuthState().data;
+  const isMobile = useIsMobile();
+  const hash = useLocation({ select: (l) => l.hash });
   // Users and sign-in exist only online, for admins.
   const admin = auth?.mode === "online" && auth.user?.role === "admin";
+  const nav = NAV.filter((item) => admin || !item.admin);
+  const sections: Record<string, ReactNode> = {
+    account: <AccountSection />,
+    users: admin && <UsersSection />,
+    signin: admin && <SignInSection />,
+    providers: (
+      <ProvidersSection>
+        <ModelsTable />
+      </ProvidersSection>
+    ),
+    usage: <UsageSection />,
+    semantic: <SemanticSection />,
+    streak: <StreakSection />,
+    srs: (
+      <Section id="srs" title={t("settings.srs.title")} description={t("settings.srs.description")}>
+        {null}
+      </Section>
+    ),
+    language: <LanguageSection />,
+  };
+
+  // Phones: an index of the sections; each one opens as its own page (docs/mockups/Mobile.html).
+  if (isMobile) {
+    const open = nav.find((item) => item.id === hash && !item.later);
+    if (open)
+      return (
+        <div className="flex flex-col gap-2 px-4 pt-3 pb-8">
+          <BackButton fallback="/settings" className="-ml-3" />
+          {sections[open.id]}
+        </div>
+      );
+    return (
+      <Page title={t("view.settings.title")} back="/more">
+        <RowGroup>
+          {nav.map((item) => (
+            <li key={item.id}>
+              {item.later ? (
+                <span className="flex min-h-14 items-center justify-between px-4 text-muted-foreground">
+                  {t(item.label)}
+                  <span className="type-small">{t("settings.nav.later")}</span>
+                </span>
+              ) : (
+                <Link
+                  to="/settings"
+                  hash={item.id}
+                  className="flex min-h-14 items-center justify-between gap-3 px-4 hover:bg-muted"
+                >
+                  <span className="font-medium">{t(item.label)}</span>
+                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                </Link>
+              )}
+            </li>
+          ))}
+        </RowGroup>
+      </Page>
+    );
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-10 py-8">
       <h1 className="type-display">{t("view.settings.title")}</h1>
       <div className="grid grid-cols-[13rem_1fr] gap-10">
         <nav aria-label={t("settings.nav.label")} className="sticky top-8 flex flex-col gap-1 self-start">
-          {NAV.filter((item) => admin || !item.admin).map((item) => (
+          {nav.map((item) => (
             <a
               key={item.id}
               href={item.later ? undefined : `#${item.id}`}
@@ -133,19 +200,7 @@ export function SettingsView() {
           ))}
         </nav>
         <div className="flex min-w-0 flex-col gap-14">
-          <AccountSection />
-          {admin && <UsersSection />}
-          {admin && <SignInSection />}
-          <ProvidersSection>
-            <ModelsTable />
-          </ProvidersSection>
-          <UsageSection />
-          <SemanticSection />
-          <StreakSection />
-          <Section id="srs" title={t("settings.srs.title")} description={t("settings.srs.description")}>
-            {null}
-          </Section>
-          <LanguageSection />
+          {NAV.map((item) => sections[item.id] && <Fragment key={item.id}>{sections[item.id]}</Fragment>)}
         </div>
       </div>
     </div>

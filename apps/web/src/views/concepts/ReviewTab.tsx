@@ -179,8 +179,8 @@ function MatchDetail({
   );
 
   return (
-    <div className="flex flex-col gap-5 px-9 py-7">
-      <header className="flex items-start justify-between gap-4">
+    <div className="flex flex-col gap-5 px-4 pt-1 pb-8 md:px-9 md:py-7">
+      <header className="flex flex-col items-start justify-between gap-4 md:flex-row">
         <div className="flex flex-col gap-1.5">
           <span className="type-label text-muted-foreground uppercase">
             {t("concepts.review.position", { position, total })}
@@ -206,7 +206,7 @@ function MatchDetail({
       <RadioGroup
         value={keep}
         onValueChange={(v) => setKeep(v as "a" | "b")}
-        className="grid grid-cols-2 gap-4"
+        className="grid grid-cols-1 gap-4 md:grid-cols-2"
         aria-label={t("concepts.keepName")}
       >
         {(["a", "b"] as const).map((side) => (

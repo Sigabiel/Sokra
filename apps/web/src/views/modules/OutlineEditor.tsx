@@ -35,7 +35,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group.tsx";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet.tsx";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
@@ -164,6 +174,94 @@ function RowMenu({
   );
 }
 
+const GOAL_PILL: Record<LearningGoal, string> = {
+  long_term: "bg-accent text-primary border-transparent",
+  until_exam: "bg-streak-soft text-streak-ink border-transparent",
+  reference: "bg-card",
+};
+
+/**
+ * How long to keep a term: three toggles next to it, on phones one pill that opens a sheet
+ * with the choices and what each means.
+ */
+function GoalPicker({
+  term,
+  value,
+  onChange,
+}: {
+  term: string;
+  value: LearningGoal | null;
+  onChange: (goal: LearningGoal | null) => void;
+}) {
+  const t = useT();
+  const isMobile = useIsMobile();
+  const [open, setOpen] = useState(false);
+  if (!isMobile)
+    return (
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        value={value ?? ""}
+        onValueChange={(goal) => onChange((goal || null) as LearningGoal | null)}
+        aria-label={t("outline.goalFor", { term })}
+      >
+        {GOALS.map((goal) => (
+          <ToggleGroupItem key={goal} value={goal} className="px-2.5 type-small">
+            {t(`goal.${goal}.label` as MessageKey)}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    );
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <button
+          type="button"
+          aria-label={t("outline.goalFor", { term })}
+          className={cn(
+            "inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-line-strong pr-2 pl-3 type-small font-medium",
+            value ? GOAL_PILL[value] : "border-dashed text-muted-foreground",
+          )}
+        >
+          {value ? t(`goal.${value}.label` as MessageKey) : t("goal.decide")}
+          <ChevronDown aria-hidden className="size-4" />
+        </button>
+      </SheetTrigger>
+      <SheetContent side="bottom" className="gap-0 px-0">
+        <SheetHeader className="px-4 pb-3">
+          <SheetTitle className="type-heading">{term}</SheetTitle>
+          <SheetDescription>{t("outline.goalFor", { term })}</SheetDescription>
+        </SheetHeader>
+        <RadioGroup
+          value={value ?? "unassigned"}
+          onValueChange={(goal) => {
+            onChange(goal === "unassigned" ? null : (goal as LearningGoal));
+            setOpen(false);
+          }}
+          className="gap-0"
+        >
+          {[...GOALS, "unassigned" as const].map((goal) => (
+            <label
+              key={goal}
+              htmlFor={`goal-${goal}`}
+              className="flex min-h-14 items-start gap-3 border-t px-4 py-3"
+            >
+              <RadioGroupItem id={`goal-${goal}`} value={goal} className="mt-0.5 size-5" />
+              <span className="flex flex-col">
+                <span>{t(`goal.${goal}.label` as MessageKey)}</span>
+                <span className="type-small text-muted-foreground">
+                  {t(`goal.${goal}.note` as MessageKey)}
+                </span>
+              </span>
+            </label>
+          ))}
+        </RadioGroup>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 /** Shown once: the difference between deleting a proposal and dismissing it. */
 const DELETE_NOTICE_KEY = "sokra.notice.deleteSuggestion";
 
@@ -256,7 +354,7 @@ function TermRow({
   return (
     <li
       className={cn(
-        "group flex min-h-12 items-center gap-3 border-t px-4 py-2",
+        "group flex min-h-14 items-center gap-2 border-t px-4 py-2 md:min-h-12 md:gap-3",
         term.suggested && "bg-accent/40",
       )}
       data-testid="term"
@@ -272,7 +370,7 @@ function TermRow({
           onCancel={() => setRenaming(false)}
         />
       ) : (
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 pl-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 md:pl-4">
           <span className="flex flex-wrap items-center gap-2">
             {term.label}
             {term.suggested && <Badge variant="secondary">{t("outline.suggested")}</Badge>}
@@ -295,22 +393,11 @@ function TermRow({
           onClose={() => setSource(null)}
         />
       )}
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        size="sm"
-        value={term.goal ?? ""}
-        onValueChange={(goal) =>
-          actions.updateTerm.mutate({ id: term.id, goal: (goal || null) as LearningGoal | null })
-        }
-        aria-label={t("outline.goalFor", { term: term.label })}
-      >
-        {GOALS.map((goal) => (
-          <ToggleGroupItem key={goal} value={goal} className="px-2.5 type-small">
-            {t(`goal.${goal}.label` as MessageKey)}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      <GoalPicker
+        term={term.label}
+        value={term.goal}
+        onChange={(goal) => actions.updateTerm.mutate({ id: term.id, goal })}
+      />
       {term.suggested && (
         <Button
           variant="ghost"
@@ -449,7 +536,7 @@ function NodeBlock({
           </Button>
         )}
         {chapter && mode !== "rename" && (
-          <span className="type-small text-muted-foreground">
+          <span className="type-small text-muted-foreground max-md:hidden">
             {t("outline.termCount", { count: countTerms(node) })}
           </span>
         )}

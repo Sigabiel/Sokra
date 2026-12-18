@@ -4,7 +4,6 @@ import { ArrowRight, Play, Upload } from "lucide-react";
 import { useIntl } from "react-intl";
 import { StreakPill } from "@/components/streak/StreakWidgets.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { ModuleCardTile, ProposalList, StatTiles } from "@/views/flashcards/Overview.tsx";
@@ -21,26 +20,36 @@ export function HubView() {
   const recent = sessions.data?.slice(0, 5) ?? [];
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-10 py-8">
-      <header className="flex items-start gap-3">
-        <SidebarTrigger className="-ml-2 mt-0.5 md:hidden" />
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-2 pb-8 md:gap-6 md:px-10 md:py-8">
+      {/* Phones: streak and upload in a small bar above the title. */}
+      <div className="-mr-2 flex items-center justify-end gap-1 md:hidden">
+        <StreakPill />
+        <Button asChild variant="ghost" size="icon" className="size-11 rounded-full">
+          <Link to="/material" aria-label={t("hub.upload")}>
+            <Upload className="size-5" aria-hidden />
+          </Link>
+        </Button>
+      </div>
+      <header className="flex flex-col gap-4 md:flex-row md:items-start md:gap-3">
         <div className="flex flex-1 flex-col gap-1">
           <span className="type-small text-muted-foreground">
             {intl.formatDate(new Date(), { weekday: "long", month: "long", day: "numeric" })}
           </span>
-          <h1 className="type-title">
+          <h1 className="text-[28px] leading-[34px] font-semibold md:type-title">
             {data ? t("hub.greeting", { count: data.due }) : t("view.hub.title")}
           </h1>
         </div>
         <div className="flex items-center gap-2">
-          <StreakPill />
-          <Button asChild variant="outline">
+          <span className="max-md:hidden">
+            <StreakPill />
+          </span>
+          <Button asChild variant="outline" className="max-md:hidden">
             <Link to="/material">
               <Upload aria-hidden />
               {t("hub.upload")}
             </Link>
           </Button>
-          <Button asChild>
+          <Button asChild className="max-md:h-11 max-md:flex-1">
             <Link to="/flashcards/review">
               <Play aria-hidden />
               {t("overview.startReview")}
@@ -55,7 +64,7 @@ export function HubView() {
 
       {last && (
         <section
-          className="flex items-center gap-5 rounded-lg border bg-card px-6 py-5"
+          className="flex flex-col gap-3 rounded-lg border bg-card px-4 py-4 md:flex-row md:items-center md:gap-5 md:px-6 md:py-5"
           aria-labelledby="continue-learning"
         >
           <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -69,7 +78,7 @@ export function HubView() {
                 .join(" · ")}
             </span>
           </div>
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" className="max-md:h-11">
             <Link to="/sessions/$sessionId" params={{ sessionId: last.id }}>
               {t("hub.continueButton")}
               <ArrowRight aria-hidden />
@@ -96,10 +105,10 @@ export function HubView() {
         </section>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-2">
         {data && (
           <section
-            className="flex flex-col gap-2 rounded-lg border bg-card px-5 py-4"
+            className="flex flex-col gap-2 rounded-lg border bg-card px-4 py-4 md:px-5"
             aria-labelledby="hub-review"
           >
             <h2 id="hub-review" className="type-heading border-b pb-2">
@@ -109,7 +118,7 @@ export function HubView() {
           </section>
         )}
         <section
-          className="flex flex-col gap-2 rounded-lg border bg-card px-5 py-4"
+          className="flex flex-col gap-2 rounded-lg border bg-card px-4 py-4 md:px-5"
           aria-labelledby="hub-sessions"
         >
           <h2 id="hub-sessions" className="type-heading border-b pb-2">

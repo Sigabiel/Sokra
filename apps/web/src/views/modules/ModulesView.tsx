@@ -90,8 +90,8 @@ function ArchivedModules({ modules }: { modules: ModuleSummary[] }) {
         <TableHeader>
           <TableRow>
             <TableHead className="pl-4 type-label">{t("modules.table.module")}</TableHead>
-            <TableHead className="type-label">{t("modules.table.semester")}</TableHead>
-            <TableHead className="type-label">{t("modules.table.longTerm")}</TableHead>
+            <TableHead className="type-label max-md:hidden">{t("modules.table.semester")}</TableHead>
+            <TableHead className="type-label max-md:hidden">{t("modules.table.longTerm")}</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>
@@ -99,8 +99,8 @@ function ArchivedModules({ modules }: { modules: ModuleSummary[] }) {
           {modules.map((m) => (
             <TableRow key={m.id}>
               <TableCell className="pl-4">{m.name}</TableCell>
-              <TableCell className="text-muted-foreground">{m.semester ?? "–"}</TableCell>
-              <TableCell>
+              <TableCell className="text-muted-foreground max-md:hidden">{m.semester ?? "–"}</TableCell>
+              <TableCell className="max-md:hidden">
                 {t("modules.table.keptOf", { kept: m.goals.long_term, total: termCount(m.goals) })}
               </TableCell>
               <TableCell className="pr-4 text-right">
@@ -145,7 +145,7 @@ export function ModulesView() {
         )
       }
     >
-      <div className="grid items-start gap-8 lg:grid-cols-[1fr_auto]">
+      <div className="grid items-start gap-6 md:gap-8 lg:grid-cols-[1fr_auto]">
         {modules.isSuccess && all.length === 0 && !creating ? (
           <Placeholder>
             <p className="mb-4">{t("modules.empty")}</p>
@@ -156,7 +156,10 @@ export function ModulesView() {
           </Placeholder>
         ) : (
           <Tabs defaultValue="active" className="gap-6">
-            <TabsList variant="line" className="w-full justify-start border-b pb-1">
+            <TabsList
+              variant="line"
+              className="scrollbar-none w-full justify-start overflow-x-auto border-b pb-1"
+            >
               <TabsTrigger value="active" className="flex-none px-3">
                 {t("modules.tab.active", { count: active.length })}
               </TabsTrigger>
@@ -185,7 +188,11 @@ export function ModulesView() {
             </TabsContent>
           </Tabs>
         )}
-        {creating && <NewModulePanel onCancel={() => setCreating(false)} />}
+        {creating && (
+          <div className="max-lg:order-first">
+            <NewModulePanel onCancel={() => setCreating(false)} />
+          </div>
+        )}
       </div>
     </Page>
   );

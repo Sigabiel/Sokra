@@ -48,11 +48,14 @@ function NewSession() {
 
   if (modules.data && active.length === 0) return <Placeholder>{t("sessions.noModules")}</Placeholder>;
   return (
-    <section className="flex flex-col gap-4 rounded-lg border bg-card p-5" aria-labelledby="new-session">
+    <section
+      className="flex flex-col gap-4 rounded-lg border bg-card p-4 md:p-5"
+      aria-labelledby="new-session"
+    >
       <h2 id="new-session" className="type-heading">
         {t("sessions.new")}
       </h2>
-      <div className="flex flex-wrap items-end gap-4">
+      <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-end">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="session-module">{t("sessions.module")}</Label>
           <Select
@@ -62,7 +65,7 @@ function NewSession() {
               setChapter(WHOLE);
             }}
           >
-            <SelectTrigger id="session-module" className="w-64">
+            <SelectTrigger id="session-module" className="w-full max-md:h-11 md:w-64">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -85,10 +88,11 @@ function NewSession() {
               ...chapters.map((c) => ({ value: c.id, label: c.label })),
             ]}
             searchPlaceholder={t("combobox.searchChapter")}
-            className="w-80"
+            className="w-full md:w-80"
           />
         </div>
         <Button
+          className="max-md:h-11"
           disabled={!chosen || start.isPending}
           onClick={() =>
             chosen && start.mutate({ moduleId: chosen, outlineNodeId: chapter === WHOLE ? null : chapter })
@@ -120,7 +124,7 @@ export function SessionsView() {
               <Link
                 to="/sessions/$sessionId"
                 params={{ sessionId: s.id }}
-                className="flex items-center gap-4 px-4 py-3 hover:bg-muted/50"
+                className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/50 md:gap-4"
               >
                 {s.forkedFromId ? (
                   <GitBranch aria-label={t("session.fork.badge")} className="size-4 text-muted-foreground" />
@@ -131,10 +135,10 @@ export function SessionsView() {
                   <span className="truncate font-medium">{s.chapterLabel ?? s.title}</span>
                   <span className="truncate type-small text-muted-foreground">{s.moduleName}</span>
                 </span>
-                <span className="type-small text-muted-foreground">
+                <span className="type-small text-muted-foreground max-md:hidden">
                   {t("sessions.messages", { count: s.messageCount })}
                 </span>
-                <span className="w-40 text-right type-small text-muted-foreground">
+                <span className="shrink-0 text-right type-small text-muted-foreground md:w-40">
                   {intl.formatDate(s.updatedAt, { dateStyle: "medium", timeStyle: "short" })}
                 </span>
               </Link>

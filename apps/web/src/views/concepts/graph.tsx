@@ -38,8 +38,12 @@ export const EDGE_STYLE: Record<
   distinct_from: { stroke: "var(--rate-again)", dash: "2 4", arrow: false, width: 1.5 },
 };
 
-const FONT = 13;
-const HEIGHT = FONT + 15;
+const FONT = 12;
+/** Radius of a concept's dot; the selected one is larger. */
+const R = 8;
+const R_SELECTED = 11;
+/** Baseline of the label under the dot. */
+const LABEL_Y = R + 14;
 
 export interface GraphNodeData {
   id: string;
@@ -57,12 +61,17 @@ export interface GraphEdgeData {
 
 type Point = { x: number; y: number };
 
-/** Width of a node's pill: the label (estimated, IBM Plex Sans) plus room for the module dots. */
+/** Width of a node's label (estimated, IBM Plex Sans): what keeps neighbours apart in the layout. */
 export function nodeWidth(node: GraphNodeData): number {
-  return node.name.length * FONT * 0.56 + 24 + node.modules.length * 7;
+  return Math.max(2 * R_SELECTED + 8, node.name.length * FONT * 0.56 + 8);
 }
 
-function NodePill({
+/**
+ * A concept as a dot with its name underneath. The dot's ring is split into one arc per module
+ * the concept belongs to, in the module colors. Selected: a larger filled dot with a ring that
+ * widens once; neighbours of the selection get a tinted dot.
+ */
+function NodeDot({
   node,
   at,
   state,
@@ -73,15 +82,18 @@ function NodePill({
   node: GraphNodeData;
   at: Point;
   state: "selected" | "near" | "dim" | "normal";
-  /** Place in the entrance: pills pop in one after another when the graph first appears. */
+  /** Place in the entrance: dots pop in one after another when the graph first appears. */
   order?: number;
   onClick?: () => void;
   onPointerDown?: (event: React.PointerEvent) => void;
   onPointerMove?: (event: React.PointerEvent) => void;
   onPointerUp?: (event: React.PointerEvent) => void;
 }) {
-  const w = nodeWidth(node);
   const selected = state === "selected";
+  const r = selected ? R_SELECTED : R;
+  const circumference = 2 * Math.PI * r;
+  const arcs = node.modules.length ? node.modules : [-1];
+  const arc = circumference / arcs.length;
   return (
     // biome-ignore lint/a11y/useSemanticElements: an SVG group cannot be a button element
     <g
@@ -96,7 +108,8 @@ function NodePill({
       opacity={state === "dim" ? 0.32 : 1}
       className={cn(
         "transition-opacity duration-(--duration-base) ease-(--ease-out)",
-        onClick && "cursor-pointer touch-none outline-none [&:focus-visible_rect]:stroke-[3]",
+        onClick &&
+          "cursor-pointer touch-none outline-none [&:focus-visible_.node-dot]:stroke-accent [&:focus-visible_.node-dot]:stroke-[3]",
       )}
       onClick={(e) => {
         e.stopPropagation();
@@ -113,53 +126,54 @@ function NodePill({
         className="origin-center animate-pop [transform-box:fill-box] [animation-delay:calc(min(var(--i),24)*18ms)]"
         style={staggerIndex(order)}
       >
+        {/* A larger invisible target, so a dot is easy to hit with a finger. */}
+        <circle r={20} fill="transparent" />
         {selected && (
           // A single ring that widens and fades: the eye finds the concept that was just picked.
-          <rect
+          <circle
             key={node.id}
-            x={-w / 2}
-            y={-HEIGHT / 2}
-            width={w}
-            height={HEIGHT}
-            rx={HEIGHT / 2}
+            r={r + 5}
             fill="none"
             stroke="var(--accent)"
             strokeWidth={2}
             className="pointer-events-none origin-center animate-ping-once [transform-box:fill-box]"
           />
         )}
-        <rect
-          className="transition-[fill,stroke,stroke-width] duration-(--duration-base) ease-(--ease-out)"
-          x={-w / 2}
-          y={-HEIGHT / 2}
-          width={w}
-          height={HEIGHT}
-          rx={HEIGHT / 2}
+        {selected && <circle r={r + 5} fill="none" stroke="var(--accent)" strokeWidth={1.5} />}
+        <circle
+          className="node-dot transition-[fill,r] duration-(--duration-base) ease-(--ease-out)"
+          r={r}
           fill={
             selected ? "var(--accent)" : state === "near" ? "var(--accent-soft)" : "var(--surface-raised)"
           }
-          stroke={selected || state === "near" ? "var(--accent)" : "var(--line-strong)"}
-          strokeWidth={selected || state === "near" ? 1.6 : 1}
+          stroke="var(--line-strong)"
+          strokeWidth={1}
         />
-        {node.modules.map((m, i) => (
-          <circle
-            key={m}
-            cx={-w / 2 + 12 + i * 7}
-            cy={0}
-            r={2.7}
-            fill={selected ? "var(--on-accent)" : moduleColor(m)}
-            className="transition-[fill] duration-(--duration-base)"
-          />
-        ))}
+        {!selected &&
+          arcs.map((m, i) => (
+            <circle
+              key={m}
+              r={r}
+              fill="none"
+              stroke={m < 0 ? "var(--line-strong)" : moduleColor(m)}
+              strokeWidth={2.2}
+              strokeDasharray={`${arcs.length > 1 ? arc - 1.5 : arc} ${circumference}`}
+              strokeDashoffset={-i * arc}
+              transform="rotate(-90)"
+              className="pointer-events-none"
+            />
+          ))}
         <text
-          x={node.modules.length * 3.5}
-          y={FONT * 0.36}
+          y={selected ? R_SELECTED + 19 : LABEL_Y}
           textAnchor="middle"
           fontSize={FONT}
           fontWeight={selected ? 600 : 500}
-          fill={selected ? "var(--on-accent)" : "var(--ink)"}
+          fill="var(--ink)"
+          stroke="var(--surface)"
+          strokeWidth={3}
+          strokeLinejoin="round"
+          paintOrder="stroke"
           style={{ fontFamily: "var(--font-sans)" }}
-          className="transition-[fill] duration-(--duration-base)"
         >
           {node.name}
         </text>
@@ -168,13 +182,13 @@ function NodePill({
   );
 }
 
-/** A line between two pills, cut at their borders so arrowheads stay visible. */
+/** A line between two dots, cut at their edge so arrowheads stay visible. */
 function EdgeLine({
   edge,
   from,
   to,
-  fromNode,
-  toNode,
+  fromSelected,
+  toSelected,
   highlight,
   dim,
   marker,
@@ -182,8 +196,8 @@ function EdgeLine({
   edge: GraphEdgeData;
   from: Point;
   to: Point;
-  fromNode: GraphNodeData;
-  toNode: GraphNodeData;
+  fromSelected: boolean;
+  toSelected: boolean;
   highlight: boolean;
   dim: boolean;
   marker: string;
@@ -191,13 +205,10 @@ function EdgeLine({
   const style = EDGE_STYLE[edge.type];
   const dx = to.x - from.x;
   const dy = to.y - from.y;
-  const cut = (node: GraphNodeData) =>
-    Math.min(
-      dx ? (nodeWidth(node) / 2 + 4) / Math.abs(dx) : Number.POSITIVE_INFINITY,
-      dy ? (HEIGHT / 2 + 4) / Math.abs(dy) : Number.POSITIVE_INFINITY,
-    );
-  const s = cut(fromNode);
-  const e = cut(toNode);
+  const length = Math.hypot(dx, dy) || 1;
+  const cut = (selected: boolean) => ((selected ? R_SELECTED + 5 : R) + 4) / length;
+  const s = cut(fromSelected);
+  const e = cut(toSelected);
   if (s + e >= 1) return null;
   return (
     <line
@@ -267,7 +278,7 @@ export function useForceSimulation(nodes: GraphNodeData[], edges: GraphEdgeData[
       .force("charge", forceManyBody().strength(-520))
       .force(
         "collide",
-        forceCollide<SimNode>().radius((d) => d.w / 2 + 10),
+        forceCollide<SimNode>().radius((d) => d.w / 2 + 6),
       )
       .force("x", forceX(0).strength(0.04))
       .force("y", forceY(0).strength(0.06))
@@ -320,10 +331,15 @@ export function ConceptGraphCanvas({
   onSelect,
   rightInset,
   leftInset,
+  topInset = 0,
+  bottomInset = 0,
   controls,
   title,
 }: {
   title: string;
+  /** Room taken by panels over the canvas (phones: the header on top, the sheet at the bottom). */
+  topInset?: number;
+  bottomInset?: number;
   nodes: GraphNodeData[];
   edges: GraphEdgeData[];
   selectedId: string | null;
@@ -375,13 +391,13 @@ export function ConceptGraphCanvas({
       Math.min(...xs) - 90,
       Math.max(...xs) + 90,
       Math.min(...ys) - 30,
-      Math.max(...ys) + 30,
+      Math.max(...ys) + 40,
     ];
     const width = el.clientWidth - leftInset - rightInset;
-    const height = el.clientHeight;
+    const height = el.clientHeight - topInset - bottomInset;
     const k = Math.min(1.2, width / (maxX - minX), height / (maxY - minY));
     const t = zoomIdentity
-      .translate(leftInset + width / 2, height / 2)
+      .translate(leftInset + width / 2, topInset + height / 2)
       .scale(k)
       .translate(-(minX + maxX) / 2, -(minY + maxY) / 2);
     select(el).transition().duration(motionMs(300)).call(behavior.current.transform, t);
@@ -399,12 +415,13 @@ export function ConceptGraphCanvas({
     const p = selectedId ? latest.current.get(selectedId) : undefined;
     if (!el || !behavior.current || !p) return;
     const width = el.clientWidth - leftInset - rightInset;
+    const height = el.clientHeight - topInset - bottomInset;
     const t = zoomIdentity
-      .translate(leftInset + width / 2, el.clientHeight / 2)
+      .translate(leftInset + width / 2, topInset + height / 2)
       .scale(1)
       .translate(-p.x, -p.y);
     select(el).transition().duration(motionMs(420)).call(behavior.current.transform, t);
-  }, [selectedId, simulation, leftInset, rightInset]);
+  }, [selectedId, simulation, leftInset, rightInset, topInset, bottomInset]);
 
   const toGraph = (event: React.PointerEvent): Point => {
     const el = svg.current;
@@ -464,8 +481,8 @@ export function ConceptGraphCanvas({
                 edge={edge}
                 from={from}
                 to={to}
-                fromNode={fromNode}
-                toNode={toNode}
+                fromSelected={edge.from === selectedId}
+                toSelected={edge.to === selectedId}
                 highlight={Boolean(selectedId) && touches}
                 dim={Boolean(selectedId) && !touches}
                 marker="graph-arrow"
@@ -483,7 +500,7 @@ export function ConceptGraphCanvas({
                   ? "near"
                   : "dim";
             return (
-              <NodePill
+              <NodeDot
                 key={node.id}
                 node={node}
                 at={at}
@@ -512,23 +529,25 @@ export function EgoGraph({
   neighbours,
   edges,
   onSelect,
+  width = 900,
 }: {
+  /** Width of the drawing in its own units; narrower on phones so labels keep their size. */
+  width?: number;
   center: GraphNodeData;
   neighbours: GraphNodeData[];
   edges: GraphEdgeData[];
   onSelect: (id: string) => void;
 }) {
-  const width = 900;
   const height = neighbours.length <= 2 ? 150 : neighbours.length > 6 ? 340 : 260;
-  const positions = new Map<string, Point>([[center.id, { x: width / 2, y: height / 2 }]]);
+  const positions = new Map<string, Point>([[center.id, { x: width / 2, y: height / 2 - 8 }]]);
   neighbours.forEach((n, i) => {
     const angle =
       -Math.PI / 2 +
       (i / neighbours.length) * Math.PI * 2 +
       (neighbours.length % 2 ? 0 : Math.PI / neighbours.length);
     positions.set(n.id, {
-      x: width / 2 + Math.cos(angle) * (width / 2 - 110),
-      y: height / 2 + Math.sin(angle) * (height / 2 - 30),
+      x: width / 2 + Math.cos(angle) * (width / 2 - Math.min(110, width / 6)),
+      y: height / 2 - 8 + Math.sin(angle) * (height / 2 - 36),
     });
   });
   const byId = new Map([center, ...neighbours].map((n) => [n.id, n]));
@@ -548,8 +567,8 @@ export function EgoGraph({
             edge={edge}
             from={from}
             to={to}
-            fromNode={fromNode}
-            toNode={toNode}
+            fromSelected={edge.from === center.id}
+            toSelected={edge.to === center.id}
             highlight={false}
             dim={false}
             marker="ego-arrow"
@@ -557,7 +576,7 @@ export function EgoGraph({
         );
       })}
       {[center, ...neighbours].map((node) => (
-        <NodePill
+        <NodeDot
           key={node.id}
           node={node}
           at={positions.get(node.id) ?? { x: 0, y: 0 }}

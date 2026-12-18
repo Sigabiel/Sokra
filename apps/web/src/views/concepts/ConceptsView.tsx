@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { Search } from "lucide-react";
+import { ChevronLeft, Search } from "lucide-react";
 import { useEffect, useState } from "react";
+import { BackButton } from "@/components/BackButton.tsx";
 import { Combobox } from "@/components/Combobox.tsx";
 import { Placeholder } from "@/components/Page.tsx";
+import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
-import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
+import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
@@ -28,9 +30,11 @@ export function useConceptsSearch() {
 export function ConceptsView() {
   const [search] = useConceptsSearch();
   const tab = search.tab ?? "list";
+  const isMobile = useIsMobile();
   if (tab === "graph") return <GraphTab />;
+  if (isMobile) return <MobileConcepts tab={tab} />;
   return (
-    <div className="flex h-svh min-h-0 overflow-hidden">
+    <div className="flex h-app min-h-0 overflow-hidden">
       <aside className="flex w-[300px] shrink-0 flex-col border-r bg-background">
         <div className="flex flex-col gap-3 px-3 pt-5 pb-3">
           <ConceptsHeader />
@@ -46,8 +50,40 @@ export function ConceptsView() {
   );
 }
 
+/**
+ * Phones: the list (or the matches to review) fills the screen; picking one pushes its page,
+ * with a back arrow to the list (docs/mockups/Mobile.html).
+ */
+function MobileConcepts({ tab }: { tab: "list" | "review" }) {
+  const t = useT();
+  const [search, setSearch] = useConceptsSearch();
+  if (search.id)
+    return (
+      <div className="flex flex-col">
+        <div className="px-1 pt-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11 rounded-full"
+            aria-label={t("nav.back")}
+            onClick={() => setSearch({ id: undefined })}
+          >
+            <ChevronLeft className="size-6" aria-hidden />
+          </Button>
+        </div>
+        {tab === "review" ? <ReviewTab.Detail /> : <ConceptDetailView id={search.id} />}
+      </div>
+    );
+  return (
+    <div className="flex flex-col gap-3 px-4 pt-3 pb-8">
+      <ConceptsHeader />
+      {tab === "review" ? <ReviewTab.List /> : <ConceptList />}
+    </div>
+  );
+}
+
 /** Title and the three tabs; shared by the side column and the graph's floating panel. */
-export function ConceptsHeader() {
+export function ConceptsHeader({ compact = false }: { compact?: boolean }) {
   const t = useT();
   const [search] = useConceptsSearch();
   const tab = search.tab ?? "list";
@@ -60,9 +96,21 @@ export function ConceptsHeader() {
   ] as const;
   return (
     <>
-      <div className="flex items-center gap-2 px-1">
-        <SidebarTrigger className="-ml-1 md:hidden" />
-        <h1 className="type-heading">{t("view.concepts.title")}</h1>
+      <div
+        className={cn(
+          "flex gap-1 px-1 md:flex-row md:items-center md:gap-2",
+          compact ? "items-center" : "flex-col",
+        )}
+      >
+        <BackButton fallback="/more" className={cn("md:hidden", compact ? "-my-2 -ml-3" : "-ml-4")} />
+        <h1
+          className={cn(
+            "md:type-heading",
+            compact ? "type-heading" : "text-[28px] leading-[34px] font-semibold",
+          )}
+        >
+          {t("view.concepts.title")}
+        </h1>
       </div>
       <nav aria-label={t("concepts.tabs")} className="flex gap-1 rounded-md bg-muted p-1">
         {tabs.map((item) => (
@@ -72,7 +120,7 @@ export function ConceptsHeader() {
             search={{ tab: item.id === "list" ? undefined : item.id }}
             aria-current={tab === item.id ? "page" : undefined}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-sm px-2 py-1 type-small font-medium text-muted-foreground",
+              "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-sm px-2 py-1 type-small font-medium text-muted-foreground max-md:py-2",
               tab === item.id && "bg-card text-foreground shadow-sm",
             )}
           >
@@ -105,7 +153,8 @@ function ConceptList() {
     queryFn: () => api.concepts({ q: search.q, moduleId: search.moduleId }),
     placeholderData: (previous) => previous,
   });
-  const selected = search.id ?? concepts.data?.[0]?.id;
+  const isMobile = useIsMobile();
+  const selected = search.id ?? (isMobile ? undefined : concepts.data?.[0]?.id);
 
   return (
     <>
@@ -117,7 +166,7 @@ function ConceptList() {
           onChange={(e) => setText(e.target.value)}
           placeholder={t("concepts.search")}
           aria-label={t("concepts.search")}
-          className="pl-8"
+          className="pl-8 max-md:h-11"
         />
       </div>
       <Combobox
@@ -139,7 +188,7 @@ function ConceptList() {
               data-testid="concept-item"
               aria-current={c.id === selected ? "true" : undefined}
               className={cn(
-                "flex flex-col gap-0.5 rounded-md px-2.5 py-2 hover:bg-muted",
+                "flex flex-col gap-0.5 rounded-md px-2.5 py-2 hover:bg-muted max-md:min-h-14 max-md:justify-center",
                 c.id === selected && "bg-accent hover:bg-accent",
               )}
             >

@@ -1,12 +1,12 @@
 import type { ModuleDetail } from "@sokra/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Settings2 } from "lucide-react";
 import { useState } from "react";
+import { BackButton } from "@/components/BackButton.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { SidebarTrigger } from "@/components/ui/sidebar.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
@@ -39,7 +39,10 @@ function KeepPanel({ module }: { module: ModuleDetail }) {
   const exam = useExamFormat();
   const rows = [...GOALS, "unassigned" as const];
   return (
-    <aside className="flex flex-col gap-3 rounded-lg border bg-card p-4" aria-labelledby="keep-title">
+    <aside
+      className="flex flex-col gap-3 rounded-lg border bg-card p-4 max-md:hidden"
+      aria-labelledby="keep-title"
+    >
       <h2 id="keep-title" className="type-heading">
         {t("module.keep.title")}
       </h2>
@@ -83,13 +86,13 @@ function GoalFilterBar({
       value={value}
       onValueChange={(v) => v && onChange(v as GoalFilter)}
       aria-label={t("outline.filter")}
-      className="self-start rounded-md bg-muted p-0.5"
+      className="scrollbar-none max-w-full self-start overflow-x-auto rounded-md bg-muted p-0.5"
     >
       {options.map((option) => (
         <ToggleGroupItem
           key={option}
           value={option}
-          className="px-2.5 type-small data-[state=on]:bg-card data-[state=on]:shadow-sm"
+          className="shrink-0 px-2.5 type-small max-md:h-9 data-[state=on]:bg-card data-[state=on]:shadow-sm"
         >
           {option === "all" ? t("outline.filterAll") : t(`goal.${option}.label` as MessageKey)}{" "}
           {option === "all" ? termCount(module.goals) : module.goals[option]}
@@ -108,10 +111,21 @@ function ModuleContent({ module }: { module: ModuleDetail }) {
   const empty = module.outline.length === 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-10 py-8">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-3 pb-8 md:gap-6 md:px-10 md:py-8">
+      <div className="-mx-3 -mb-2 flex items-center justify-between md:hidden">
+        <BackButton fallback="/modules" />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11 rounded-full"
+          aria-label={t("module.settings.open")}
+          onClick={() => setSettings(true)}
+        >
+          <Settings2 className="size-5" aria-hidden />
+        </Button>
+      </div>
       <header className="flex items-start gap-3">
-        <SidebarTrigger className="-ml-2 mt-0.5 md:hidden" />
-        <div className="flex flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <nav
             aria-label={t("module.breadcrumb")}
             className="flex items-center gap-1 type-small text-muted-foreground"
@@ -126,19 +140,22 @@ function ModuleContent({ module }: { module: ModuleDetail }) {
               </>
             )}
           </nav>
-          <h1 className="flex items-center gap-3 type-title">
+          <h1 className="flex flex-wrap items-center gap-x-3 text-[28px] leading-[34px] font-semibold md:type-title">
             {module.name}
             {module.archivedAt && <Badge variant="secondary">{t("module.archivedBadge")}</Badge>}
           </h1>
           <ExamLine module={module} />
         </div>
-        <Button variant="outline" onClick={() => setSettings(true)}>
+        <Button variant="outline" className="max-md:hidden" onClick={() => setSettings(true)}>
           {t("module.settings.open")}
         </Button>
       </header>
 
       <Tabs defaultValue="structure" className="gap-6">
-        <TabsList variant="line" className="w-full justify-start border-b pb-1">
+        <TabsList
+          variant="line"
+          className="scrollbar-none w-full justify-start overflow-x-auto border-b pb-1 max-md:-mx-4 max-md:w-[calc(100%+2rem)] max-md:px-2"
+        >
           <TabsTrigger value="structure" className="flex-none px-3">
             {t("module.tab.structure")}
           </TabsTrigger>
@@ -172,7 +189,7 @@ function ModuleContent({ module }: { module: ModuleDetail }) {
           )}
         </TabsContent>
         <TabsContent value="material" className="flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
             <p className="max-w-prose text-muted-foreground">{t("module.material.intro")}</p>
             <SearchField value={query} onChange={setQuery} />
           </div>
@@ -202,7 +219,7 @@ export function ModuleView() {
   if (module.data) return <ModuleContent module={module.data} />;
   const notFound = module.error instanceof ApiError && module.error.status === 404;
   return (
-    <Page title={t("view.module.title")} description={t("view.module.description")}>
+    <Page title={t("view.module.title")} description={t("view.module.description")} back="/modules">
       {notFound && <Placeholder>{t("view.module.notFound")}</Placeholder>}
     </Page>
   );

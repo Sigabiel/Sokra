@@ -34,7 +34,7 @@ export function SemanticSection() {
       description={t("settings.semantic.description")}
     >
       <Card className="py-4 shadow-none">
-        <CardContent className="flex items-center gap-4">
+        <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5" aria-live="polite">
             <p className="font-medium">{s ? statusLine(t, s) : "…"}</p>
             {s?.model === "downloading" && (

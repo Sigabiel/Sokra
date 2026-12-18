@@ -140,8 +140,8 @@ export function StreakCard() {
 
   return (
     <section className="flex flex-col rounded-lg border bg-card" aria-label={t("streak.title")}>
-      {notice && <div className="px-6 pt-4">{notice}</div>}
-      <div className="grid grid-cols-1 items-center gap-6 px-6 py-5 lg:grid-cols-[auto_1fr_auto]">
+      {notice && <div className="px-4 pt-4 md:px-6">{notice}</div>}
+      <div className="grid grid-cols-1 items-center gap-4 px-4 py-4 md:gap-6 md:px-6 md:py-5 lg:grid-cols-[auto_1fr_auto]">
         <div className="flex items-center gap-3.5">
           <Flame size={56} state={streak.current ? "lit" : "ember"} />
           <div className="flex flex-col">

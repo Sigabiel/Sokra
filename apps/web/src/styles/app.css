@@ -349,3 +349,35 @@
   }
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: less motion must win over every animation utility */
+
+/*
+ * Mobile (below 768 px, see docs/mockups/Mobile.html): the tab bar is fixed at the bottom.
+ * --tabbar-h is its height while it is shown, so full-height views (concepts, session) and the
+ * content padding leave room for it. Focus views (session, review) render no tab bar, so it is 0 there.
+ */
+:root {
+  --tabbar-h: 0px;
+}
+@media (max-width: 767px) {
+  :root:has([data-tabbar]) {
+    --tabbar-h: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Height of the viewport minus the mobile tab bar. */
+@utility h-app {
+  height: calc(100dvh - var(--tabbar-h));
+}
+
+/* Bottom padding for the home indicator on phones. */
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Horizontal chip rows and tab rows scroll sideways without a scrollbar. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

@@ -51,7 +51,7 @@ export function AccountSection() {
       <Card className="py-4 shadow-none">
         <CardContent>
           <form className="flex flex-wrap items-end gap-4" onSubmit={submitName}>
-            <div className="flex w-72 flex-col gap-1.5">
+            <div className="flex w-full flex-col gap-1.5 md:w-72">
               <Label htmlFor="account-name">{t("auth.name")}</Label>
               <Input
                 id="account-name"
@@ -121,7 +121,7 @@ function PasswordCard({ minLength }: { minLength: number }) {
       <CardContent className="flex flex-col gap-3">
         <h3 className="type-heading">{t("settings.account.password")}</h3>
         <form className="flex flex-wrap items-end gap-4" onSubmit={submit}>
-          <div className="flex w-64 flex-col gap-1.5">
+          <div className="flex w-full flex-col gap-1.5 md:w-64">
             <Label htmlFor="password-current">{t("settings.account.currentPassword")}</Label>
             <Input
               id="password-current"
@@ -132,7 +132,7 @@ function PasswordCard({ minLength }: { minLength: number }) {
               onChange={(e) => setCurrent(e.target.value)}
             />
           </div>
-          <div className="flex w-64 flex-col gap-1.5">
+          <div className="flex w-full flex-col gap-1.5 md:w-64">
             <Label htmlFor="password-new">{t("settings.account.newPassword")}</Label>
             <Input
               id="password-new"

@@ -21,7 +21,7 @@ export function FlashcardsView() {
       title={t("view.flashcards.title")}
       description={t("view.flashcards.description")}
       actions={
-        <div className="flex gap-2">
+        <>
           <Button asChild variant="outline">
             <Link to="/flashcards/edit">
               <Pencil aria-hidden />
@@ -34,7 +34,7 @@ export function FlashcardsView() {
               {t("overview.startReview")}
             </Link>
           </Button>
-        </div>
+        </>
       }
     >
       {data && <StatTiles overview={data} />}
@@ -48,18 +48,18 @@ export function FlashcardsView() {
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("sessions.module")}</TableHead>
-                  <TableHead className="text-right">{t("overview.colCards")}</TableHead>
+                  <TableHead className="text-right max-md:hidden">{t("overview.colCards")}</TableHead>
                   <TableHead className="text-right">{t("overview.colDue")}</TableHead>
-                  <TableHead className="text-right">{t("overview.retentionShort")}</TableHead>
-                  <TableHead>{t("overview.colExam")}</TableHead>
+                  <TableHead className="text-right max-md:hidden">{t("overview.retentionShort")}</TableHead>
+                  <TableHead className="max-md:hidden">{t("overview.colExam")}</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.modules.map((m) => (
                   <TableRow key={m.moduleId}>
-                    <TableCell className="font-medium">{m.moduleName}</TableCell>
-                    <TableCell className="text-right tabular-nums">{m.cards}</TableCell>
+                    <TableCell className="max-w-40 truncate font-medium">{m.moduleName}</TableCell>
+                    <TableCell className="text-right tabular-nums max-md:hidden">{m.cards}</TableCell>
                     <TableCell className="text-right tabular-nums">
                       {m.due}
                       {m.dueNew > 0 && (
@@ -69,17 +69,17 @@ export function FlashcardsView() {
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell className="text-right tabular-nums max-md:hidden">
                       {m.retention === null ? "–" : intl.formatNumber(m.retention, { style: "percent" })}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="text-muted-foreground max-md:hidden">
                       {m.examDate
                         ? intl.formatDate(m.examDate, { dateStyle: "medium", timeZone: "UTC" })
                         : "–"}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
-                        <Button asChild variant="ghost" size="sm">
+                        <Button asChild variant="ghost" size="sm" className="max-md:hidden">
                           <Link to="/flashcards/edit" search={{ moduleId: m.moduleId }}>
                             {t("overview.edit")}
                           </Link>

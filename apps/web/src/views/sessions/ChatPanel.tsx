@@ -623,8 +623,16 @@ export function ChatPanel({
   source,
   onSource,
   onVisual,
+  fullWidth = false,
+  listHidden = false,
+  className,
 }: {
   session: SessionDetail;
+  /** On phones the chat fills the screen: no resize handle, no own header (the view has one). */
+  fullWidth?: boolean;
+  /** Only the message field shows (phones, while the visual or the source is on screen). */
+  listHidden?: boolean;
+  className?: string;
   /** The page shown right now; voice highlights apply to it. */
   source: SourceView | null;
   onSource: (source: SourceView | null) => void;
@@ -870,12 +878,16 @@ export function ChatPanel({
 
   return (
     <aside
-      className="relative flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-card"
-      style={{ width }}
+      className={cn(
+        "relative flex h-full min-h-0 shrink-0 flex-col overflow-hidden bg-card",
+        fullWidth && "w-full bg-background",
+        className,
+      )}
+      style={fullWidth ? undefined : { width }}
       aria-label={t("session.chat")}
     >
-      <ResizeHandle width={width} onWidth={setWidth} />
-      <header className="flex items-center gap-2 border-b p-5">
+      {!fullWidth && <ResizeHandle width={width} onWidth={setWidth} />}
+      <header className={cn("flex items-center gap-2 border-b p-5", fullWidth && "hidden")}>
         <h2 className="min-w-0 flex-1 truncate type-heading">{session.chapterLabel ?? session.title}</h2>
         {session.forkedFromId && (
           <Link
@@ -891,8 +903,8 @@ export function ChatPanel({
           </Link>
         )}
       </header>
-      <div className="relative min-h-0 flex-1">
-        <div ref={scroller} className="relative h-full overflow-y-auto px-5 py-4">
+      <div className={cn("relative min-h-0 flex-1", listHidden && "hidden")}>
+        <div ref={scroller} className="relative h-full overflow-y-auto px-4 py-4 md:px-5">
           {session.messages.length === 0 && !pending && (
             <p className="text-muted-foreground">{t("session.start", { topic: session.title })}</p>
           )}
@@ -935,7 +947,12 @@ export function ChatPanel({
           />
         )}
       </div>
-      <footer className="flex flex-col gap-2 border-t p-4">
+      <footer
+        className={cn(
+          "flex flex-col gap-2 border-t p-4",
+          fullWidth && "bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]",
+        )}
+      >
         {(talking || voice.error) && (
           <VoiceBar
             status={voice.status}

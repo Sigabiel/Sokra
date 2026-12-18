@@ -53,7 +53,8 @@ export function CostChart({ days }: { days: UsageSummary["perDay"] }) {
   const barW = Math.max(2, Math.min(24, slot * 0.6));
   const y = (v: number) => PAD.top + plotH - (v / top) * plotH;
   const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
-  const labelEvery = Math.ceil(days.length / 6);
+  // About one date label per 70 px, at most six.
+  const labelEvery = Math.ceil(days.length / Math.max(2, Math.min(6, Math.floor(plotW / 70))));
   const hovered = hover === null ? null : days[hover];
 
   return (

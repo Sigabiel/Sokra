@@ -70,14 +70,14 @@ export function UploadZone({ moduleId: fixedModule }: { moduleId?: string }) {
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
       className={cn(
-        "flex flex-wrap items-center gap-4 rounded-lg border border-dashed border-line-strong p-5",
+        "flex flex-wrap items-center gap-4 rounded-lg border border-dashed border-line-strong p-4 md:p-5",
         dragging && "border-primary bg-accent",
       )}
     >
       <span className="flex size-10 items-center justify-center rounded-md bg-accent text-primary">
         {upload.isPending ? <LoaderCircle aria-hidden className="animate-spin" /> : <Upload aria-hidden />}
       </span>
-      <div className="flex min-w-60 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col md:min-w-60">
         <p className="type-body font-medium">{t("material.upload.title")}</p>
         <p className="type-small text-muted-foreground">{t("material.upload.note")}</p>
         {upload.isError && <p className="type-small text-rate-again">{t("material.upload.error")}</p>}
@@ -89,7 +89,7 @@ export function UploadZone({ moduleId: fixedModule }: { moduleId?: string }) {
       </div>
       {!fixedModule && (
         <Select value={moduleId} onValueChange={setChosen}>
-          <SelectTrigger className="w-56" aria-label={t("material.upload.module")}>
+          <SelectTrigger className="w-full max-md:h-11 md:w-56" aria-label={t("material.upload.module")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -114,7 +114,12 @@ export function UploadZone({ moduleId: fixedModule }: { moduleId?: string }) {
           e.target.value = "";
         }}
       />
-      <Button variant="outline" onClick={() => input.current?.click()} disabled={upload.isPending}>
+      <Button
+        variant="outline"
+        className="max-md:h-11 max-md:w-full"
+        onClick={() => input.current?.click()}
+        disabled={upload.isPending}
+      >
         {t("material.upload.choose")}
       </Button>
     </section>
@@ -173,8 +178,8 @@ export function DocumentsTable({
         <thead>
           <tr className="border-b type-label text-muted-foreground">
             <th className="py-3 pl-4 font-normal">{t("material.table.document")}</th>
-            {showModule && <th className="py-3 font-normal">{t("material.table.module")}</th>}
-            <th className="py-3 font-normal">{t("material.table.pages")}</th>
+            {showModule && <th className="py-3 font-normal max-md:hidden">{t("material.table.module")}</th>}
+            <th className="py-3 font-normal max-md:hidden">{t("material.table.pages")}</th>
             <th className="py-3 pr-4 font-normal">{t("material.table.status")}</th>
           </tr>
         </thead>
@@ -206,8 +211,10 @@ export function DocumentsTable({
                   </span>
                 </button>
               </td>
-              {showModule && <td className="py-3 text-muted-foreground">{doc.moduleName ?? "–"}</td>}
-              <td className="py-3 type-mono">{doc.pageCount ?? "–"}</td>
+              {showModule && (
+                <td className="py-3 text-muted-foreground max-md:hidden">{doc.moduleName ?? "–"}</td>
+              )}
+              <td className="py-3 type-mono max-md:hidden">{doc.pageCount ?? "–"}</td>
               <td className="py-3 pr-4">
                 <StatusBadge doc={doc} />
               </td>
