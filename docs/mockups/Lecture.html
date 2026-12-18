@@ -104,6 +104,15 @@ main{flex:1 1 560px;min-width:0;box-sizing:border-box;padding:28px 40px 32px;dis
 .tg::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff}
 .tg.on{background:var(--accent)}.tg.on::after{left:16px}
 
+.fc{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.fc-legend{display:flex;gap:18px;font:var(--text-small);color:var(--ink-muted)}
+.fc-legend span{display:inline-flex;align-items:center;gap:6px}
+.key{display:inline-block;width:16px;height:0}
+.fc-plot{position:relative}
+.fc-plot svg{display:block;width:100%;height:auto;overflow:visible}
+.fc-tip{position:absolute;pointer-events:none;background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:8px 10px;font:var(--text-small);min-width:150px;display:none}
+.fc-tip .r{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.fc-tip b{font-weight:600;color:var(--ink)}
 @keyframes wv{0%,100%{height:3px}50%{height:14px}}
 @keyframes pulse{0%,100%{scale:.7;opacity:.6}50%{scale:1;opacity:1}}
 @keyframes rise{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
@@ -235,11 +244,15 @@ module:()=>{
 limit:()=>`<div class="ses"><section class="work"><div class="crumbs"><span>DevOps foundations</span>›<b>4 CI/CD pipelines</b></div>
   <div class="tabs"><span class="on">Lecture plan</span><span>Source</span><span>Visual</span></div>
   <div style="display:flex;justify-content:space-between;align-items:baseline"><h2>4 · CI/CD pipelines</h2><span class="small muted num">0 of 7 concepts covered</span></div>
-  <section class="panel" style="padding:16px 18px;display:flex;flex-direction:column;gap:8px"><span class="lbl">Today</span><div style="display:flex;gap:24px"><span><b class="num" style="font-size:22px">3</b> <span class="small muted">lectures</span></span><span><b class="num" style="font-size:22px">17</b> <span class="small muted">concepts unlocked</span></span><span><b class="num" style="font-size:22px">~60</b> <span class="small muted">new cards next week</span></span></div></section></section>
+  <section class="panel" style="padding:16px 18px;display:flex;flex-direction:column;gap:8px"><span class="lbl">Today</span><div style="display:flex;gap:24px"><span><b class="num" style="font-size:22px">3</b> <span class="small muted">lectures</span></span><span><b class="num" style="font-size:22px">17</b> <span class="small muted">concepts unlocked</span></span><span><b class="num" style="font-size:22px">+7</b> <span class="small muted">concepts in this lecture</span></span></div></section>
+  <section class="panel fc" aria-label="Due cards forecast"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><div><h2>Due cards, next 14 days</h2><span class="small muted">Projected from your current cards and their schedules</span></div><a class="small" href="#">Show as table</a></div>
+    <div class="fc-legend"><span><i class="key" style="border-top:2px solid var(--accent)"></i>With this lecture</span><span><i class="key" style="border-top:2px dashed var(--line-strong)"></i>Without it</span><span><i class="sw" style="background:var(--accent-soft)"></i>Added by this lecture</span><span><i class="key" style="border-top:1.5px dotted var(--ink-muted)"></i>Daily goal (20)</span></div>
+    <div class="fc-plot" id="fc"></div>
+    <p class="small muted" style="margin:0">This lecture adds about <b class="num" style="color:var(--ink)">78</b> reviews over the next two weeks, most of them tomorrow and in three days. Tomorrow would be <b class="num" style="color:var(--ink)">42</b> cards instead of 22, twice your daily goal of 20.</p></section></section>
 <section class="chat"><div class="hd"><div><b style="font-weight:600">Lecture · CI/CD pipelines</b><div class="small muted">DevOps foundations · chapter 4 of 7</div></div></div><div class="msgs">
   <div class="m ai"><span class="who">Sokra</span>
     <div class="notice serious"><div style="display:flex;gap:8px;align-items:center;font-weight:600;color:var(--rate-again)">${I.warn}This would be your fourth lecture today</div>
-      <span class="small">You unlocked 17 concepts today. Each new one adds cards that come back over the next days, and too many at once turn into a backlog that is hard to clear. Stopping here and reviewing tomorrow will make these stick better.</span>
+      <span class="small">You unlocked 17 concepts today. Each new one adds cards that come back over the next days, and too many at once turn into a backlog that is hard to clear. Stopping here and reviewing tomorrow will make these stick better. The forecast on the left shows what this lecture would add.</span>
       <div style="display:flex;gap:8px"><a class="btn p sm" href="Quiz.html">Review instead</a><a class="btn sm" href="#">Start anyway</a></div></div>
     <p class="small muted" style="margin-top:8px">After two lectures there is a gentle hint; from the third one on, this. It resets every day.</p></div>
 </div>${composer("type")}</section></div>`
@@ -247,6 +260,41 @@ limit:()=>`<div class="ses"><section class="work"><div class="crumbs"><span>DevO
 const q=new URLSearchParams(location.search);
 const s=q.get("s")||"lecture";
 document.getElementById("view").outerHTML=SCREENS[s]();
+
+function forecast(){
+  const el=document.getElementById("fc"); if(!el) return;
+  const base=[22,18,25,20,17,24,19,21,16,23,18,20,22,17];
+  const add=[20,6,14,4,3,2,9,5,2,2,1,2,5,3];
+  const withL=base.map((v,i)=>v+add[i]);
+  const day=new Date(2026,11,19), lbl=i=>{const d=new Date(day);d.setDate(d.getDate()+i);return i===0?"Tomorrow":d.toLocaleDateString("en-US",{weekday:"short",day:"numeric"})};
+  const W=680,H=240,L=34,R=112,T=12,B=28,max=50;
+  const x=i=>L+i*(W-L-R)/(base.length-1), y=v=>T+(1-v/max)*(H-T-B);
+  const line=a=>a.map((v,i)=>`${i?"L":"M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join("");
+  const band=line(withL)+base.map((v,i)=>`L${x(base.length-1-i).toFixed(1)} ${y(base[base.length-1-i]).toFixed(1)}`).join("")+"Z";
+  const grid=[0,10,20,30,40,50].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--ink-muted)">${v}</text>`).join("");
+  const ticks=base.map((_,i)=>i%2?``:`<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--ink-muted)">${lbl(i)}</text>`).join("");
+  const n=base.length-1;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Projected due cards per day for the next 14 days, with and without this lecture">
+    ${grid}${ticks}
+    <line x1="${L}" x2="${W-R}" y1="${y(20)}" y2="${y(20)}" stroke="var(--ink-muted)" stroke-width="1" stroke-dasharray="1 3"/>
+    <path d="${band}" fill="var(--accent-soft)" opacity=".8"/>
+    <path d="${line(base)}" fill="none" stroke="var(--line-strong)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>
+    <path d="${line(withL)}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="${x(0)}" cy="${y(withL[0])}" r="4.5" fill="var(--accent)" stroke="var(--surface-raised)" stroke-width="2"/>
+    <text x="${x(0)+10}" y="${y(withL[0])-6}" font-size="12" font-weight="600" fill="var(--ink)">42</text>
+    <text x="${x(n)+8}" y="${y(withL[n])-4}" font-size="12" fill="var(--ink)">With this lecture</text>
+    <text x="${x(n)+8}" y="${y(base[n])+12}" font-size="12" fill="var(--ink-muted)">Without it</text>
+    <line id="fc-x" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="var(--ink-muted)" stroke-width="1" visibility="hidden"/>
+    <rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent" id="fc-hit"/></svg><div class="fc-tip" id="fc-tip"></div>`;
+  const svgEl=el.querySelector("svg"),hit=el.querySelector("#fc-hit"),hair=el.querySelector("#fc-x"),tip=el.querySelector("#fc-tip");
+  const show=i=>{hair.setAttribute("x1",x(i));hair.setAttribute("x2",x(i));hair.setAttribute("visibility","visible");
+    tip.innerHTML=`<div class="small muted" style="margin-bottom:4px">${lbl(i)}</div><div class="r"><span style="display:flex;align-items:center;gap:6px"><i class="key" style="border-top:2px solid var(--accent)"></i>With</span><b class="num">${withL[i]}</b></div><div class="r"><span style="display:flex;align-items:center;gap:6px"><i class="key" style="border-top:2px dashed var(--line-strong)"></i>Without</span><b class="num">${base[i]}</b></div><div class="r muted"><span>From this lecture</span><span class="num">+${add[i]}</span></div>`;
+    const sc=svgEl.getBoundingClientRect().width/W;tip.style.display="block";tip.style.left=Math.min(x(i)*sc+12,el.clientWidth-170)+"px";tip.style.top="0px";};
+  hit.addEventListener("pointermove",e=>{const r=svgEl.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width;show(Math.max(0,Math.min(n,Math.round((px-L)/((W-L-R)/n)))));});
+  hit.addEventListener("pointerleave",()=>{hair.setAttribute("visibility","hidden");tip.style.display="none";});
+  if(new URLSearchParams(location.search).get("hover")) show(+new URLSearchParams(location.search).get("hover"));
+}
+forecast();
 if(s==="module"){document.querySelector(".nav.on").classList.remove("on");document.getElementById("side-mod").classList.add("on");}
 </script>
 </body>
