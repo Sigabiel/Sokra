@@ -8,7 +8,7 @@ import type { AiContext } from "../ai/run.ts";
 import { createApp } from "../app.ts";
 import { IngestQueue } from "../ingest/queue.ts";
 import { testContext } from "../test/context.ts";
-import { reviewReminder } from "./messages.ts";
+import { reviewReminder, streakReminder } from "./messages.ts";
 import { localTime, type ReminderSource, Reminders } from "./reminders.ts";
 import { PushStore } from "./store.ts";
 
@@ -104,13 +104,29 @@ describe("daily reminder", () => {
   });
 });
 
+describe("streak reminder", () => {
+  it("names the streak and the cards left, in the app language", () => {
+    expect(streakReminder("en", 12, 3)).toMatchObject({
+      title: "Keep your 12-day streak",
+      body: "3 more cards today reach your goal.",
+    });
+    expect(streakReminder("de", 1, 1).title).toBe("Halte deine Streak von 1 Tag");
+  });
+});
+
 describe("push store", () => {
-  it("creates VAPID keys once and keeps the file private", () => {
-    const dir = mkdtempSync(join(tmpdir(), "sokra-push-"));
-    const key = new PushStore(dir).vapid().publicKey;
+  it("creates one VAPID key pair for all workspaces and keeps the files private", () => {
+    const data = mkdtempSync(join(tmpdir(), "sokra-push-"));
+    const alice = new PushStore(join(data, "users", "alice"), data);
+    const bob = new PushStore(join(data, "users", "bob"), data);
+    const key = alice.vapid().publicKey;
     expect(key).toMatch(/^[A-Za-z0-9_-]{80,}$/);
-    expect(new PushStore(dir).vapid().publicKey).toBe(key);
-    expect(statSync(join(dir, "push.json")).mode & 0o777).toBe(0o600);
+    expect(bob.vapid().publicKey).toBe(key);
+    expect(statSync(join(data, "vapid.json")).mode & 0o777).toBe(0o600);
+
+    alice.subscribe(subscription(1), "UTC");
+    expect(bob.devices()).toEqual([]);
+    expect(statSync(join(data, "users", "alice", "push.json")).mode & 0o777).toBe(0o600);
   });
 });
 

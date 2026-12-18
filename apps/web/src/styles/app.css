@@ -47,6 +47,16 @@
   --color-live-soft: var(--live-soft);
   --color-concept: var(--concept);
   --color-concept-soft: var(--concept-soft);
+  --color-streak: var(--streak);
+  --color-streak-tip: var(--streak-tip);
+  --color-streak-core: var(--streak-core);
+  --color-streak-ink: var(--streak-ink);
+  --color-streak-soft: var(--streak-soft);
+  --color-freeze: var(--freeze);
+  --color-freeze-light: var(--freeze-light);
+  --color-freeze-ink: var(--freeze-ink);
+  --color-freeze-soft: var(--freeze-soft);
+  --color-ember: var(--ember);
   --color-rate-again: var(--rate-again);
   --color-rate-hard: var(--rate-hard);
   --color-rate-good: var(--rate-good);
@@ -96,7 +106,9 @@
 /*
  * Motion (README › Motion). Durations and easings come from the motion tokens. Utilities:
  * animate-fade-in, animate-fade-up, animate-fade-out, animate-rise, animate-slide-from-start/end, animate-reveal,
- * animate-marker, animate-pop, animate-ping-once, animate-shimmer; `stagger` delays an item by its
+ * animate-marker, animate-pop, animate-ping-once, animate-shimmer, and for streak moments animate-ignite,
+ * animate-flicker, animate-roll, animate-pop-in, animate-hex-in, animate-frost, animate-glow-in,
+ * animate-sweep; `stagger` delays an item by its
  * `--i` (set it inline, capped at 8).
  */
 @theme inline {
@@ -190,6 +202,106 @@
     to {
       opacity: 0;
       scale: 1.35 1.9;
+    }
+  }
+  /* Streak celebrations (README › Motion › Streak moments): the only place things may overshoot. */
+  --animate-ignite: ignite 900ms var(--ease-out) both;
+  --animate-flicker: flicker 1.4s ease-in-out 3;
+  --animate-roll: roll 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-pop-in: pop-in 480ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-hex-in: hex-in 620ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-frost: frost 600ms var(--ease-out) both;
+  --animate-glow-in: glow-in 700ms var(--ease-out) both;
+  --animate-sweep: sweep 700ms ease-out both;
+
+  @keyframes ignite {
+    0% {
+      scale: 0.55;
+      filter: grayscale(1);
+    }
+    45% {
+      scale: 0.62;
+      filter: grayscale(1);
+    }
+    70% {
+      scale: 1.14;
+      filter: grayscale(0);
+    }
+    100% {
+      scale: 1;
+      filter: grayscale(0);
+    }
+  }
+  @keyframes flicker {
+    0%,
+    100% {
+      scale: 1 1;
+    }
+    25% {
+      scale: 0.97 1.04;
+    }
+    50% {
+      scale: 1.02 0.98;
+    }
+    75% {
+      scale: 0.98 1.03;
+    }
+  }
+  /* A column of two values moves up by one. */
+  @keyframes roll {
+    to {
+      translate: 0 -50%;
+    }
+  }
+  @keyframes pop-in {
+    0% {
+      opacity: 0;
+      scale: 0;
+    }
+    70% {
+      opacity: 1;
+      scale: 1.18;
+    }
+  }
+  @keyframes hex-in {
+    0% {
+      opacity: 0;
+      scale: 0.2;
+      rotate: -60deg;
+    }
+    70% {
+      opacity: 1;
+      scale: 1.12;
+      rotate: 6deg;
+    }
+  }
+  @keyframes frost {
+    from {
+      clip-path: circle(0% at 50% 50%);
+    }
+    to {
+      clip-path: circle(75% at 50% 50%);
+    }
+  }
+  @keyframes glow-in {
+    0% {
+      opacity: 0;
+      scale: 0.4;
+    }
+    60% {
+      opacity: 1;
+      scale: 1.15;
+    }
+    100% {
+      opacity: 0.85;
+    }
+  }
+  @keyframes sweep {
+    from {
+      left: -40px;
+    }
+    to {
+      left: 100%;
     }
   }
   @keyframes shimmer {

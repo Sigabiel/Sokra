@@ -5,18 +5,27 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useLocaleSettings, useT } from "@/i18n/LocaleProvider.tsx";
 import { isLocale, LANGUAGE_NAMES, type MessageKey, SUPPORTED_LOCALES } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
+import { useAuthState } from "@/views/auth/AuthGate.tsx";
+import { AccountSection } from "./AccountSection.tsx";
 import { AppSection } from "./AppSection.tsx";
 import { ModelsTable } from "./ModelsSection.tsx";
 import { ProvidersSection } from "./ProvidersSection.tsx";
 import { Section } from "./Section.tsx";
 import { SemanticSection } from "./SemanticSection.tsx";
+import { SignInSection } from "./SignInSection.tsx";
+import { StreakSection } from "./StreakSection.tsx";
 import { UsageSection } from "./UsageSection.tsx";
+import { UsersSection } from "./UsersSection.tsx";
 
 /** Section nav as in docs/mockups/Settings.html; sections marked later have no content yet. */
-const NAV: { id: string; label: MessageKey; later?: boolean }[] = [
+const NAV: { id: string; label: MessageKey; later?: boolean; admin?: boolean }[] = [
+  { id: "account", label: "settings.account.title" },
+  { id: "users", label: "settings.users.title", admin: true },
+  { id: "signin", label: "settings.signIn.title", admin: true },
   { id: "providers", label: "settings.providers.title" },
   { id: "usage", label: "settings.usage.title" },
   { id: "semantic", label: "settings.semantic.title" },
+  { id: "streak", label: "settings.streak.title" },
   { id: "srs", label: "settings.srs.title", later: true },
   { id: "language", label: "settings.language.title" },
   { id: "app", label: "settings.app.title" },
@@ -101,12 +110,15 @@ function AgentLanguage() {
 
 export function SettingsView() {
   const t = useT();
+  const auth = useAuthState().data;
+  // Users and sign-in exist only online, for admins.
+  const admin = auth?.mode === "online" && auth.user?.role === "admin";
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-10 py-8">
       <h1 className="type-display">{t("view.settings.title")}</h1>
       <div className="grid grid-cols-[13rem_1fr] gap-10">
         <nav aria-label={t("settings.nav.label")} className="sticky top-8 flex flex-col gap-1 self-start">
-          {NAV.map((item) => (
+          {NAV.filter((item) => admin || !item.admin).map((item) => (
             <a
               key={item.id}
               href={item.later ? undefined : `#${item.id}`}
@@ -123,11 +135,15 @@ export function SettingsView() {
           ))}
         </nav>
         <div className="flex min-w-0 flex-col gap-14">
+          <AccountSection />
+          {admin && <UsersSection />}
+          {admin && <SignInSection />}
           <ProvidersSection>
             <ModelsTable />
           </ProvidersSection>
           <UsageSection />
           <SemanticSection />
+          <StreakSection />
           <Section id="srs" title={t("settings.srs.title")} description={t("settings.srs.description")}>
             {null}
           </Section>

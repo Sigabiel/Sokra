@@ -13,39 +13,51 @@ export interface PushDevice {
 }
 
 interface PushFile {
-  vapid: { publicKey: string; privateKey: string };
   devices: PushDevice[];
 }
 
+type Vapid = { publicKey: string; privateKey: string };
+
+/** Write to a temp file and rename, private to the user (mode 600). */
+function writePrivate(file: string, value: unknown) {
+  const tmp = `${file}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
+  renameSync(tmp, file);
+  chmodSync(file, 0o600);
+}
+
 /**
- * Web Push state in the data folder, as push.json (mode 600): the server's VAPID key pair, created on
- * first use, and the devices that subscribed. Endpoints are capability URLs (whoever has one can push
- * to that browser), so the file is as private as secrets.json. Per installation, not synced.
+ * Web Push state, private files (mode 600) like secrets.json:
+ * - vapid.json in the data folder: the server's VAPID key pair, created on first use, one per
+ *   installation (every user's browsers subscribe with the same public key).
+ * - push.json in the user's workspace: the devices that subscribed. Endpoints are capability URLs
+ *   (whoever has one can push to that browser). Not synced.
  */
 export class PushStore {
   private readonly file: string;
+  private readonly keysFile: string;
 
-  constructor(dataDir: string) {
+  constructor(workspaceDir: string, dataDir = workspaceDir) {
+    mkdirSync(workspaceDir, { recursive: true });
     mkdirSync(dataDir, { recursive: true });
-    this.file = join(dataDir, "push.json");
+    this.file = join(workspaceDir, "push.json");
+    this.keysFile = join(dataDir, "vapid.json");
   }
 
   private read(): PushFile {
-    if (existsSync(this.file)) return JSON.parse(readFileSync(this.file, "utf8")) as PushFile;
-    const file: PushFile = { vapid: generateVAPIDKeys(), devices: [] };
-    this.write(file);
-    return file;
+    if (!existsSync(this.file)) return { devices: [] };
+    return JSON.parse(readFileSync(this.file, "utf8")) as PushFile;
   }
 
   private write(file: PushFile) {
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, `${JSON.stringify(file, null, 2)}\n`, { mode: 0o600 });
-    renameSync(tmp, this.file);
-    chmodSync(this.file, 0o600);
+    writePrivate(this.file, file);
   }
 
-  vapid(): PushFile["vapid"] {
-    return this.read().vapid;
+  vapid(): Vapid {
+    if (existsSync(this.keysFile)) return JSON.parse(readFileSync(this.keysFile, "utf8")) as Vapid;
+    const keys = generateVAPIDKeys();
+    writePrivate(this.keysFile, keys);
+    return keys;
   }
 
   devices(): PushDevice[] {

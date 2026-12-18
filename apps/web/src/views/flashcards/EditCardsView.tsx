@@ -18,8 +18,11 @@ import { Button } from "@/components/ui/button.tsx";
 import { Checkbox } from "@/components/ui/checkbox.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
+import { useStreakSettings } from "@/hooks/useStreak.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
+import { flyCardsToFlashcards } from "@/lib/cardFlight.ts";
+import { celebrationsOn } from "@/lib/particles.ts";
 import { cn } from "@/lib/utils.ts";
 import type { EditCardsSearch } from "@/router.tsx";
 import { CardEditor, moduleConcepts } from "./CardEditor.tsx";
@@ -106,10 +109,17 @@ export function EditCardsView() {
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["cards"] });
+  const animate = celebrationsOn(useStreakSettings().animations);
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["streak"] });
+    return queryClient.invalidateQueries({ queryKey: ["cards"] });
+  };
   const propose = useProposeCards();
   const acceptAll = useMutation({
     mutationFn: () => api.acceptCards((proposals.data ?? []).map((c) => c.id)),
+    onMutate: () => {
+      if (animate) flyCardsToFlashcards((proposals.data ?? []).map((c) => c.id));
+    },
     onSuccess: refresh,
   });
 
@@ -503,6 +513,7 @@ function CardRow({
   return (
     <div
       data-testid="card-row"
+      data-card-id={card.id}
       className={cn(
         GRID,
         "border-b px-4 last:border-b-0 hover:bg-muted/60 has-[button:focus-visible]:bg-muted",
@@ -579,7 +590,15 @@ function BulkBar({
     enabled: Boolean(sharedModule),
   });
   const [confirmReset, setConfirmReset] = useState(false);
-  const run = useMutation({ mutationFn: (body: CardBulkInput) => api.bulkCards(body), onSuccess: onDone });
+  const animate = celebrationsOn(useStreakSettings().animations);
+  const run = useMutation({
+    mutationFn: (body: CardBulkInput) => api.bulkCards(body),
+    onMutate: (body) => {
+      if (animate && body.action === "accept")
+        flyCardsToFlashcards(selected.filter((c) => c.status === "proposed").map((c) => c.id));
+    },
+    onSuccess: onDone,
+  });
   const proposed = selected.filter((c) => c.status === "proposed").length;
   const active = selected.length - proposed;
   const dark =

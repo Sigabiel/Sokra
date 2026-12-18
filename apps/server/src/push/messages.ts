@@ -26,6 +26,16 @@ export function reviewReminder(locale: string, due: number): PushMessage {
   };
 }
 
+/** A running streak that today's reviews have not kept yet. */
+export function streakReminder(locale: string, days: number, left: number): PushMessage {
+  return {
+    title: pushText(locale, "push.streak.title", { days }),
+    body: pushText(locale, "push.streak.body", { left }),
+    url: "/flashcards/review",
+    tag: "sokra-reminder",
+  };
+}
+
 /** Sent from Settings to check that notifications reach this device. */
 export function testMessage(locale: string): PushMessage {
   return {

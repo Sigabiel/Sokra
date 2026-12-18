@@ -2,7 +2,8 @@ import type { PushConfig, PushMessage, PushSubscriptionJson } from "@sokra/share
 import { sendNotification, WebPushError } from "web-push";
 import type { AiContext } from "../ai/run.ts";
 import { overview } from "../cards/store.ts";
-import { reviewReminder, testMessage } from "./messages.ts";
+import { streak } from "../streak/store.ts";
+import { reviewReminder, streakReminder, testMessage } from "./messages.ts";
 import { type PushDevice, PushStore } from "./store.ts";
 
 /**
@@ -11,6 +12,13 @@ import { type PushDevice, PushStore } from "./store.ts";
  * plugs in here as another source.
  */
 export type ReminderSource = (ctx: AiContext, locale: string) => Promise<PushMessage | null>;
+
+/** A running streak whose daily goal is not reached yet: how many cards keep it. */
+export const streakAtRisk: ReminderSource = async (ctx, locale) => {
+  const s = await streak(ctx, ctx.settings.get().streak.dailyGoal);
+  if (s.current === 0 || s.goal.state !== "open") return null;
+  return streakReminder(locale, s.current, Math.max(1, s.goal.target - s.goal.reviews));
+};
 
 /** Cards due today, if there are any. */
 export const dueCards: ReminderSource = async (ctx, locale) => {
@@ -67,7 +75,7 @@ export function parseTime(time: string): number {
 /**
  * Daily reminders over Web Push. Once a minute it looks at every subscribed device: when the device's
  * local time has passed the reminder time and it got no reminder today, it asks the sources what to
- * say. The server must be running at that time; a reminder missed while it was stopped comes when it
+ * say: a streak at risk first, else the due cards. The server must be running at that time; a reminder missed while it was stopped comes when it
  * starts again on the same day.
  */
 export class Reminders {
@@ -83,7 +91,7 @@ export class Reminders {
   ) {
     this.store = options.store ?? new PushStore(ctx.dataDir);
     this.send = options.send ?? webPushSender(this.store);
-    this.sources = options.sources ?? [dueCards];
+    this.sources = options.sources ?? [streakAtRisk, dueCards];
   }
 
   start(intervalMs = 60_000) {

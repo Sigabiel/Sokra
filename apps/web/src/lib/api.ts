@@ -1,6 +1,11 @@
 import {
+  type AccountDto,
+  type AccountUpdate,
+  type AdminUserDto,
+  type AdminUserUpdate,
   API_PREFIX,
   type AsideInput,
+  type AuthState,
   type Budget,
   type CardBulkInput,
   type CardDto,
@@ -25,6 +30,8 @@ import {
   type ExtractionStatus,
   type ForkInput,
   type HealthResponse,
+  type InviteDto,
+  type InviteInput,
   type LanguageSettings,
   type ModelChoices,
   type ModelOption,
@@ -34,6 +41,7 @@ import {
   type ModuleInput,
   type ModuleSummary,
   type ModuleUpdate,
+  type OidcProviderInput,
   type OutlineNodeInput,
   type OutlineNodeUpdate,
   type PageHighlight,
@@ -42,6 +50,8 @@ import {
   type ProviderUpdate,
   type PushConfig,
   type PushSubscribeInput,
+  type RegisterInput,
+  type ResetLink,
   type ReviewInput,
   type ReviewQueue,
   type RewindInput,
@@ -51,6 +61,10 @@ import {
   type SessionDetail,
   type SessionInput,
   type SessionSummary,
+  type SetupInput,
+  type SignInSettings,
+  type StreakDto,
+  type StreakSettings,
   type TermInput,
   type TermUpdate,
   type UpdateStatus,
@@ -73,6 +87,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Fired when the server says nobody is signed in (online mode); the auth gate then shows sign-in. */
+export const SIGNED_OUT_EVENT = "sokra:signed-out";
+
 async function request<T>(path: string, init?: { method: string; body?: unknown }): Promise<T> {
   const res = await fetch(`${API_PREFIX}${path}`, {
     method: init?.method ?? "GET",
@@ -81,8 +98,10 @@ async function request<T>(path: string, init?: { method: string; body?: unknown 
     body: init ? JSON.stringify(init.body ?? {}) : undefined,
   });
   if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-    throw new ApiError(path, res.status, body.error, body.message);
+    // Our routes answer { error }, Better Auth's (/auth/…) { code, message }.
+    const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string; message?: string };
+    if (res.status === 401 && !path.startsWith("/auth/")) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+    throw new ApiError(path, res.status, body.error ?? body.code, body.message);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -123,6 +142,38 @@ async function streamEvents(
 
 export const api = {
   health: () => request<HealthResponse>("/health"),
+  authState: () => request<AuthState>("/auth-state"),
+  setup: (body: SetupInput) => request<unknown>("/account/setup", { method: "POST", body }),
+  signIn: (email: string, password: string) =>
+    request<unknown>("/auth/sign-in/email", { method: "POST", body: { email, password, rememberMe: true } }),
+  signOut: () => request<unknown>("/auth/sign-out", { method: "POST" }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<unknown>("/auth/change-password", {
+      method: "POST",
+      body: { currentPassword, newPassword, revokeOtherSessions: true },
+    }),
+  updateAccount: (body: AccountUpdate) => request<AccountDto>("/account", { method: "PATCH", body }),
+  register: (body: RegisterInput) => request<unknown>("/account/register", { method: "POST", body }),
+  /** Before single sign-on creates an account: carries the invite code through the round trip. */
+  holdInvite: (code: string) => request<void>("/account/invite", { method: "POST", body: { code } }),
+  resetPassword: (token: string, newPassword: string) =>
+    request<unknown>("/auth/reset-password", { method: "POST", body: { token, newPassword } }),
+  admin: {
+    users: () => request<AdminUserDto[]>("/admin/users"),
+    updateUser: (id: string, body: AdminUserUpdate) =>
+      request<void>(`/admin/users/${id}`, { method: "PATCH", body }),
+    deleteUser: (id: string) => request<void>(`/admin/users/${id}`, { method: "DELETE" }),
+    resetLink: (id: string) => request<ResetLink>(`/admin/users/${id}/reset-link`, { method: "POST" }),
+    invites: () => request<InviteDto[]>("/admin/invites"),
+    createInvite: (body: InviteInput) => request<InviteDto>("/admin/invites", { method: "POST", body }),
+    revokeInvite: (code: string) => request<void>(`/admin/invites/${code}`, { method: "DELETE" }),
+    signIn: () => request<SignInSettings>("/admin/sign-in"),
+    updateSignIn: (body: Partial<Pick<SignInSettings, "registration" | "passwordEnabled">>) =>
+      request<void>("/admin/sign-in", { method: "PUT", body }),
+    saveProvider: ({ id, ...body }: OidcProviderInput) =>
+      request<void>(`/admin/providers/${id}`, { method: "PUT", body }),
+    deleteProvider: (id: string) => request<void>(`/admin/providers/${id}`, { method: "DELETE" }),
+  },
   updates: () => request<UpdateStatus>("/updates"),
   push: () => request<PushConfig>("/push"),
   setReminderTime: (time: string) => request<PushConfig>("/push/time", { method: "PUT", body: { time } }),
@@ -280,4 +331,8 @@ export const api = {
   reviewCard: (id: string, body: ReviewInput) =>
     request<CardDto>(`/cards/${id}/review`, { method: "POST", body }),
   usage: (range: UsageRange) => request<UsageSummary>(`/usage?range=${range}`),
+  streak: () => request<StreakDto>("/streak"),
+  streakSettings: () => request<StreakSettings>("/settings/streak"),
+  setStreakSettings: (change: Partial<StreakSettings>) =>
+    request<StreakSettings>("/settings/streak", { method: "PUT", body: change }),
 };

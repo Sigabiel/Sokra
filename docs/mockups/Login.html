@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../design-system/logo/favicon.svg" type="image/svg+xml">
+<title>Sign in</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../design-system/tokens.css">
+<link rel="stylesheet" href="../design-system/components.css">
+<style>
+:root{color-scheme:light}
+body{margin:0;background:var(--surface);color:var(--ink);font:var(--text-body)}
+a{color:var(--accent)}
+.page{min-height:960px;box-sizing:border-box;padding:var(--space-8);display:flex;flex-direction:column;gap:var(--space-6)}
+.note{font:var(--text-small);color:var(--ink-muted);margin:0}
+.states{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-6);align-items:start}
+.state{display:flex;flex-direction:column;gap:var(--space-3)}
+.state>.tag{font:var(--text-label);color:var(--ink-muted);letter-spacing:.02em;text-transform:uppercase}
+.card{background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);padding:var(--space-8);display:flex;flex-direction:column;gap:var(--space-4)}
+.card h1{font:var(--text-title);margin:0}
+.card p{margin:0}
+.muted{color:var(--ink-muted)}
+.small{font:var(--text-small)}
+.field{display:flex;flex-direction:column;gap:6px;font:var(--text-small);font-weight:500}
+.field .hint{font-weight:400;color:var(--ink-muted)}
+.input{font:var(--text-body);border:1px solid var(--line-strong);border-radius:var(--radius-md);padding:7px 10px;background:var(--surface-raised);color:var(--ink);min-height:38px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.input.ph{color:var(--ink-muted)}
+.input.focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.full{width:100%;justify-content:center;height:40px}
+.or{display:flex;align-items:center;gap:12px;font:var(--text-small);color:var(--ink-muted)}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.stack{display:flex;flex-direction:column;gap:var(--space-2)}
+.suggest{position:relative}
+.pop{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-card);padding:4px;z-index:2}
+.pop div{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--radius-sm);font:var(--text-small)}
+.pop div.on{background:var(--surface-sunken)}
+.pop b{font-weight:600;color:var(--ink)}
+.code{font-family:var(--font-mono);letter-spacing:.08em}
+.ok{color:var(--rate-good);font:var(--text-small);display:flex;align-items:center;gap:6px}
+.steps{display:flex;gap:6px}
+.steps span{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.steps span.on{background:var(--accent)}
+.choice{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:var(--radius-md);padding:12px 14px}
+.choice.on{border-color:var(--accent);background:var(--accent-soft)}
+.radio{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line-strong);flex:none;margin-top:2px;box-sizing:border-box}
+.choice.on .radio{border:5px solid var(--accent)}
+.choice b{font-weight:600;font-size:14px;line-height:20px;display:block}
+footer.foot{display:flex;justify-content:center;gap:6px;font:var(--text-small);color:var(--ink-muted)}
+</style>
+</head>
+<body>
+<div class="page">
+<p class="note">Online mode only (a public address is set). Locally Sokra opens straight into the Learning Hub as the default user. Three states of the same screen. · <a href="Main.html">Learning Hub</a> · <a href="Settings.html#signin">Sign-in settings</a></p>
+<div class="states">
+
+<section class="state" aria-label="Sign in">
+<span class="tag">Sign in</span>
+<div class="card">
+  <div><span class="lh-logo lh-logo-lg"><span class="lh-logo-mark"><svg viewBox="0 0 48 22.7" fill="none" aria-hidden="true"><path d="M4.70 2.00C4.57 2.05 4.19 2.10 3.95 2.28C3.71 2.47 3.47 2.76 3.26 3.12C3.05 3.48 2.85 3.94 2.69 4.45C2.52 4.97 2.38 5.57 2.27 6.21C2.16 6.84 2.08 7.55 2.04 8.27C2.00 9.00 1.99 9.77 2.02 10.53C2.05 11.29 2.12 12.08 2.23 12.83C2.33 13.59 2.48 14.35 2.65 15.05C2.83 15.75 3.05 16.44 3.29 17.04C3.53 17.65 3.81 18.22 4.11 18.69C4.40 19.17 4.73 19.58 5.07 19.90C5.40 20.21 5.77 20.45 6.13 20.58C6.49 20.72 6.87 20.76 7.24 20.71C7.61 20.66 7.98 20.51 8.34 20.27C8.70 20.04 9.06 19.70 9.40 19.30C9.73 18.89 10.05 18.39 10.34 17.84C10.64 17.29 10.91 16.65 11.15 15.99C11.39 15.32 11.60 14.59 11.78 13.85C11.96 13.12 12.11 12.33 12.22 11.57C12.33 10.81 12.41 10.02 12.45 9.28C12.50 8.53 12.51 7.79 12.49 7.11C12.47 6.43 12.42 5.77 12.35 5.20C12.27 4.63 12.17 4.10 12.05 3.66C11.94 3.23 11.80 2.86 11.65 2.59C11.51 2.33 11.34 2.14 11.19 2.06C11.03 1.97 10.86 1.98 10.71 2.09C10.56 2.19 10.40 2.39 10.27 2.68C10.14 2.96 10.02 3.34 9.92 3.79C9.83 4.24 9.75 4.78 9.71 5.37C9.67 5.96 9.66 6.62 9.68 7.31C9.70 8.00 9.75 8.75 9.85 9.50C9.94 10.24 10.07 11.03 10.23 11.80C10.40 12.56 10.61 13.34 10.85 14.07C11.09 14.80 11.37 15.53 11.68 16.18C11.99 16.83 12.33 17.46 12.70 18.00C13.07 18.54 13.47 19.02 13.88 19.41C14.30 19.80 14.74 20.12 15.19 20.34C15.64 20.56 16.11 20.69 16.57 20.73C17.03 20.76 17.51 20.70 17.97 20.54C18.43 20.39 18.89 20.13 19.33 19.80C19.77 19.47 20.21 19.04 20.62 18.55C21.02 18.06 21.42 17.48 21.78 16.86C22.14 16.25 22.47 15.55 22.77 14.84C23.07 14.13 23.35 13.37 23.58 12.61C23.82 11.86 24.02 11.06 24.19 10.31C24.36 9.55 24.50 8.78 24.60 8.06C24.71 7.35 24.78 6.65 24.82 6.02C24.87 5.40 24.88 4.81 24.88 4.30C24.87 3.80 24.84 3.36 24.80 3.01C24.77 2.67 24.70 2.40 24.64 2.23C24.59 2.06 24.51 1.98 24.45 2.00C24.39 2.02 24.32 2.14 24.27 2.34C24.22 2.55 24.18 2.85 24.16 3.23C24.14 3.61 24.14 4.08 24.17 4.61C24.20 5.14 24.25 5.75 24.33 6.40C24.42 7.04 24.54 7.76 24.69 8.49C24.85 9.21 25.03 9.99 25.26 10.75C25.49 11.51 25.76 12.31 26.06 13.06C26.36 13.81 26.70 14.56 27.08 15.26C27.45 15.95 27.86 16.63 28.30 17.22C28.74 17.82 29.21 18.37 29.70 18.83C30.19 19.29 30.71 19.69 31.24 19.99C31.77 20.29 32.32 20.50 32.88 20.62C33.43 20.74 34.00 20.77 34.56 20.70C35.11 20.63 35.68 20.46 36.23 20.20C36.77 19.95 37.32 19.60 37.84 19.17C38.36 18.75 38.87 18.24 39.34 17.67C39.82 17.11 40.28 16.46 40.70 15.79C41.12 15.12 41.52 14.38 41.88 13.64C42.24 12.90 42.57 12.11 42.87 11.35C43.16 10.58 43.42 9.80 43.65 9.06C43.88 8.32 44.07 7.58 44.24 6.91C44.40 6.24 44.53 5.59 44.65 5.03C44.76 4.47 44.84 3.96 44.91 3.54C44.98 3.12 45.03 2.77 45.07 2.52C45.11 2.27 45.14 2.10 45.17 2.04C45.20 1.97 45.22 2.00 45.26 2.12C45.30 2.24 45.33 2.46 45.39 2.76C45.46 3.06 45.53 3.46 45.63 3.93C45.73 4.39 45.94 5.28 46.00 5.54" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Sokra</span></div>
+  <div><h1>Sign in</h1><p class="small muted" style="margin-top:4px">sokra.example.org</p></div>
+  <div class="field suggest">Email
+    <span class="input focus">ben@<span class="muted" style="flex:1">|</span></span>
+    <div class="pop" role="listbox" aria-label="Passkeys for this site">
+      <div class="on"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="4"/><path d="M2 21v-1a6 6 0 0 1 9.5-4.9M16 12a3 3 0 1 1 3 3l-1 1v2h-2v2h-2v-3.2l2.3-2.3A3 3 0 0 1 16 12z"/></svg><span><b>ben@example.org</b><br><span class="muted">Passkey · iCloud Keychain</span></span></div>
+      <div><span style="width:18px"></span><span class="muted">Use a passkey from another device</span></div>
+    </div>
+  </div>
+  <div class="field" style="margin-top:104px"><span class="row">Password <a href="#reset" class="small" style="font-weight:400">Forgot password?</a></span>
+    <span class="input ph">••••••••••</span>
+  </div>
+  <button class="lh-btn lh-btn-primary full" type="button">Sign in</button>
+  <div class="or">or</div>
+  <div class="stack">
+    <button class="lh-btn full" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="4"/><path d="M2 21v-1a6 6 0 0 1 9.5-4.9M16 12a3 3 0 1 1 3 3l-1 1v2h-2v2h-2v-3.2l2.3-2.3A3 3 0 0 1 16 12z"/></svg>Sign in with a passkey</button>
+    <button class="lh-btn full" type="button">Continue with Authentik</button>
+    <button class="lh-btn full" type="button">Continue with Google</button>
+  </div>
+  <footer class="foot">No account? <a href="#register">Create one with an invite code</a></footer>
+</div>
+<p class="note" id="reset">“Forgot password?” explains that an admin can create a reset link. Sokra sends no email.</p>
+</section>
+
+<section class="state" id="register" aria-label="Create account">
+<span class="tag">Create account · invite code</span>
+<div class="card">
+  <div><span class="lh-logo lh-logo-lg"><span class="lh-logo-mark"><svg viewBox="0 0 48 22.7" fill="none" aria-hidden="true"><path d="M4.70 2.00C4.57 2.05 4.19 2.10 3.95 2.28C3.71 2.47 3.47 2.76 3.26 3.12C3.05 3.48 2.85 3.94 2.69 4.45C2.52 4.97 2.38 5.57 2.27 6.21C2.16 6.84 2.08 7.55 2.04 8.27C2.00 9.00 1.99 9.77 2.02 10.53C2.05 11.29 2.12 12.08 2.23 12.83C2.33 13.59 2.48 14.35 2.65 15.05C2.83 15.75 3.05 16.44 3.29 17.04C3.53 17.65 3.81 18.22 4.11 18.69C4.40 19.17 4.73 19.58 5.07 19.90C5.40 20.21 5.77 20.45 6.13 20.58C6.49 20.72 6.87 20.76 7.24 20.71C7.61 20.66 7.98 20.51 8.34 20.27C8.70 20.04 9.06 19.70 9.40 19.30C9.73 18.89 10.05 18.39 10.34 17.84C10.64 17.29 10.91 16.65 11.15 15.99C11.39 15.32 11.60 14.59 11.78 13.85C11.96 13.12 12.11 12.33 12.22 11.57C12.33 10.81 12.41 10.02 12.45 9.28C12.50 8.53 12.51 7.79 12.49 7.11C12.47 6.43 12.42 5.77 12.35 5.20C12.27 4.63 12.17 4.10 12.05 3.66C11.94 3.23 11.80 2.86 11.65 2.59C11.51 2.33 11.34 2.14 11.19 2.06C11.03 1.97 10.86 1.98 10.71 2.09C10.56 2.19 10.40 2.39 10.27 2.68C10.14 2.96 10.02 3.34 9.92 3.79C9.83 4.24 9.75 4.78 9.71 5.37C9.67 5.96 9.66 6.62 9.68 7.31C9.70 8.00 9.75 8.75 9.85 9.50C9.94 10.24 10.07 11.03 10.23 11.80C10.40 12.56 10.61 13.34 10.85 14.07C11.09 14.80 11.37 15.53 11.68 16.18C11.99 16.83 12.33 17.46 12.70 18.00C13.07 18.54 13.47 19.02 13.88 19.41C14.30 19.80 14.74 20.12 15.19 20.34C15.64 20.56 16.11 20.69 16.57 20.73C17.03 20.76 17.51 20.70 17.97 20.54C18.43 20.39 18.89 20.13 19.33 19.80C19.77 19.47 20.21 19.04 20.62 18.55C21.02 18.06 21.42 17.48 21.78 16.86C22.14 16.25 22.47 15.55 22.77 14.84C23.07 14.13 23.35 13.37 23.58 12.61C23.82 11.86 24.02 11.06 24.19 10.31C24.36 9.55 24.50 8.78 24.60 8.06C24.71 7.35 24.78 6.65 24.82 6.02C24.87 5.40 24.88 4.81 24.88 4.30C24.87 3.80 24.84 3.36 24.80 3.01C24.77 2.67 24.70 2.40 24.64 2.23C24.59 2.06 24.51 1.98 24.45 2.00C24.39 2.02 24.32 2.14 24.27 2.34C24.22 2.55 24.18 2.85 24.16 3.23C24.14 3.61 24.14 4.08 24.17 4.61C24.20 5.14 24.25 5.75 24.33 6.40C24.42 7.04 24.54 7.76 24.69 8.49C24.85 9.21 25.03 9.99 25.26 10.75C25.49 11.51 25.76 12.31 26.06 13.06C26.36 13.81 26.70 14.56 27.08 15.26C27.45 15.95 27.86 16.63 28.30 17.22C28.74 17.82 29.21 18.37 29.70 18.83C30.19 19.29 30.71 19.69 31.24 19.99C31.77 20.29 32.32 20.50 32.88 20.62C33.43 20.74 34.00 20.77 34.56 20.70C35.11 20.63 35.68 20.46 36.23 20.20C36.77 19.95 37.32 19.60 37.84 19.17C38.36 18.75 38.87 18.24 39.34 17.67C39.82 17.11 40.28 16.46 40.70 15.79C41.12 15.12 41.52 14.38 41.88 13.64C42.24 12.90 42.57 12.11 42.87 11.35C43.16 10.58 43.42 9.80 43.65 9.06C43.88 8.32 44.07 7.58 44.24 6.91C44.40 6.24 44.53 5.59 44.65 5.03C44.76 4.47 44.84 3.96 44.91 3.54C44.98 3.12 45.03 2.77 45.07 2.52C45.11 2.27 45.14 2.10 45.17 2.04C45.20 1.97 45.22 2.00 45.26 2.12C45.30 2.24 45.33 2.46 45.39 2.76C45.46 3.06 45.53 3.46 45.63 3.93C45.73 4.39 45.94 5.28 46.00 5.54" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Sokra</span></div>
+  <div><h1>Create account</h1><p class="small muted" style="margin-top:4px">This Sokra takes new accounts by invitation. Ask an admin for a code.</p></div>
+  <div class="field">Invite code
+    <span class="input code">K7QF-29XM-PL4D<span class="ok" style="letter-spacing:0;font-family:var(--font-sans)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Valid</span></span>
+    <span class="hint">From Ben · valid until Jan 15</span>
+  </div>
+  <div class="field">Name<span class="input">Lena Hoffmann</span></div>
+  <div class="field">Email<span class="input">lena@example.org</span></div>
+  <div class="stack">
+    <button class="lh-btn lh-btn-primary full" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="4"/><path d="M2 21v-1a6 6 0 0 1 9.5-4.9M16 12a3 3 0 1 1 3 3l-1 1v2h-2v2h-2v-3.2l2.3-2.3A3 3 0 0 1 16 12z"/></svg>Create with a passkey</button>
+    <button class="lh-btn full" type="button">Set a password instead</button>
+  </div>
+  <div class="or">or</div>
+  <div class="stack">
+    <button class="lh-btn full" type="button">Continue with Authentik</button>
+    <button class="lh-btn full" type="button">Continue with Google</button>
+  </div>
+  <footer class="foot">Already have an account? <a href="#">Sign in</a></footer>
+</div>
+<p class="note">With open registration the invite code field is gone. With registration closed, “Create account” is not offered at all.</p>
+</section>
+
+<section class="state" aria-label="Set up Sokra">
+<span class="tag">Set up · first start online</span>
+<div class="card">
+  <div><span class="lh-logo lh-logo-lg"><span class="lh-logo-mark"><svg viewBox="0 0 48 22.7" fill="none" aria-hidden="true"><path d="M4.70 2.00C4.57 2.05 4.19 2.10 3.95 2.28C3.71 2.47 3.47 2.76 3.26 3.12C3.05 3.48 2.85 3.94 2.69 4.45C2.52 4.97 2.38 5.57 2.27 6.21C2.16 6.84 2.08 7.55 2.04 8.27C2.00 9.00 1.99 9.77 2.02 10.53C2.05 11.29 2.12 12.08 2.23 12.83C2.33 13.59 2.48 14.35 2.65 15.05C2.83 15.75 3.05 16.44 3.29 17.04C3.53 17.65 3.81 18.22 4.11 18.69C4.40 19.17 4.73 19.58 5.07 19.90C5.40 20.21 5.77 20.45 6.13 20.58C6.49 20.72 6.87 20.76 7.24 20.71C7.61 20.66 7.98 20.51 8.34 20.27C8.70 20.04 9.06 19.70 9.40 19.30C9.73 18.89 10.05 18.39 10.34 17.84C10.64 17.29 10.91 16.65 11.15 15.99C11.39 15.32 11.60 14.59 11.78 13.85C11.96 13.12 12.11 12.33 12.22 11.57C12.33 10.81 12.41 10.02 12.45 9.28C12.50 8.53 12.51 7.79 12.49 7.11C12.47 6.43 12.42 5.77 12.35 5.20C12.27 4.63 12.17 4.10 12.05 3.66C11.94 3.23 11.80 2.86 11.65 2.59C11.51 2.33 11.34 2.14 11.19 2.06C11.03 1.97 10.86 1.98 10.71 2.09C10.56 2.19 10.40 2.39 10.27 2.68C10.14 2.96 10.02 3.34 9.92 3.79C9.83 4.24 9.75 4.78 9.71 5.37C9.67 5.96 9.66 6.62 9.68 7.31C9.70 8.00 9.75 8.75 9.85 9.50C9.94 10.24 10.07 11.03 10.23 11.80C10.40 12.56 10.61 13.34 10.85 14.07C11.09 14.80 11.37 15.53 11.68 16.18C11.99 16.83 12.33 17.46 12.70 18.00C13.07 18.54 13.47 19.02 13.88 19.41C14.30 19.80 14.74 20.12 15.19 20.34C15.64 20.56 16.11 20.69 16.57 20.73C17.03 20.76 17.51 20.70 17.97 20.54C18.43 20.39 18.89 20.13 19.33 19.80C19.77 19.47 20.21 19.04 20.62 18.55C21.02 18.06 21.42 17.48 21.78 16.86C22.14 16.25 22.47 15.55 22.77 14.84C23.07 14.13 23.35 13.37 23.58 12.61C23.82 11.86 24.02 11.06 24.19 10.31C24.36 9.55 24.50 8.78 24.60 8.06C24.71 7.35 24.78 6.65 24.82 6.02C24.87 5.40 24.88 4.81 24.88 4.30C24.87 3.80 24.84 3.36 24.80 3.01C24.77 2.67 24.70 2.40 24.64 2.23C24.59 2.06 24.51 1.98 24.45 2.00C24.39 2.02 24.32 2.14 24.27 2.34C24.22 2.55 24.18 2.85 24.16 3.23C24.14 3.61 24.14 4.08 24.17 4.61C24.20 5.14 24.25 5.75 24.33 6.40C24.42 7.04 24.54 7.76 24.69 8.49C24.85 9.21 25.03 9.99 25.26 10.75C25.49 11.51 25.76 12.31 26.06 13.06C26.36 13.81 26.70 14.56 27.08 15.26C27.45 15.95 27.86 16.63 28.30 17.22C28.74 17.82 29.21 18.37 29.70 18.83C30.19 19.29 30.71 19.69 31.24 19.99C31.77 20.29 32.32 20.50 32.88 20.62C33.43 20.74 34.00 20.77 34.56 20.70C35.11 20.63 35.68 20.46 36.23 20.20C36.77 19.95 37.32 19.60 37.84 19.17C38.36 18.75 38.87 18.24 39.34 17.67C39.82 17.11 40.28 16.46 40.70 15.79C41.12 15.12 41.52 14.38 41.88 13.64C42.24 12.90 42.57 12.11 42.87 11.35C43.16 10.58 43.42 9.80 43.65 9.06C43.88 8.32 44.07 7.58 44.24 6.91C44.40 6.24 44.53 5.59 44.65 5.03C44.76 4.47 44.84 3.96 44.91 3.54C44.98 3.12 45.03 2.77 45.07 2.52C45.11 2.27 45.14 2.10 45.17 2.04C45.20 1.97 45.22 2.00 45.26 2.12C45.30 2.24 45.33 2.46 45.39 2.76C45.46 3.06 45.53 3.46 45.63 3.93C45.73 4.39 45.94 5.28 46.00 5.54" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Sokra</span></div>
+  <div class="steps" aria-label="Step 1 of 2"><span class="on"></span><span></span></div>
+  <div><h1>Secure your Sokra</h1><p class="small muted" style="margin-top:4px">Sokra is now reachable at <b style="color:var(--ink);font-weight:500">sokra.example.org</b>. Your learning data so far belongs to the default user. Give it a way to sign in; it becomes the first admin.</p></div>
+  <div class="field">Name<span class="input">Ben</span></div>
+  <div class="field">Email<span class="input">ben@example.org</span></div>
+  <div class="stack">
+    <div class="choice on"><span class="radio"></span><span><b>Passkey</b><span class="small muted">Sign in with your fingerprint, face or device PIN. Nothing to remember.</span></span></div>
+    <div class="choice"><span class="radio"></span><span><b>Password</b><span class="small muted">At least 12 characters. You can add a passkey later.</span></span></div>
+  </div>
+  <button class="lh-btn lh-btn-primary full" type="button">Create passkey and continue</button>
+  <p class="small muted">Next: who may create accounts (invite codes, open, or nobody).</p>
+</div>
+<p class="note">This screen only appears while no admin can sign in. Lost the admin login? <span style="font-family:var(--font-mono)">sokra admin reset-password</span> on the server.</p>
+</section>
+
+</div>
+</div>
+</body>
+</html>

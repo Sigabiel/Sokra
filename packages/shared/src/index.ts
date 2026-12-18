@@ -1,6 +1,7 @@
 /** Types and constants shared by the web app and the server. */
 
 export * from "./api.ts";
+export * from "./auth.ts";
 export * from "./settings.ts";
 export * from "./visualKit.ts";
 
