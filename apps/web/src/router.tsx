@@ -2,6 +2,7 @@ import { CARD_FILTER_STATES, CARD_SORTS, type CardFilterState, type CardSort } f
 import { createRootRoute, createRoute, createRouter, Outlet, useMatches } from "@tanstack/react-router";
 import { AppSidebar } from "@/components/AppSidebar.tsx";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar.tsx";
+import { AuthGate } from "@/views/auth/AuthGate.tsx";
 import { ConceptsView } from "@/views/concepts/ConceptsView.tsx";
 import { EditCardsView } from "@/views/flashcards/EditCardsView.tsx";
 import { FlashcardsView } from "@/views/flashcards/FlashcardsView.tsx";
@@ -16,12 +17,14 @@ import { SettingsView } from "@/views/settings/SettingsView.tsx";
 
 const rootRoute = createRootRoute({
   component: () => (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset className="min-w-0">
-        <ViewFade />
-      </SidebarInset>
-    </SidebarProvider>
+    <AuthGate>
+      <SidebarProvider>
+        <AppSidebar />
+        <SidebarInset className="min-w-0">
+          <ViewFade />
+        </SidebarInset>
+      </SidebarProvider>
+    </AuthGate>
   ),
 });
 

@@ -1,6 +1,6 @@
 # Deployment
 
-Sokra runs as one Node process: the server serves the API and the built web app on one port (8787 by default). Everything it stores (SQLite database, documents, settings, API keys and the local embedding model) lives in one data folder. There are two ways to run it, and both use the same setup on a laptop and on a server.
+Sokra runs as one Node process: the server serves the API and the built web app on one port (8787 by default). Everything it stores lives in one data folder: accounts (`auth.db`), one workspace per user under `users/<id>/` (learning database, documents, settings, that user's API keys) and the shared local embedding model. There are two ways to run it, and both use the same setup on a laptop and on a server.
 
 | | Install script | Docker |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Sokra runs as one Node process: the server serves the API and the built web app 
 | Update | `sokra update` | `docker pull` and recreate the container |
 | Needs | Linux or macOS (Windows: WSL), `curl`, `tar` | Docker |
 
-**Sokra has no login yet.** The server only accepts requests for `localhost` (see `apps/server/src/security.ts`), so keep the port on `127.0.0.1`. To use Sokra on a remote server until the login lands, forward the port over SSH: `ssh -L 8787:localhost:8787 your-server`, then open <http://localhost:8787>. A login with password and OIDC, and registration (open or by invite code), come in the next milestone.
+**Local or online.** Without a public address Sokra runs locally: no sign-in, every request belongs to the local user, and the server only accepts requests for `localhost` (see `apps/server/src/security.ts`). With a public address it runs online and everyone signs in; see [Public address and HTTPS](#public-address-and-https).
 
 ## Install script
 
@@ -61,7 +61,54 @@ docker rm -f sokra && docker run -d --name sokra … # same command as above
 
 Pending database migrations are applied on every start. The image is distroless (Debian 13 with Node.js 22, no shell, no package managers) and runs as uid 1000. It holds the server bundled into one file (`apps/server/scripts/bundle.ts`, applying migrations itself instead of through the Prisma CLI), the built web app and only the packages that must stay on disk: the native modules (SQLite, sqlite-vec, canvas, ONNX Runtime for this platform) and pdf.js. Tags: `latest`, the version (`0.1.0`) and the minor line (`0.1`). Images are built for `linux/amd64` and `linux/arm64`.
 
-Environment variables of the image: `SOKRA_DATA_DIR=/data`, `SOKRA_HOST=0.0.0.0` (inside the container only; the `-p 127.0.0.1:` mapping keeps it local), `SOKRA_PORT=8787`, `SOKRA_WEB_DIR` (the built web app).
+Environment variables of the image: `SOKRA_DATA_DIR=/data`, `SOKRA_HOST=0.0.0.0` (inside the container only; the `-p 127.0.0.1:` mapping keeps it local), `SOKRA_PORT=8787`, `SOKRA_WEB_DIR` (the built web app). For online use add `SOKRA_PUBLIC_URL` and `SOKRA_TRUST_PROXY=1`, see below.
+
+## Public address and HTTPS
+
+To reach Sokra from other devices (for example to install it as an app on a phone), give it a public address and put a reverse proxy in front that terminates HTTPS. Sokra itself only speaks HTTP on `127.0.0.1`; it never handles certificates.
+
+1. Point a domain at the server, e.g. `sokra.example.org`.
+2. Tell Sokra its address: `sokra config set url https://sokra.example.org` (writes `config.json` in the data folder and restarts a running Sokra), or in Docker `-e SOKRA_PUBLIC_URL=https://sokra.example.org`. `SOKRA_PUBLIC_URL` wins over the config file. `sokra config unset url` goes back to local mode.
+3. Set `SOKRA_TRUST_PROXY=1` so sign-in rate limits see the client's address from `X-Forwarded-For` instead of the proxy's. Only set it when a proxy really sits in front; otherwise clients could pick their own address.
+4. Run the proxy, for example Caddy, which fetches certificates by itself:
+
+```caddyfile
+sokra.example.org {
+  reverse_proxy 127.0.0.1:8787
+}
+```
+
+Traefik or nginx work the same way: forward to `127.0.0.1:8787`, keep the `Host` header, add `X-Forwarded-For`.
+
+With Docker Compose, Sokra and Caddy together:
+
+```yaml
+services:
+  sokra:
+    image: sigabiel/sokra
+    restart: unless-stopped
+    environment:
+      SOKRA_PUBLIC_URL: https://sokra.example.org
+      SOKRA_TRUST_PROXY: "1"
+    volumes: [sokra-data:/data]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from sokra.example.org --to sokra:8787
+    volumes: [caddy-data:/data]
+volumes:
+  sokra-data:
+  caddy-data:
+```
+
+**First start online.** The local user (the one who used Sokra so far, with all its learning data) has no password yet. Until it has one, the server log shows a setup link with a one-time code (`sokra logs`, or `docker logs sokra`): `https://sokra.example.org/?setup=ABCD-EFGH`. Opening it asks for name, email and password and turns the local user into the first admin. The code proves that the person setting up runs the server; without it, whoever reached the address first could claim the local user's data. After ten wrong codes a new one is logged.
+
+**Setup with a passkey.** The setup offers a passkey first (fingerprint, face or device PIN) and a password as the alternative. Passkeys are bound to the public host name: after changing the address, sign in with a password or a linked account and add a passkey again.
+
+**More people.** In Settings, Users and invites, an admin creates invite codes and sends the link (`https://sokra.example.org/?invite=CODE`). Settings, Sign-in switches between invite only, open and closed, turns password sign-in off, and adds OIDC providers. At the provider, register a confidential client with the redirect URL Settings shows (`https://sokra.example.org/api/auth/callback/<id>`) and the scopes `openid email profile`. A forgotten password: an admin creates a reset link for that user and sends it; Sokra sends no email. Deleted users' data stays in `deleted/` in the data folder until you remove it.
+
+**What the public address changes.** The host guard also accepts the public host; Better Auth uses it as its base URL and trusted origin; session cookies are `Secure` (`__Secure-sokra.session_token`) when the address is HTTPS; every API request except health, sign-in state and sign-in itself needs a session. Sessions last 30 days and are extended on use. Sign-in is limited to 5 attempts per minute and client address. The cookie signing secret is created on first start in `auth-secret` in the data folder (or set `BETTER_AUTH_SECRET`).
 
 ## Versions and releases
 

@@ -3,8 +3,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestProject } from "vitest/node";
+import { MIGRATIONS_DIR } from "../layout.ts";
+import { applyMigrations } from "../migrate.ts";
 
-/** Applies all migrations to a fresh database, the same way `pnpm dev` does on start. */
+/**
+ * Regenerates the Prisma client the way `pnpm dev` does on start, then migrates one scratch database
+ * that every test file copies.
+ */
 export default function setup(project: TestProject) {
   const dataDir = mkdtempSync(join(tmpdir(), "sokra-test-"));
   execFileSync("tsx", ["scripts/db.ts", "deploy"], {
@@ -12,6 +17,7 @@ export default function setup(project: TestProject) {
     stdio: "pipe",
     shell: process.platform === "win32",
   });
+  applyMigrations(join(dataDir, "sokra.db"), MIGRATIONS_DIR);
   project.provide("dataDir", dataDir);
   return () => rmSync(dataDir, { recursive: true, force: true });
 }

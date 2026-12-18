@@ -34,6 +34,7 @@ home_path() { printf '%s' "${1/#$HOME/\~}"; }
 # --- Arguments: options may come before or after the command ------------------------------------
 
 command=""
+args=()
 foreground=""
 follow=""
 PORT="${SOKRA_PORT:-8787}"
@@ -60,8 +61,13 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     *)
-      [ -z "$command" ] || fail "Unexpected argument \"$1\". Run sokra help."
-      command="$1"
+      if [ -z "$command" ]; then
+        command="$1"
+      elif [ "$command" = config ]; then
+        args+=("$1")
+      else
+        fail "Unexpected argument \"$1\". Run sokra help."
+      fi
       shift
       ;;
   esac
@@ -240,6 +246,58 @@ uninstall() {
   say "${green}✓${reset} Sokra removed. Your learning data stays in $(home_path "$DATA_DIR"); delete that folder to remove it too."
 }
 
+# Server settings in $DATA_DIR/config.json. Only the public address so far.
+CONFIG_JS='
+const fs = require("fs");
+const [file, action, key, value] = process.argv.slice(1);
+const read = () => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return {}; } };
+const config = read();
+if (action === "get") {
+  console.log(config.publicUrl ?? "");
+} else {
+  if (key !== "url") { console.error("Unknown setting \"" + key + "\". Only url is supported."); process.exit(2); }
+  if (action === "unset") delete config.publicUrl;
+  else {
+    let url;
+    try { url = new URL(value); } catch { console.error("Not a URL: " + value); process.exit(2); }
+    if (!/^https?:$/.test(url.protocol) || url.pathname !== "/" || url.search || url.hash) {
+      console.error("Use the bare address, like https://sokra.example.org"); process.exit(2);
+    }
+    config.publicUrl = url.origin;
+  }
+  fs.mkdirSync(require("path").dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(config, null, 2) + "\n");
+}
+'
+
+config() {
+  local file="$DATA_DIR/config.json" action="${args[0]:-get}" key="${args[1]:-url}" url
+  case "$action" in
+    get)
+      url=$(node -e "$CONFIG_JS" "$file" get)
+      if [ -n "$url" ]; then
+        say "Public address: ${bold}$url${reset} (sign-in required)"
+      else
+        say "No public address: Sokra runs on this device only, without sign-in."
+        say "${dim}Set one with: sokra config set url https://sokra.example.org${reset}"
+      fi
+      ;;
+    set)
+      [ ${#args[@]} -eq 3 ] || fail "Usage: sokra config set url https://sokra.example.org"
+      node -e "$CONFIG_JS" "$file" set "$key" "${args[2]}" || exit 1
+      say "${green}✓${reset} Public address set to $(node -e "$CONFIG_JS" "$file" get). Everyone signs in from now on."
+      say "${dim}HTTPS comes from your reverse proxy (see docs/deployment.md). After the restart, sokra logs shows the setup link.${reset}"
+      ! running || exec "$0" restart --port "$RUNNING_PORT"
+      ;;
+    unset)
+      node -e "$CONFIG_JS" "$file" unset "$key" || exit 1
+      say "${green}✓${reset} Public address removed. Sokra runs on this device only, without sign-in."
+      ! running || exec "$0" restart --port "$RUNNING_PORT"
+      ;;
+    *) fail "Unknown config action \"$action\". Use: sokra config [get | set url <url> | unset url]" ;;
+  esac
+}
+
 help() {
   cat << EOF
 ${bold}Usage:${reset} sokra [command] [options]
@@ -251,13 +309,16 @@ ${bold}Usage:${reset} sokra [command] [options]
   logs        show the server log (--follow to keep watching)
   update      install the latest release (restarts a running Sokra)
   version     print the installed version
+  config      show the public address; config set url <url> makes Sokra
+              reachable there with sign-in, config unset url undoes it
   uninstall   remove Sokra (keeps your learning data in ~/.sokra)
 
 ${bold}Options:${reset}
   -p, --port <port>   port for the app (default 8787, or SOKRA_PORT)
   -f, --foreground    start: stay in the terminal (for systemd and other process managers)
 
-${bold}Environment:${reset} SOKRA_PORT, SOKRA_DATA_DIR (default ~/.sokra), SOKRA_NO_BROWSER=1
+${bold}Environment:${reset} SOKRA_PORT, SOKRA_DATA_DIR (default ~/.sokra), SOKRA_NO_BROWSER=1,
+  SOKRA_PUBLIC_URL (overrides config set url), SOKRA_TRUST_PROXY=1 (behind a reverse proxy)
 EOF
 }
 
@@ -274,6 +335,7 @@ case "${command:-start}" in
   update) update ;;
   version | --version | -v) version ;;
   uninstall) uninstall ;;
+  config) config ;;
   help | --help | -h) help ;;
   __serve) serve ;; # internal: the detached server process
   *) fail "Unknown command \"$command\". Run sokra help." ;;

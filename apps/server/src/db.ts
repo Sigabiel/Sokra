@@ -32,8 +32,11 @@ export function loadDeviceId(dataDir: string): string {
   return deviceId;
 }
 
-/** Opens the database in `dataDir`. Migrations are applied before start by `scripts/db.ts deploy`. */
-export function openData(dataDir: string): DataContext {
+/**
+ * Opens the learning database in `dataDir`: a user's workspace folder (see workspaces.ts), or any
+ * folder in tests. Migrations are applied before, by `openWorkspace` or `scripts/db.ts deploy`.
+ */
+export function openData(dataDir: string, deviceId = loadDeviceId(dataDir)): DataContext {
   const adapter = new PrismaBetterSqlite3({ url: databaseUrl(dataDir) });
-  return { db: new PrismaClient({ adapter }), deviceId: loadDeviceId(dataDir), dataDir };
+  return { db: new PrismaClient({ adapter }), deviceId, dataDir };
 }

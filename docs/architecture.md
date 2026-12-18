@@ -300,6 +300,19 @@ English is the source language for code, docs, mockups and interface strings. Th
 | Visuals | Labels come from the visual’s message table; IDs stay language-neutral |
 | Quality | CI checks that every key in `en` exists in every shipped locale; screens are tested with the `de` locale because German strings run about 30 % longer |
 
+## Users and sign-in
+
+Sokra has accounts from the start, even when only one person uses it on their laptop. Decided 2026-12-17 (see [deployment.md](deployment.md) for the setup).
+
+- **Local mode** (no public address): no sign-in. On first start Sokra creates the local user; every request belongs to it.
+- **Online mode** (`SOKRA_PUBLIC_URL` or `sokra config set url`): everyone signs in. A one-time setup turns the local user into the first admin. HTTPS comes from a reverse proxy, never from Sokra.
+- **Library:** [Better Auth](https://better-auth.com) (MIT) with email and password, passkeys (`@better-auth/passkey`), single sign-on over OpenID Connect (`genericOAuth`) and the admin plugin (roles, disabling). Its tables live in their own SQLite file `auth.db`, created and updated by Better Auth's own migrations, so the learning schema stays Prisma's. Sokra's own sign-in tables sit next to them (`sokra_setting`, `sokra_invite`, `sokra_oidc_provider`, `apps/server/src/auth/store.ts`). Telemetry is off.
+- **Sign-in methods:** passkeys are always on and the default when creating an account; email and password can be turned off by an admin; OIDC providers (Authentik, Keycloak, Google, …) are added in Settings with issuer, client ID and secret, checked against the issuer's discovery document, and use the redirect URL `<public address>/api/auth/callback/<id>`. Accounts are never linked by matching email; a signed-in user links a provider account on purpose in Settings. Nobody can remove their last way to sign in.
+- **New accounts:** by invite code (default), open, or closed, set by an admin. An invite code has a note, a number of uses and an expiry; a link `/?invite=CODE` fills it in. Passkey and single sign-on registrations carry the code through the ceremony (the passkey `context`, or a short-lived cookie before the provider redirect) and are checked again on the server (`apps/server/src/auth/registration.ts`).
+- **Admins** see all users, make others admin, disable accounts (ends their sessions), create one-time password reset links (valid a day; Sokra sends no email) and delete accounts. Deleting moves the user's workspace folder to `deleted/` in the data folder instead of erasing it. Sokra always keeps one active admin.
+- **One workspace per user:** every user has a folder `users/<id>/` with their own learning database, blobs, page images, vectors, settings and API keys. There are no global provider keys: each user configures their own providers, models and budget. Request handling picks the user's workspace once (`apps/server/src/app.ts`), and every route below works inside it unchanged, so one user's data can never show up in another's queries. Moving a user's progress to another Sokra later means moving that folder. The shared parts are only the embedding model in memory, the price list and the device ID.
+- Data from before workspaces (Sokra 0.1, one database in the data folder) moves into the local user's folder on first start.
+
 ## Data model and sync preparation
 
 Sync comes later. These rules cost nothing today and make it easy then.
