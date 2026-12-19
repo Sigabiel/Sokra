@@ -410,6 +410,7 @@ English is the source language for code, docs, mockups and interface strings. Th
 | Formatting | Dates, times, numbers, relative times and lists via `Intl` with the active locale |
 | Locale choice | Follows the operating system by default; can be overridden in settings. Stored per device, not synced. |
 | AI output | The system prompt carries the interface locale; the agent answers in it unless the learner speaks another language or asks otherwise |
+| Chat strings | Everything inside a chat follows the agent language (Settings), not the interface: the app's own lines in the tutor's or interviewer's voice (interview opening, depth and scope choices, pushback, lecture notices, unlock proposals, tutor activity lines) and the dictation language. The web app uses `useAgentT()` / `useAgentLocale()` for them; an agent language without a catalog falls back to the interface locale. Chrome around the chat (brief panel, composer, buttons outside messages) stays in the interface language. |
 | Voice | The voice adapter passes the locale to the provider (speech recognition and synthesis language); spoken commands and ratings are matched against the active locale’s words |
 | Learning content | Material, cards, concepts and transcripts keep the language they were created in. Each card stores its `lang`. |
 | Visuals | Labels come from the visual’s message table; IDs stay language-neutral |

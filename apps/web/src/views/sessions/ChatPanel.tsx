@@ -48,7 +48,7 @@ import {
 } from "@/components/ui/alert-dialog.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { useLocaleSettings, useT } from "@/i18n/LocaleProvider.tsx";
+import { useAgentLocale, useAgentT, useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
 import { staggerIndex } from "@/lib/motion.ts";
 import { cn } from "@/lib/utils.ts";
@@ -144,7 +144,7 @@ function VisualLine({
   activity: Extract<ToolActivity, { tool: "visualize" }>;
   appear: boolean;
 }) {
-  const t = useT();
+  const t = useAgentT();
   const open = useContext(OpenVisual);
   const { visual } = activity;
   return (
@@ -195,7 +195,7 @@ function ActivityLine({
   messageId: string | null;
   index: number;
 }) {
-  const t = useT();
+  const t = useAgentT();
   const { decide, busy } = useContext(DecideProposal);
   if (activity.tool === "visualize") return <VisualLine activity={activity} appear={appear} />;
   if (activity.tool === "propose_unlock")
@@ -859,7 +859,7 @@ export function ChatPanel({
   const lecture = session.kind === "lecture";
   const plan = useLecturePlan(session);
   const currentConcept = plan.data?.concepts.find((c) => c.now)?.label ?? null;
-  const { locale } = useLocaleSettings();
+  const locale = useAgentLocale();
   const [mode, setMode] = useState<"type" | "dictate">("type");
   // Set while the draft holds dictated text, so the message is stored as dictated.
   const [dictated, setDictated] = useState(false);

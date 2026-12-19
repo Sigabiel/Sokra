@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
-import { useLocaleSettings, useT } from "@/i18n/LocaleProvider.tsx";
+import { useAgentLocale, useAgentT, useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
 import { useFormat } from "@/views/settings/format.ts";
@@ -31,7 +31,7 @@ function Bubble({
   onChoose: (text: string) => void;
   last: boolean;
 }) {
-  const t = useT();
+  const t = useAgentT();
   if (message.role === "user")
     return (
       <div className="max-w-[520px] self-end rounded-[14px_14px_4px_14px] bg-accent px-3.5 py-2.5 whitespace-pre-wrap">
@@ -60,7 +60,7 @@ function Bubble({
 }
 
 function DepthChoices({ onChoose, disabled }: { onChoose: (text: string) => void; disabled: boolean }) {
-  const t = useT();
+  const t = useAgentT();
   return (
     <div className="mt-1 grid grid-cols-3 gap-2">
       {RESEARCH_DEPTHS.map((depth) => (
@@ -89,7 +89,7 @@ function OptionChoices({
   onChoose: (text: string) => void;
   disabled: boolean;
 }) {
-  const t = useT();
+  const t = useAgentT();
   return (
     <div className="mt-1 flex flex-col gap-2">
       {options.map((o) => (
@@ -127,7 +127,7 @@ function OptionChoices({
 
 function Composer({ busy, onSend }: { busy: boolean; onSend: (text: string) => void }) {
   const t = useT();
-  const { locale } = useLocaleSettings();
+  const locale = useAgentLocale();
   const [draft, setDraft] = useState("");
   const dictation = useDictation({
     lang: locale === "de" ? "de-DE" : "en-US",
@@ -463,6 +463,7 @@ function BriefPanel({
 
 export function InterviewScreen({ run }: { run: ResearchRunDetail }) {
   const t = useT();
+  const at = useAgentT();
   const queryClient = useQueryClient();
   const bottom = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState<string | null>(null);
@@ -494,7 +495,7 @@ export function InterviewScreen({ run }: { run: ResearchRunDetail }) {
           <div className="flex max-w-[640px] flex-col gap-2 self-start">
             <span className="type-label text-muted-foreground">Sokra</span>
             <p className="type-reading text-base leading-[26px]">
-              {t("research.interview.intro", { topic: run.brief.topic })}
+              {at("research.interview.intro", { topic: run.brief.topic })}
             </p>
           </div>
           {run.messages.map((m, i) => (
@@ -512,7 +513,7 @@ export function InterviewScreen({ run }: { run: ResearchRunDetail }) {
               </div>
               <div className="flex items-center gap-2 self-start text-muted-foreground" role="status">
                 <LoaderCircle className="size-4 animate-spin" />
-                <span className="type-small">{t("research.interview.thinking")}</span>
+                <span className="type-small">{at("research.interview.thinking")}</span>
               </div>
             </>
           )}

@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Check, SquareStack, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button.tsx";
 import { Switch } from "@/components/ui/switch.tsx";
-import { useT } from "@/i18n/LocaleProvider.tsx";
+import { useAgentT, useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
 import { ForecastChart } from "./ForecastChart.tsx";
@@ -285,7 +285,7 @@ export function LectureStart({
   disabled: boolean;
   onBegin: () => void;
 }) {
-  const t = useT();
+  const t = useAgentT();
   const start = useStartLecture(plan.moduleId);
   const { pace, prerequisites } = plan;
   const notices = Boolean(prerequisites) || pace.level !== "none";
@@ -384,7 +384,7 @@ export function UnlockProposal({
   onDecide: ((accept: boolean) => void) | null;
   busy: boolean;
 }) {
-  const t = useT();
+  const t = useAgentT();
   return (
     <li
       className="my-1 flex animate-rise flex-col gap-2 rounded-md border border-primary bg-gradient-to-b from-accent to-card to-70% px-3.5 py-3"
