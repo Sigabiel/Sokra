@@ -128,3 +128,63 @@ test("research a topic: interview, brief, research run, review, create the modul
   await expect(page.getByTestId("web-page")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+/**
+ * A humanities topic on the fake web: pages from sites no trust list knows, an outline that renames
+ * and forgets concepts, source hunters, and a concept dropped for too few sources that the learner
+ * keeps anyway (marked weakly sourced in the review, the module and the Concepts view).
+ */
+test("humanities research: source hunt, dropped concepts, keep anyway", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  const topic = `Philosophy basics ${Date.now() % 100_000}`;
+
+  // The interview is covered above; this run starts from a brief set through the API.
+  await page.goto("/modules");
+  const created = await page.request.post("/api/research", { data: { topic } });
+  const { id } = (await created.json()) as { id: string };
+  await page.request.patch(`/api/research/${id}/brief`, {
+    data: { goal: "Argue carefully", depth: "working", inScope: ["Ethics", "Epistemology"] },
+  });
+  expect((await page.request.post(`/api/research/${id}/start`, { data: {} })).ok()).toBe(true);
+  await page.goto(`/research/${id}`);
+
+  const review = page.getByTestId("research-review");
+  await expect(review).toBeVisible({ timeout: 60_000 });
+  // The research shows the source hunters next to the other agents.
+  await page.getByRole("button", { name: en["research.review.showResearch"] }).click();
+  await expect(page.getByTestId("research-hunters").getByTestId("research-agent")).toHaveCount(3);
+  await page.getByRole("button", { name: en["research.review"] }).click();
+
+  const chapters = review.getByTestId("review-chapter");
+  await expect(chapters).toHaveCount(3);
+  const counts = page.getByTestId("review-counts");
+  await expect(counts).toContainText(`${en["research.review.count.concepts"]}7`);
+
+  // Left out for too few sources, with a translated reason, its sources and "Keep anyway".
+  const dropped = review.getByTestId("review-dropped");
+  await dropped.locator("summary").click();
+  const pitfalls = dropped.getByTestId("review-dropped-concept").filter({ hasText: "Ethics pitfalls" });
+  await expect(pitfalls).toContainText(en["research.review.dropReason.few_sources"]);
+  await expect(pitfalls.getByTestId("source-chip").first()).toBeVisible();
+  await pitfalls
+    .getByRole("button", { name: en["research.review.keepAnywayLabel"].replace("{name}", "Ethics pitfalls") })
+    .click();
+  await expect(pitfalls).toHaveCount(0);
+  await expect(chapters.first()).toHaveAttribute("aria-current", "true");
+  const kept = review.getByTestId("review-concept").filter({ hasText: "Ethics pitfalls" });
+  await expect(kept.getByTestId("weak-badge")).toHaveText(en["research.review.weakBadge"]);
+  await expect(counts).toContainText(`${en["research.review.count.concepts"]}8`);
+
+  await page.getByTestId("create-module").click();
+  await expect(page).toHaveURL(/\/modules\//);
+  const first = page.getByTestId("chapter").first();
+  await expect(first).toContainText("Ethics pitfalls");
+  await expect(first.getByTestId("weak-badge")).toHaveText(en["module.term.weak"]);
+
+  const moduleId = page.url().split("/modules/")[1] ?? "";
+  await page.goto(`/concepts?moduleId=${moduleId}&q=${encodeURIComponent("Ethics pitfalls")}`);
+  await expect(page.getByTestId("concept-context").getByTestId("weak-badge")).toBeVisible();
+  expect(errors).toEqual([]);
+});

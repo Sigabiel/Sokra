@@ -1,7 +1,14 @@
-import type { ResearchModuleInput, ResearchPlan, ResearchRunDetail, ResearchSource } from "@sokra/shared";
+import type {
+  ResearchConceptRef,
+  ResearchDropped,
+  ResearchModuleInput,
+  ResearchPlan,
+  ResearchRunDetail,
+  ResearchSource,
+} from "@sokra/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, Pencil, Undo2, X } from "lucide-react";
+import { Check, Pencil, Plus, Undo2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -20,9 +27,11 @@ const CHIPS = 4;
 
 interface DraftConcept {
   key: string;
-  ref: { chapter: number; concept: number } | null;
+  ref: ResearchConceptRef | null;
   name: string;
   known: boolean;
+  /** Dropped for too few sources and kept anyway by the learner. */
+  weak: boolean;
   definition: string;
   sources: ResearchSource[];
 }
@@ -56,6 +65,7 @@ function draftOf(plan: ResearchPlan, knownTitle: string): DraftChapter[] {
       ref: { chapter: i, concept: j },
       name: c.name,
       known: c.known,
+      weak: false,
       definition: c.shortDefinition || c.definitionInContext,
       sources: c.sources,
     })),
@@ -72,6 +82,7 @@ function draftOf(plan: ResearchPlan, knownTitle: string): DraftChapter[] {
         ref: null,
         name,
         known: true,
+        weak: false,
         definition: "",
         sources: [],
       })),
@@ -117,6 +128,11 @@ function ConceptRow({
             {concept.name}
           </span>
           {concept.known && <Badge variant="secondary">{t("research.review.knownBadge")}</Badge>}
+          {concept.weak && (
+            <Badge variant="outline" title={t("research.review.weakHint")} data-testid="weak-badge">
+              {t("research.review.weakBadge")}
+            </Badge>
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -173,6 +189,74 @@ function ConceptRow({
   );
 }
 
+/** Why a concept was left out, in the learner's language; the model's words follow as detail. */
+function useDropReason() {
+  const t = useT();
+  return (d: ResearchDropped): string => {
+    if (!d.code) return d.reason ?? "";
+    const label = t(`research.review.dropReason.${d.code}`);
+    return d.reason ? `${label} (${d.reason})` : label;
+  };
+}
+
+function DroppedList({
+  dropped,
+  kept,
+  onKeep,
+  onOpen,
+}: {
+  dropped: ResearchDropped[];
+  /** Indexes into `dropped` the learner already kept. */
+  kept: Set<number>;
+  onKeep: (index: number) => void;
+  onOpen: (source: ResearchSource) => void;
+}) {
+  const t = useT();
+  const reason = useDropReason();
+  const left = dropped.map((d, i) => ({ d, i })).filter(({ i }) => !kept.has(i));
+  if (left.length === 0) return null;
+  return (
+    <details className="mt-2 border-t px-4 pt-3 pb-1 type-small" data-testid="review-dropped">
+      <summary className="cursor-pointer text-muted-foreground">
+        {t("research.review.dropped", { count: left.length })}
+      </summary>
+      <ul className="mt-1.5 flex flex-col gap-2">
+        {left.map(({ d, i }) => (
+          <li key={i} className="flex flex-col gap-1" data-testid="review-dropped-concept">
+            <span>
+              <span className="font-medium">{d.name}</span>
+              <span className="text-muted-foreground"> · {reason(d)}</span>
+            </span>
+            {d.code === "few_sources" && d.concept && (
+              <span className="flex flex-wrap items-center gap-1.5">
+                {d.concept.sources.map((s) => (
+                  <SourceChip
+                    key={s.sectionId}
+                    site={s.site}
+                    trust={s.trust}
+                    title={s.title}
+                    onOpen={() => onOpen(s)}
+                  />
+                ))}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2"
+                  aria-label={t("research.review.keepAnywayLabel", { name: d.name })}
+                  onClick={() => onKeep(i)}
+                >
+                  <Plus aria-hidden />
+                  {t("research.review.keepAnyway")}
+                </Button>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export function ReviewScreen({
   run,
   onShowResearch,
@@ -216,6 +300,41 @@ export function ReviewScreen({
   const sources = new Set(concepts.flatMap((c) => c.sources.map((s) => s.documentId)));
   const known = concepts.filter((c) => c.known).length;
   const empty = concepts.length === 0;
+  // The header line and the counts row count the same things.
+  const counts = { chapters: chapters.length, concepts: concepts.length, sources: sources.size, known };
+  const keptDropped = new Set(concepts.flatMap((c) => (c.ref && "dropped" in c.ref ? [c.ref.dropped] : [])));
+  const keepAnyway = (index: number) => {
+    const d = plan.data?.dropped[index];
+    if (!d?.concept) return;
+    const concept = d.concept;
+    const target = chapters.findIndex((ch) => ch.key === `c${d.chapter}`);
+    // Into its own chapter; when the learner removed that one, into the chapter on screen.
+    const at = target >= 0 ? target : Math.min(selected, chapters.length - 1);
+    const draft: DraftConcept = {
+      key: `d${index}`,
+      ref: { dropped: index },
+      name: concept.name,
+      known: false,
+      weak: true,
+      definition: concept.shortDefinition || concept.definitionInContext,
+      sources: concept.sources,
+    };
+    if (at < 0) {
+      const source = plan.data?.chapters[d.chapter ?? 0];
+      update(() => [
+        {
+          key: `c${d.chapter}`,
+          title: source?.title ?? d.name,
+          summary: source?.summary ?? "",
+          concepts: [draft],
+        },
+      ]);
+      setSelected(0);
+      return;
+    }
+    update((all) => all.map((ch, k) => (k === at ? { ...ch, concepts: [...ch.concepts, draft] } : ch)));
+    setSelected(at);
+  };
 
   const update = (fn: (draft: DraftChapter[]) => DraftChapter[]) =>
     setChapters((prev) => (prev ? fn(prev) : prev));
@@ -258,9 +377,9 @@ export function ReviewScreen({
         <div className="flex max-w-[780px] flex-col gap-1.5">
           <p className="type-small text-muted-foreground">
             {t("research.ready.detail", {
-              chapters: chapters.length,
-              concepts: concepts.length,
-              sources: sources.size,
+              chapters: counts.chapters,
+              concepts: counts.concepts,
+              sources: counts.sources,
               minutes,
               cost: format.usd(run.costUsd),
             })}
@@ -280,10 +399,10 @@ export function ReviewScreen({
       <dl className="flex flex-wrap gap-x-6 gap-y-1 type-small" data-testid="review-counts">
         {(
           [
-            ["research.review.count.chapters", chapters.length],
-            ["research.review.count.concepts", concepts.length],
-            ["research.review.count.sources", sources.size],
-            ["research.review.count.known", known],
+            ["research.review.count.chapters", counts.chapters],
+            ["research.review.count.concepts", counts.concepts],
+            ["research.review.count.sources", counts.sources],
+            ["research.review.count.known", counts.known],
           ] as const
         ).map(([key, count]) => (
           <div key={key} className="flex items-baseline gap-1.5">
@@ -348,20 +467,13 @@ export function ReviewScreen({
               <span className="text-muted-foreground">{run.brief.later.join(" · ")}</span>
             </div>
           )}
-          {plan.data && plan.data.dropped.length > 0 && (
-            <details className="mt-2 border-t px-4 pt-3 pb-1 type-small">
-              <summary className="cursor-pointer text-muted-foreground">
-                {t("research.review.dropped", { count: plan.data.dropped.length })}
-              </summary>
-              <ul className="mt-1.5 flex flex-col gap-1">
-                {plan.data.dropped.map((d) => (
-                  <li key={d.name}>
-                    <span className="font-medium">{d.name}</span>
-                    <span className="text-muted-foreground"> · {d.reason}</span>
-                  </li>
-                ))}
-              </ul>
-            </details>
+          {plan.data && (
+            <DroppedList
+              dropped={plan.data.dropped}
+              kept={keptDropped}
+              onKeep={keepAnyway}
+              onOpen={setOpen}
+            />
           )}
         </section>
 

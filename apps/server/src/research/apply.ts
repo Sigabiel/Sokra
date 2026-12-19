@@ -27,7 +27,10 @@ export const researchModuleInput = z.object({
           .array(
             z.object({
               ref: z
-                .object({ chapter: z.number().int().min(0), concept: z.number().int().min(0) })
+                .union([
+                  z.object({ chapter: z.number().int().min(0), concept: z.number().int().min(0) }),
+                  z.object({ dropped: z.number().int().min(0) }),
+                ])
                 .nullable(),
               name,
               known: z.boolean(),
@@ -55,12 +58,19 @@ export async function createResearchModule(
   const lang = agentLanguage(ctx.settings.get())?.code ?? "und";
 
   // Every reference must point into the stored plan: definitions and sources come from there only.
+  // Dropped concepts can be kept only when they were dropped for too few sources: they come with
+  // their written definition and sources, and stay marked as weakly sourced.
   const planned = input.chapters.map((ch) =>
     ch.concepts.map((c) => {
       if (!c.ref) return null;
+      if ("dropped" in c.ref) {
+        const dropped = plan.dropped[c.ref.dropped];
+        if (dropped?.code !== "few_sources" || !dropped.concept) throw new PlanError("invalid_plan");
+        return { ...dropped.concept, weak: true };
+      }
       const found = plan.chapters[c.ref.chapter]?.concepts[c.ref.concept];
       if (!found) throw new PlanError("invalid_plan");
-      return found;
+      return { ...found, weak: false };
     }),
   );
 
@@ -165,6 +175,7 @@ export async function createResearchModule(
             definitionInContext: definition,
             sourceSectionIds: sectionIds,
             sourceQuotes: [...quotes].map(([sectionId, quote]) => ({ sectionId, quote })),
+            weaklySourced: plannedConcept?.weak ?? false,
             deviceId,
           },
           update: {
@@ -172,6 +183,8 @@ export async function createResearchModule(
             sourceSectionIds: sectionIds,
             sourceQuotes: [...quotes].map(([sectionId, quote]) => ({ sectionId, quote })),
             ...(!context?.definitionInContext && { definitionInContext: definition }),
+            // Weak only while nothing better backs it: a well-sourced plan entry clears the mark.
+            weaklySourced: (context?.weaklySourced ?? true) && (plannedConcept?.weak ?? false),
             deviceId,
           },
         });

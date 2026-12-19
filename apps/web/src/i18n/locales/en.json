@@ -1240,5 +1240,20 @@
   "outline.repeatFor": "Its cards keep slipping: start a short repeat lecture on {term}",
   "concepts.rotation.in_rotation": "In rotation: its cards are scheduled",
   "concepts.rotation.not_covered": "Not covered yet: its cards wait",
-  "concepts.rotation.known": "Known: no cards"
+  "concepts.rotation.known": "Known: no cards",
+  "research.phase.hunt": "Hunt",
+  "research.phase.hunt.note": "More sources for thin concepts",
+  "research.lead.hunt": "Waiting for {count, plural, one {# source hunter} other {# source hunters}}",
+  "research.huntersTitle": "Source hunt",
+  "research.activity.hunterDone": "Done · {concepts, plural, one {# concept} other {# concepts}} with new sources, {kept} pages kept",
+  "research.review.dropReason.out_of_scope": "out of scope",
+  "research.review.dropReason.duplicate": "same as another concept",
+  "research.review.dropReason.failed_check": "its sources do not support it",
+  "research.review.dropReason.few_sources": "too few reliable sources",
+  "research.review.keepAnyway": "Keep anyway",
+  "research.review.keepAnywayLabel": "Keep {name} anyway",
+  "research.review.weakBadge": "Weakly sourced",
+  "research.review.weakHint": "Its sources do not meet the source rule: one primary source, two reference sites, or three sites of which one is a reference or credible.",
+  "module.term.weak": "Weakly sourced",
+  "module.term.weakHint": "Kept although its sources are thin. Check them before you rely on it."
 }

@@ -479,13 +479,20 @@ function ContextCard({
       data-testid="concept-context"
     >
       <div className="flex items-center justify-between gap-2">
-        <Link
-          to="/modules/$moduleId"
-          params={{ moduleId: context.moduleId }}
-          className="font-semibold hover:underline"
-        >
-          {context.moduleName}
-        </Link>
+        <span className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/modules/$moduleId"
+            params={{ moduleId: context.moduleId }}
+            className="font-semibold hover:underline"
+          >
+            {context.moduleName}
+          </Link>
+          {context.weaklySourced && (
+            <Badge variant="outline" title={t("module.term.weakHint")} data-testid="weak-badge">
+              {t("module.term.weak")}
+            </Badge>
+          )}
+        </span>
         {context.goal && (
           <Badge
             variant="outline"

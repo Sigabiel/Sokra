@@ -17,10 +17,15 @@ import { normalUrl, saveWebPage } from "../web/save.ts";
 import type { WebTools } from "../web/tools.ts";
 import { judgeSource, siteOf } from "../web/trust.ts";
 import type { RunLedger } from "./calls.ts";
+import { assignCandidates, type Candidate } from "./match.ts";
 
 /** Pages one researcher may read; enough for a topic, and a cap on cost. */
-export const MAX_READS = 8;
-const MAX_STEPS = 24;
+export const MAX_READS = 12;
+/** Good pages a researcher should keep before it reports, unless the budget runs low. */
+export const MIN_KEPT = 3;
+const MAX_STEPS = 32;
+/** Pages a source hunter may read for its chapter. */
+export const HUNT_READS = 10;
 /** Characters of a page the researcher sees. */
 const PAGE_CHARS = 10_000;
 /** Characters of a cited section shown to writers and the verifier. */
@@ -68,7 +73,7 @@ function parseJson<T extends z.ZodTypeAny>(schema: T, text: string): z.infer<T> 
 
 // ---------- Plan ----------
 
-export const PLAN_PROMPT = `You are the lead researcher of Sokra, a learning app. A learner wants a study module built only from reputable web sources. Split the brief below into 4 to 8 research topics, in learning order, one per future chapter. Each topic gets a few concrete questions a researcher should answer from the web, and what is out of scope for it (other topics, later modules), so researchers do not overlap.
+export const PLAN_PROMPT = `You are the lead researcher of Sokra, a learning app. A learner wants a study module built only from reputable web sources. Split the brief below into research topics (as many as the prompt asks for), in learning order, one per future chapter. Each topic gets a few concrete questions a researcher should answer from the web, and what is out of scope for it (other topics, later modules), so researchers do not overlap.
 
 Answer with JSON only:
 {"topics":[{"title":"…","questions":["…"],"outOfScope":["…"]}]}`;
@@ -83,14 +88,29 @@ const planSchema = z.object({
       }),
     )
     .min(1)
-    .transform((t) => t.slice(0, 8)),
+    .transform((t) => t.slice(0, MAX_TOPICS)),
 });
 export type ResearchTopic = z.infer<typeof planSchema>["topics"][number];
 
-export async function planTopics(ctx: AiContext, ledger: RunLedger, taskId: string, brief: ResearchBrief) {
+export const MIN_TOPICS = 4;
+export const MAX_TOPICS = 10;
+
+/** Researchers for a brief: about one per expected chapter, 4 to 10. */
+export function topicCount(chapters: { min: number; max: number } | null): number {
+  const expected = chapters ? Math.round((chapters.min + chapters.max) / 2) : 6;
+  return Math.min(MAX_TOPICS, Math.max(MIN_TOPICS, expected));
+}
+
+export async function planTopics(
+  ctx: AiContext,
+  ledger: RunLedger,
+  taskId: string,
+  brief: ResearchBrief,
+  count: number,
+) {
   const result = await ledger.generate(taskId, {
     system: [PLAN_PROMPT, language(ctx)].join("\n\n"),
-    prompt: briefLines(brief),
+    prompt: `${briefLines(brief)}\n\nWrite ${count} topics (about one per expected chapter).`,
     maxOutputTokens: 4000,
   });
   return parseJson(planSchema, result.text).topics;
@@ -102,9 +122,18 @@ export const RESEARCHER_PROMPT = `You are a researcher for Sokra, a learning app
 
 How you work:
 - web_search to find pages, read_page to read one. Prefer primary sources (official documentation, standards and RFCs, specifications, university courses, peer-reviewed papers), then reference sources (established books and authors, encyclopedias, well-known engineering blogs). The search results carry the site's trust level as far as Sokra knows it.
-- After reading a page, call judge_page: keep it if it is reputable and useful for the topic; reject content farms, listicles, SEO pages, pages that only repeat others without a primary source, and AI-generated aggregators, with a short reason. Keeping a page saves it and returns its sections with their ids.
-- Read at most ${MAX_READS} pages. Stop earlier when the questions are answered by good sources.
+- After reading a page, call judge_page: keep it if it is reputable and useful for the topic; reject content farms, listicles, SEO pages, pages that only repeat others without a primary source, and AI-generated aggregators, with a short reason. Keeping a page saves it and returns its sections with their ids. For a page Sokra rates "unrated", also say whether it is credible: a named author with expertise (a researcher, a lecturer) or an institution (a university department, an academy, a publisher, a public broadcaster) stands behind it; name them in credibility.
+- Every concept needs one primary source, or reference sources from two different sites, or three sources from three different sites (one of them reference or credible). So cite every kept page that supports a concept, not just one, and look for a second or third site for important concepts.
+- Keep at least ${MIN_KEPT} good pages before you report, from different sites; read up to ${MAX_READS}. Stop earlier only when the questions are answered by good sources from several sites.
 - Finish with report: the subtopics you found and the candidate concepts (name, one-sentence definition), each with sources: section_id of a kept page and a quote copied word for word from that section that supports the definition.`;
+
+export const HUNTER_PROMPT = `You hunt for sources for Sokra, a learning app. One chapter of a study module has concepts with too few reliable sources, or no concepts yet. Search the web specifically for those concepts (their name, synonyms, the name in other languages, the field they belong to), using only the tools. You never answer from your own knowledge.
+
+How you work:
+- web_search for each concept on its own, read_page to read a result, judge_page to keep or reject it (as a researcher would: reject content farms, listicles, SEO pages, AI-generated aggregators). Prefer primary sources (university pages, papers, standards, official documentation), then reference works (scholarly encyclopedias, dictionaries, textbooks). For an "unrated" page say whether it is credible (named author with expertise, or an institution) and name them in credibility.
+- Each concept needs one primary source, or reference sources from two different sites, or three sources from three different sites (one of them reference or credible). Look for sites the concept does not have yet.
+- Read up to ${HUNT_READS} pages.
+- Finish with report: for each concept you found sources for, its name exactly as given (or, for a chapter without concepts, the two to five central concepts of the chapter with a one-sentence definition), each with sources: section_id of a kept page and a quote copied word for word from that section that supports the definition. Leave out concepts you found nothing for.`;
 
 const reportSchema = z.object({
   summary: capped(1200).optional(),
@@ -143,8 +172,17 @@ export interface ResearcherHooks {
     kept: boolean;
     trust: "primary" | "reference" | "unrated" | null;
     reason: string;
+    /** Unrated pages the researcher judged credible (named author or institution). */
+    credible: boolean;
+    credibility: string | null;
     documentId: string | null;
   }) => Promise<void>;
+}
+
+/** What a source hunter looks for: under-sourced concepts of a chapter, or concepts for an empty one. */
+export interface HuntTarget {
+  chapter: { title: string; summary: string };
+  concepts: { name: string; definition: string; sites: string[] }[];
 }
 
 const squash = (s: string) =>
@@ -199,11 +237,16 @@ export async function runResearcher(
     web: WebTools;
     /** Pages already kept by other researchers of the run, by normalized URL. */
     keptElsewhere: Map<string, string>;
+    /** Little budget left: report with fewer pages. */
+    lowBudget?: boolean;
+    /** Set for a source hunter instead of a researcher. */
+    hunt?: HuntTarget;
   },
   hooks: ResearcherHooks,
 ): Promise<ResearcherResult> {
   const read = new Map<string, ReadPage>();
   let reads = 0;
+  const maxReads = input.hunt ? HUNT_READS : MAX_READS;
   const settings = ctx.settings.get().web;
 
   const sectionsOf = async (documentId: string) =>
@@ -253,7 +296,7 @@ export async function runResearcher(
             sections: await sectionsOf(elsewhere),
           };
         }
-        if (reads >= MAX_READS) return `You read ${MAX_READS} pages. Call report now.`;
+        if (reads >= maxReads) return `You read ${maxReads} pages. Call report now.`;
         if (judgeSource(url, settings) === "blocked")
           return "This site is blocked by the learner. Pick another.";
         reads++;
@@ -283,8 +326,16 @@ export async function runResearcher(
         url: z.string(),
         keep: z.boolean(),
         reason: z.string().min(2).describe("Why, in a few words (e.g. 'official docs', 'listicle')"),
+        credible: z
+          .boolean()
+          .optional()
+          .describe("For unrated pages: a named expert author or an institution stands behind it"),
+        credibility: z
+          .string()
+          .optional()
+          .describe("Who stands behind the page (author and role, institution), if credible"),
       }),
-      execute: async ({ url, keep, reason }) => {
+      execute: async ({ url, keep, reason, credible, credibility }) => {
         const page = read.get(normalUrl(url));
         if (!page) return "Read the page with read_page first.";
         const trust = judgeSource(page.url, settings);
@@ -296,6 +347,8 @@ export async function runResearcher(
             kept: false,
             trust: null,
             reason: reason.slice(0, 200),
+            credible: false,
+            credibility: null,
             documentId: null,
           });
           return "Rejected.";
@@ -310,6 +363,8 @@ export async function runResearcher(
             kept: true,
             trust: document.trust,
             reason: reason.slice(0, 200),
+            credible: document.trust === "unrated" && credible === true,
+            credibility: credible && credibility ? credibility.slice(0, 200) : null,
             documentId: document.id,
           });
           return { kept: true, document_id: document.id, sections: await sectionsOf(document.id) };
@@ -335,14 +390,34 @@ export async function runResearcher(
     }),
   };
 
+  const budgetNote = input.lowBudget
+    ? "The research budget is running low: keep it short and report as soon as you have usable sources."
+    : null;
+  const hunt = input.hunt;
+  const prompt = hunt
+    ? [
+        briefLines(input.brief),
+        `Chapter: ${hunt.chapter.title}\n${hunt.chapter.summary}`,
+        hunt.concepts.length
+          ? `Concepts that need sources:\n${hunt.concepts
+              .map(
+                (c) =>
+                  `- ${c.name}: ${c.definition}${c.sites.length ? ` (has sources from: ${c.sites.join(", ")})` : ""}`,
+              )
+              .join("\n")}`
+          : "This chapter has no concepts yet: find its two to five central concepts and sources for them.",
+        budgetNote,
+      ]
+    : [
+        briefLines(input.brief),
+        `Your topic: ${input.topic.title}`,
+        `Questions:\n${input.topic.questions.map((q) => `- ${q}`).join("\n") || "- (cover the topic)"}`,
+        `Out of scope for you:\n${input.topic.outOfScope.map((q) => `- ${q}`).join("\n") || "- (nothing named)"}`,
+        budgetNote,
+      ];
   const result = await ledger.generate(input.taskId, {
-    system: [RESEARCHER_PROMPT, language(ctx)].join("\n\n"),
-    prompt: [
-      briefLines(input.brief),
-      `Your topic: ${input.topic.title}`,
-      `Questions:\n${input.topic.questions.map((q) => `- ${q}`).join("\n") || "- (cover the topic)"}`,
-      `Out of scope for you:\n${input.topic.outOfScope.map((q) => `- ${q}`).join("\n") || "- (nothing named)"}`,
-    ].join("\n\n"),
+    system: [hunt ? HUNTER_PROMPT : RESEARCHER_PROMPT, language(ctx)].join("\n\n"),
+    prompt: prompt.filter(Boolean).join("\n\n"),
     tools,
     stopWhen: [stepCountIs(MAX_STEPS), hasToolCall("report")],
     maxOutputTokens: 6000,
@@ -363,34 +438,54 @@ export async function runResearcher(
 
 // ---------- Outline ----------
 
-export const OUTLINE_PROMPT = `You are the lead researcher of Sokra, a learning app. Your researchers each studied one topic of a module and reported candidate concepts. Merge their results into the module's outline: chapters in learning order (usually one per topic), each with a one or two sentence summary and the concepts it teaches. Give every concept to exactly one chapter (where it is first needed) and merge duplicates under one name. Leave out what is out of scope by the brief, and list it under dropped with the reason. Use the concept names exactly as reported.
+export const OUTLINE_PROMPT = `You are the lead researcher of Sokra, a learning app. Your researchers each studied one topic of a module and reported candidate concepts, each with an id in square brackets ([c1], [c2], …). Merge their results into the module's outline: chapters in learning order (usually one per topic), each with a one or two sentence summary and the concepts it teaches. Give every candidate to exactly one chapter (where it is first needed); for duplicates list all their ids in the same chapter, the first one is kept. Leave out only what is out of scope by the brief (later modules), and list it under dropped with its id and the reason. Refer to candidates by their ids only, never by name.
 
 Answer with JSON only:
-{"chapters":[{"title":"…","summary":"…","concepts":["…"]}],"dropped":[{"name":"…","reason":"…"}]}`;
+{"chapters":[{"title":"…","summary":"…","concepts":["c1","c4"]}],"dropped":[{"id":"c7","reason":"…"}]}`;
 
+const ref = z.union([z.string(), z.number().transform(String)]).transform((s) => s.trim().slice(0, 160));
 const outlineSchema = z.object({
   chapters: z
     .array(
-      z.object({ title: capped(120), summary: capped(600).default(""), concepts: atMost(capped(120), 40) }),
+      z.object({
+        title: capped(120),
+        summary: capped(600).default(""),
+        concepts: atMost(
+          z
+            .union([ref, z.object({ id: ref.optional(), name: ref.optional() })])
+            .transform((c) => (typeof c === "string" ? c : (c.id ?? c.name ?? ""))),
+          60,
+        ),
+      }),
     )
     .min(1)
     .transform((c) => c.slice(0, 14)),
-  dropped: atMost(z.object({ name: capped(120), reason: capped(300) }), 100),
+  dropped: atMost(z.object({ id: ref.nullish(), name: ref.nullish(), reason: capped(300).default("") }), 100),
 });
-export type ResearchOutline = z.infer<typeof outlineSchema>;
+
+/**
+ * The outline as stored on the lead task: chapters with the ids of their candidates, and the
+ * candidates the lead (or the brief's later modules) left out.
+ */
+export interface ResearchOutline {
+  chapters: { title: string; summary: string; candidateIds: string[] }[];
+  dropped: { id: string; code: "out_of_scope"; reason: string | null }[];
+}
 
 export async function mergeOutline(
   ctx: AiContext,
   ledger: RunLedger,
   taskId: string,
   brief: ResearchBrief,
-  results: { topic: string; result: ResearcherResult }[],
-) {
+  results: { topic: string; summary: string; subtopics: string[] }[],
+  candidates: Candidate[],
+): Promise<ResearchOutline> {
   const reported = results
     .map(
       (r) =>
-        `## ${r.topic}\n${r.result.summary}\nSubtopics: ${r.result.subtopics.join("; ")}\nConcepts:\n${r.result.concepts
-          .map((c) => `- ${c.name}: ${c.definition} (${c.sources.length} sources)`)
+        `## ${r.topic}\n${r.summary}\nSubtopics: ${r.subtopics.join("; ")}\nConcepts:\n${candidates
+          .filter((c) => c.topic === r.topic)
+          .map((c) => `- [${c.id}] ${c.name}: ${c.definition}`)
           .join("\n")}`,
     )
     .join("\n\n");
@@ -399,7 +494,16 @@ export async function mergeOutline(
     prompt: `${briefLines(brief)}\n\nResearch results:\n\n${reported}`,
     maxOutputTokens: 8000,
   });
-  return parseJson(outlineSchema, result.text);
+  const draft = parseJson(outlineSchema, result.text);
+  const assigned = assignCandidates(candidates, draft, brief.later);
+  return {
+    chapters: draft.chapters.map((ch, i) => ({
+      title: ch.title,
+      summary: ch.summary,
+      candidateIds: assigned.chapters[i] ?? [],
+    })),
+    dropped: assigned.dropped,
+  };
 }
 
 // ---------- Concepts ----------

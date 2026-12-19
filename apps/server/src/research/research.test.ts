@@ -13,16 +13,17 @@ import type {
   StreakDto,
 } from "@sokra/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fakeClaim, withFakes } from "../ai/fake.ts";
+import { CREDIBLE_HOST, fakeClaim, withFakes } from "../ai/fake.ts";
 import type { AiContext } from "../ai/run.ts";
 import { createApp } from "../app.ts";
 import { ConceptExtractor } from "../concepts/extract.ts";
 import { IngestQueue } from "../ingest/queue.ts";
 import { ensureSearchIndex } from "../ingest/search.ts";
 import { testContext } from "../test/context.ts";
-import { quoteSupported } from "./agents.ts";
+import { quoteSupported, topicCount } from "./agents.ts";
 import { briefComplete, EMPTY_BRIEF, mergeBrief, readBrief } from "./brief.ts";
-import { enoughSources, ResearchRunner } from "./runner.ts";
+import { assignCandidates, nameKeys, sameName } from "./match.ts";
+import { candidatesOf, enoughSources, ResearchRunner } from "./runner.ts";
 
 let ctx: AiContext;
 let app: ReturnType<typeof createApp>;
@@ -68,19 +69,124 @@ describe("sources", () => {
     expect(quoteSupported("a container image is mutable and shared by all hosts", text)).toBe(false);
   });
 
-  it("needs one primary or two reference sources from different sites", () => {
-    const s = (site: string, trust: "primary" | "reference" | "unrated") => ({
+  it("needs one primary, two reference sites, or three sites with one reference or credible", () => {
+    const s = (site: string, trust: "primary" | "reference" | "unrated", credible = false) => ({
       sectionId: site,
       documentId: site,
       url: `https://${site}`,
       site,
       title: site,
       trust,
+      credible,
       quote: "q",
     });
     expect(enoughSources([s("a.edu", "primary")])).toBe(true);
     expect(enoughSources([s("wikipedia.org", "reference")])).toBe(false);
     expect(enoughSources([s("wikipedia.org", "reference"), s("martinfowler.com", "reference")])).toBe(true);
+    // Two quotes from the same reference site are one site.
+    expect(enoughSources([s("wikipedia.org", "reference"), s("wikipedia.org", "reference")])).toBe(false);
+    // Three unrated sites need one of them to be reference or judged credible.
+    expect(enoughSources([s("a.net", "unrated"), s("b.net", "unrated"), s("c.net", "unrated")])).toBe(false);
+    expect(enoughSources([s("a.net", "unrated"), s("b.net", "unrated"), s("c.net", "unrated", true)])).toBe(
+      true,
+    );
+    expect(
+      enoughSources([s("a.net", "unrated"), s("b.net", "unrated"), s("britannica.com", "reference")]),
+    ).toBe(true);
+    expect(enoughSources([s("a.net", "unrated"), s("b.net", "unrated", true)])).toBe(false);
+  });
+
+  it("scales researchers with the expected chapters, 4 to 10", () => {
+    expect(topicCount(null)).toBe(6);
+    expect(topicCount({ min: 2, max: 3 })).toBe(4);
+    expect(topicCount({ min: 6, max: 8 })).toBe(7);
+    expect(topicCount({ min: 12, max: 16 })).toBe(10);
+  });
+});
+
+describe("matching the outline to candidates", () => {
+  it("matches names tolerantly: case, punctuation, parentheses, umlauts", () => {
+    expect(sameName("Überlegungsgleichgewicht (reflective equilibrium)", "Reflective Equilibrium")).toBe(
+      true,
+    );
+    expect(sameName("Überlegungsgleichgewicht", "UEBERLEGUNGSGLEICHGEWICHT.")).toBe(true);
+    expect(sameName("Ambiguität (Mehrdeutigkeit)", "Ambiguitat")).toBe(false);
+    expect(sameName("Ambiguität (Mehrdeutigkeit)", "ambiguitaet")).toBe(true);
+    expect(sameName("Graustufiges Denken", "Schwarz-Weiß-Denken")).toBe(false);
+    expect(nameKeys("Ab (cd)")).toEqual(["ab cd", "ab", "cd"]);
+  });
+
+  it("assigns by id, then by name, fits the rest into a chapter and drops only later modules", () => {
+    const c = (id: string, name: string, topic: string, definition = name) => ({
+      id,
+      name,
+      topic,
+      definition,
+    });
+    const candidates = [
+      c("c1", "Standards vs. Leitfäden (guides) von Prinzipien", "Moral principles"),
+      c("c2", "Grenze des Gedankenexperiments", "Thought experiments"),
+      c("c3", "Überlegungsgleichgewicht (reflective equilibrium)", "Moral principles"),
+      c("c4", "Intuition pumps", "Thought experiments", "Thought experiments that pump intuitions"),
+      c("c5", "Philosophy of mind basics", "Thought experiments"),
+      c("c6", "Utilitarianism", "Moral principles"),
+    ];
+    const result = assignCandidates(
+      candidates,
+      {
+        chapters: [
+          {
+            title: "Moral principles",
+            summary: "Principles and how to weigh them.",
+            concepts: ["c1", "[c6]"],
+          },
+          {
+            title: "Thought experiments",
+            summary: "How thought experiments work.",
+            concepts: ["Grenzen des Gedankenexperiments", "c2: Grenze des Gedankenexperiments"],
+          },
+          { title: "Method", summary: "", concepts: ["Reflective equilibrium"] },
+        ],
+        dropped: [{ id: "c6", reason: "covered elsewhere" }],
+      },
+      ["Philosophy of mind"],
+    );
+    expect(result.chapters).toEqual([["c1", "c6"], ["c2", "c4"], ["c3"]]);
+    expect(result.how.get("c1")).toBe("id");
+    expect(result.how.get("c2")).toBe("id");
+    expect(result.how.get("c3")).toBe("name");
+    expect(result.how.get("c4")).toBe("fitted");
+    // A candidate already in a chapter is not dropped; one named like a later module is.
+    expect(result.dropped).toEqual([{ id: "c5", code: "out_of_scope", reason: "Philosophy of mind" }]);
+  });
+
+  it("merges the same concept from two researchers into one candidate with both sources", () => {
+    const src = (id: string) => ({ sectionId: id, documentId: id, quote: "q" });
+    const merged = candidatesOf([
+      {
+        topic: "A",
+        result: {
+          summary: "",
+          subtopics: [],
+          concepts: [{ name: "Ethik", definition: "d", sources: [src("1")] }],
+        },
+      },
+      {
+        topic: "B",
+        result: {
+          summary: "",
+          subtopics: [],
+          concepts: [
+            { name: "ethik (Moralphilosophie)", definition: "d", sources: [src("2")] },
+            { name: "Logik", definition: "d", sources: [src("3")] },
+          ],
+        },
+      },
+    ]);
+    expect(merged.map((c) => [c.id, c.name, c.sources.length])).toEqual([
+      ["c1", "Ethik", 2],
+      ["c2", "Logik", 1],
+    ]);
   });
 });
 
@@ -371,5 +477,108 @@ describe("stopping and the budget", () => {
     const res = await send("POST", `/research/${created.id}/start`);
     expect(res.status).toBe(400);
     expect(await json<{ error: string }>(res)).toEqual({ error: "brief_incomplete" });
+  });
+});
+
+describe("a humanities run: unrated sites, renamed concepts, the source hunt", () => {
+  let run: ResearchRunDetail;
+  let plan: ResearchPlan;
+
+  it("keeps concepts the outline renamed or forgot, and finds more sources before dropping", async () => {
+    run = await json<ResearchRunDetail>(await send("POST", "/research", { topic: "Philosophy basics" }));
+    await send("PATCH", `/research/${run.id}/brief`, {
+      goal: "Argue carefully",
+      depth: "working",
+      inScope: ["Ethics", "Epistemology"],
+      later: ["Philosophy of mind"],
+    });
+    await send("POST", `/research/${run.id}/start`);
+    await runner.idle();
+    run = await json<ResearchRunDetail>(await send("GET", `/research/${run.id}`));
+    expect(run).toMatchObject({ status: "done", error: null });
+
+    // Researchers judged the lexicon credible; the pages are unrated by the built-in lists.
+    const pages = await ctx.db.researchPage.findMany({ where: { runId: run.id, kept: true } });
+    expect(pages.every((p) => p.trust === "unrated")).toBe(true);
+    const credible = pages.filter((p) => p.credible);
+    expect(credible.length).toBeGreaterThan(0);
+    expect(credible.every((p) => p.site === CREDIBLE_HOST && p.credibility)).toBe(true);
+
+    // A source hunter for each chapter with under-sourced concepts or none at all, shown as tasks.
+    const hunters = run.tasks.filter((t) => t.role === "hunter");
+    expect(hunters.map((h) => [h.title, h.status])).toEqual([
+      ["Ethics", "done"],
+      ["Ethics in practice", "done"],
+      ["Epistemology", "done"],
+    ]);
+    expect(hunters[0]?.pagesKept).toBeGreaterThan(0);
+
+    plan = await json<ResearchPlan>(await send("GET", `/research/${run.id}/plan`));
+    const names = plan.chapters.map((ch) => [ch.title, ch.concepts.map((c) => c.name)]);
+    expect(names).toEqual([
+      // Fundamentals: three unrated sites, one judged credible. Workflow: renamed by the outline,
+      // matched by name, its sources found by the hunter.
+      ["Ethics", ["Ethics fundamentals", "Ethics workflow"]],
+      // A chapter the outline left empty: the hunter found its concepts.
+      [
+        "Ethics in practice",
+        ["Ethics in practice fundamentals", "Ethics in practice workflow", "Ethics in practice pitfalls"],
+      ],
+      ["Epistemology", ["Epistemology fundamentals", "Epistemology workflow"]],
+    ]);
+    const fundamentals = plan.chapters[0]?.concepts[0];
+    expect(new Set(fundamentals?.sources.map((s) => s.site)).size).toBe(3);
+    expect(fundamentals?.sources.some((s) => s.credible)).toBe(true);
+    const workflow = plan.chapters[0]?.concepts[1];
+    expect(new Set(workflow?.sources.map((s) => s.site)).size).toBeGreaterThanOrEqual(3);
+
+    // "Pitfalls" was forgotten by the outline, fitted into its chapter, and has one site only even
+    // after the hunt (only a listicle exists): dropped for too few sources, with its chapter and
+    // concept so the review can keep it anyway. Nothing is "not part of any chapter".
+    expect(plan.dropped.map((d) => [d.name, d.code, d.chapter])).toEqual([
+      ["Ethics pitfalls", "few_sources", 0],
+      ["Epistemology pitfalls", "few_sources", 2],
+    ]);
+    expect(plan.dropped[0]?.concept?.sources.length).toBeGreaterThan(0);
+    expect(plan.dropped[0]?.concept?.sources[0]?.page).toBeTypeOf("number");
+  });
+
+  it("keeps a weakly sourced concept anyway, marked as such in the module and the concept", async () => {
+    const [ethics] = plan.chapters;
+    if (!ethics) throw new Error("plan has chapters");
+    const input: ResearchModuleInput = {
+      chapters: [
+        {
+          title: ethics.title,
+          concepts: [
+            ...ethics.concepts.map((c, i) => ({
+              ref: { chapter: 0, concept: i },
+              name: c.name,
+              known: false,
+            })),
+            { ref: { dropped: 0 }, name: "Ethics pitfalls", known: false },
+          ],
+        },
+      ],
+    };
+    // Only concepts dropped for too few sources can be kept.
+    const bad = structuredClone(input);
+    bad.chapters[0]?.concepts.push({ ref: { dropped: 9 }, name: "Nothing", known: false });
+    expect((await send("POST", `/research/${run.id}/module`, bad)).status).toBe(400);
+
+    const res = await send("POST", `/research/${run.id}/module`, input);
+    expect(res.status).toBe(200);
+    expect(await json<ResearchModuleResult>(res)).toMatchObject({ chapters: 1, concepts: 3 });
+    const module = await json<ModuleDetail>(await send("GET", `/modules/${run.moduleId}`));
+    const terms = module.outline[0]?.terms ?? [];
+    expect(terms.map((t) => [t.label, t.weaklySourced])).toEqual([
+      ["Ethics fundamentals", false],
+      ["Ethics workflow", false],
+      ["Ethics pitfalls", true],
+    ]);
+    expect(terms[2]?.sources.length).toBeGreaterThan(0);
+    expect(terms[2]?.definition).toBeTruthy();
+    const concept = await json<ConceptDetail>(await send("GET", `/concepts/${terms[2]?.conceptId}`));
+    expect(concept.contexts.find((c) => c.moduleId === run.moduleId)?.weaklySourced).toBe(true);
   });
 });

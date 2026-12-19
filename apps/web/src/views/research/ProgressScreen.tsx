@@ -39,6 +39,7 @@ const ICON: Partial<Record<NonNullable<ResearchTaskDto["activityKind"]>, LucideI
   judge: ShieldCheck,
   report: SquarePen,
   write: SquarePen,
+  hunt: Search,
   verify: ShieldCheck,
   done: Check,
   failed: CircleAlert,
@@ -58,6 +59,7 @@ function Phases({ run }: { run: ResearchRunDetail }) {
   const t = useT();
   const researchers = run.tasks.filter((r) => r.role === "researcher");
   const writers = run.tasks.filter((r) => r.role === "writer");
+  const hunters = run.tasks.filter((r) => r.role === "hunter");
   const share = (tasks: ResearchTaskDto[]) =>
     tasks.length
       ? tasks.filter((x) => x.status === "done" || x.status === "failed").length / tasks.length
@@ -77,7 +79,7 @@ function Phases({ run }: { run: ResearchRunDetail }) {
   };
   return (
     <section
-      className="grid grid-cols-2 gap-y-4 rounded-lg border bg-card px-5.5 py-4.5 md:grid-cols-5"
+      className="grid grid-cols-2 gap-y-4 rounded-lg border bg-card px-5.5 py-4.5 md:grid-cols-3 xl:grid-cols-6"
       aria-label={t("research.phases")}
     >
       {RESEARCH_PHASES.map((phase) => {
@@ -91,7 +93,9 @@ function Phases({ run }: { run: ResearchRunDetail }) {
                 ? Math.max(8, share(researchers) * 100)
                 : phase === "concepts"
                   ? Math.max(8, share(writers) * 100)
-                  : 50;
+                  : phase === "hunt"
+                    ? Math.max(8, share(hunters) * 100)
+                    : 50;
         return (
           <div key={phase} className="flex flex-col gap-2 pr-4" data-phase={phase} data-state={state}>
             <div className="relative h-1 overflow-hidden rounded-[2px] bg-border">
@@ -124,6 +128,7 @@ function useActivityText() {
     if (task.role === "lead") {
       if (kind === "wait") return t("research.lead.wait", { count: Number(detail) || 0 });
       if (kind === "write") return t("research.lead.write", { count: Number(detail) || 0 });
+      if (kind === "hunt") return t("research.lead.hunt", { count: Number(detail) || 0 });
       if (kind === "plan" || kind === "merge" || kind === "verify" || kind === "done")
         return t(`research.lead.${kind}`);
       return t("research.lead.start");
@@ -146,9 +151,11 @@ function useActivityText() {
       case "done":
         return task.role === "researcher"
           ? t("research.activity.researcherDone", { concepts: Number(detail) || 0, kept: task.pagesKept })
-          : task.role === "verifier"
-            ? t("research.activity.checked", { count: Number(detail) || 0 })
-            : t("research.activity.done", { count: Number(detail) || 0 });
+          : task.role === "hunter"
+            ? t("research.activity.hunterDone", { concepts: Number(detail) || 0, kept: task.pagesKept })
+            : task.role === "verifier"
+              ? t("research.activity.checked", { count: Number(detail) || 0 })
+              : t("research.activity.done", { count: Number(detail) || 0 });
       default:
         return t("research.activity.queued", { parallel: PARALLEL });
     }
@@ -199,7 +206,7 @@ function AgentCard({ task, live }: { task: ResearchTaskDto; live: boolean }) {
           {task.activityUrl.replace(/^https?:\/\//, "")}
         </span>
       )}
-      {task.role === "researcher" && (
+      {(task.role === "researcher" || task.role === "hunter") && (
         <div className="flex items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1">
             {task.trail.map((p, i) => (
@@ -400,6 +407,7 @@ export function ProgressScreen({ run }: { run: ResearchRunDetail }) {
   const t = useT();
   const live = isActive(run);
   const researchers = run.tasks.filter((x) => x.role === "researcher");
+  const hunters = run.tasks.filter((x) => x.role === "hunter");
   const later = [
     ...run.tasks.filter((x) => x.role === "writer"),
     ...run.tasks.filter((x) => x.role === "verifier"),
@@ -429,6 +437,18 @@ export function ProgressScreen({ run }: { run: ResearchRunDetail }) {
               </h2>
               <div className="grid gap-3 md:grid-cols-2">
                 {later.map((task) => (
+                  <AgentCard key={task.id} task={task} live={live} />
+                ))}
+              </div>
+            </>
+          )}
+          {hunters.length > 0 && (
+            <>
+              <h2 className="mt-2 type-label tracking-[.02em] text-muted-foreground uppercase">
+                {t("research.huntersTitle")}
+              </h2>
+              <div className="grid gap-3 md:grid-cols-2" data-testid="research-hunters">
+                {hunters.map((task) => (
                   <AgentCard key={task.id} task={task} live={live} />
                 ))}
               </div>

@@ -203,6 +203,7 @@ export async function conceptDetail(ctx: DataContext, id: string, now = new Date
           .map((s) => sources.get(s))
           .filter((s): s is ConceptSource => Boolean(s))
           .map((s) => ({ ...s, quote: sourceQuotes(c.sourceQuotes).get(s.sectionId) ?? null })),
+        weaklySourced: c.weaklySourced,
         cards: moduleCards.length,
         retention: retention(
           moduleCards.flatMap((card) => card.replayed.recalls.filter((r) => r.at >= monthAgo)),

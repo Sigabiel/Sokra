@@ -1,5 +1,6 @@
 /**
- * Runs research runs in the background of a workspace: plan → explore → outline → concepts → check.
+ * Runs research runs in the background of a workspace: plan → explore → outline → concepts → hunt →
+ * check.
  * Every step stores its result before the next starts, so a run continues after a restart from the
  * last finished step (agents that were cut off start over). Closing the browser does not matter: the
  * progress view only reads what is stored here.
@@ -8,27 +9,33 @@ import type {
   ResearchActivityKind,
   ResearchBrief,
   ResearchConcept,
+  ResearchDropped,
+  ResearchPhase,
   ResearchPlan,
   ResearchSource,
+  SourceTrust,
 } from "@sokra/shared";
 import type { AiContext } from "../ai/run.ts";
 import type { Prisma } from "../generated/prisma/client.ts";
 import { normalUrl } from "../web/save.ts";
-import { webTools } from "../web/tools.ts";
+import { type WebTools, webTools } from "../web/tools.ts";
 import {
   type CheckedSource,
+  type HuntTarget,
   mergeOutline,
   planTopics,
   type ResearcherResult,
   type ResearchOutline,
   type ResearchTopic,
   runResearcher,
+  topicCount,
   verifyChapter,
   type WrittenConcept,
   writeChapter,
 } from "./agents.ts";
-import { readBrief } from "./brief.ts";
+import { estimatedChapters, readBrief } from "./brief.ts";
 import { BudgetExceeded, RunLedger } from "./calls.ts";
+import { type Candidate, sameName } from "./match.ts";
 
 /** Researchers and writers at once. */
 export const PARALLEL = 4;
@@ -172,6 +179,98 @@ export class ResearchRunner {
     });
   }
 
+  /**
+   * One researcher or source hunter: its own fresh context, its pages recorded as they are judged.
+   * Returns its result; the caller stores it.
+   */
+  private async explorer(
+    runId: string,
+    task: { id: string; title: string; input: unknown },
+    shared: {
+      moduleId: string;
+      brief: ResearchBrief;
+      web: WebTools;
+      kept: Map<string, string>;
+      ledger: RunLedger;
+      hunt?: HuntTarget;
+    },
+  ): Promise<ResearcherResult> {
+    const { db } = this.ctx;
+    await db.researchTask.update({
+      where: { id: task.id },
+      data: { status: "running", startedAt: new Date(), pagesRead: 0, pagesKept: 0 },
+    });
+    const topic: ResearchTopic = shared.hunt
+      ? { title: task.title, questions: [], outOfScope: [] }
+      : (task.input as ResearchTopic);
+    return runResearcher(
+      this.ctx,
+      shared.ledger,
+      {
+        taskId: task.id,
+        moduleId: shared.moduleId,
+        brief: shared.brief,
+        topic,
+        web: shared.web,
+        keptElsewhere: shared.kept,
+        lowBudget: shared.ledger.remainingShare < LOW_BUDGET,
+        hunt: shared.hunt,
+      },
+      {
+        activity: (kind, detail, url) => this.activity(task.id, kind, detail, url ?? null),
+        read: async () => {
+          await db.researchTask.update({ where: { id: task.id }, data: { pagesRead: { increment: 1 } } });
+        },
+        judged: async (page) => {
+          await db.researchPage.create({
+            data: {
+              runId,
+              taskId: task.id,
+              url: page.url,
+              site: new URL(page.url).hostname.replace(/^www\./, ""),
+              title: page.title.slice(0, 300),
+              kept: page.kept,
+              trust: page.trust,
+              reason: page.reason,
+              credible: page.credible,
+              credibility: page.credibility,
+              documentId: page.documentId,
+            },
+          });
+          if (page.kept)
+            await db.researchTask.update({
+              where: { id: task.id },
+              data: { pagesKept: { increment: 1 } },
+            });
+        },
+      },
+    );
+  }
+
+  private async keptPages(runId: string) {
+    const kept = new Map<string, string>();
+    for (const page of await this.ctx.db.researchPage.findMany({ where: { runId, kept: true } }))
+      if (page.documentId) kept.set(normalUrl(page.url), page.documentId);
+    return kept;
+  }
+
+  /** Site, trust and the researcher's credibility verdict of saved pages, for the source rule. */
+  private async sourceFacts(runId: string, documentIds: string[]) {
+    const ids = [...new Set(documentIds)];
+    const [docs, credible] = await Promise.all([
+      this.ctx.db.document.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, url: true, site: true, title: true, trust: true },
+      }),
+      this.ctx.db.researchPage.findMany({
+        where: { runId, documentId: { in: ids }, credible: true },
+        select: { documentId: true },
+      }),
+    ]);
+    const credibleIds = new Set(credible.map((p) => p.documentId));
+    return new Map(docs.map((d) => [d.id, { ...d, credible: credibleIds.has(d.id) }]));
+  }
+
   private async phases(
     runId: string,
     moduleId: string,
@@ -183,10 +282,9 @@ export class ResearchRunner {
     const ctx = this.ctx;
     const lead = await this.lead(runId);
     await db.researchTask.update({ where: { id: lead.id }, data: { status: "running" } });
-    const phase = (p: "plan" | "explore" | "outline" | "concepts" | "check") =>
-      db.researchRun.update({ where: { id: runId }, data: { phase: p } });
+    const phase = (p: ResearchPhase) => db.researchRun.update({ where: { id: runId }, data: { phase: p } });
 
-    // Plan: topics, one researcher each.
+    // Plan: topics, one researcher each, about one per expected chapter.
     let researchers = await db.researchTask.findMany({
       where: { runId, role: "researcher" },
       orderBy: { position: "asc" },
@@ -194,7 +292,8 @@ export class ResearchRunner {
     if (researchers.length === 0) {
       await phase("plan");
       await this.activity(lead.id, "plan");
-      const topics = await planTopics(ctx, ledger, lead.id, brief);
+      const count = topicCount(estimatedChapters(brief));
+      const topics = await planTopics(ctx, ledger, lead.id, brief, count);
       await db.researchTask.createMany({
         data: topics.map((t, i) => ({
           runId,
@@ -213,10 +312,9 @@ export class ResearchRunner {
 
     // Explore: researchers with fresh contexts, a few at once.
     await phase("explore");
-    const kept = new Map<string, string>();
-    for (const page of await db.researchPage.findMany({ where: { runId, kept: true } }))
-      if (page.documentId) kept.set(normalUrl(page.url), page.documentId);
+    const kept = await this.keptPages(runId);
     const web = webTools(ctx);
+    const shared = { moduleId, brief, web, kept, ledger };
     const open = researchers.filter((r) => r.status !== "done");
     const waiting = async () => {
       const left = await db.researchTask.count({
@@ -227,49 +325,8 @@ export class ResearchRunner {
     await waiting();
     await pool(open, PARALLEL, async (task) => {
       signal.throwIfAborted();
-      await db.researchTask.update({
-        where: { id: task.id },
-        data: { status: "running", startedAt: new Date(), pagesRead: 0, pagesKept: 0 },
-      });
       try {
-        const result = await runResearcher(
-          ctx,
-          ledger,
-          {
-            taskId: task.id,
-            moduleId,
-            brief,
-            topic: task.input as unknown as ResearchTopic,
-            web,
-            keptElsewhere: kept,
-          },
-          {
-            activity: (kind, detail, url) => this.activity(task.id, kind, detail, url ?? null),
-            read: async () => {
-              await db.researchTask.update({ where: { id: task.id }, data: { pagesRead: { increment: 1 } } });
-            },
-            judged: async (page) => {
-              await db.researchPage.create({
-                data: {
-                  runId,
-                  taskId: task.id,
-                  url: page.url,
-                  site: new URL(page.url).hostname.replace(/^www\./, ""),
-                  title: page.title.slice(0, 300),
-                  kept: page.kept,
-                  trust: page.trust,
-                  reason: page.reason,
-                  documentId: page.documentId,
-                },
-              });
-              if (page.kept)
-                await db.researchTask.update({
-                  where: { id: task.id },
-                  data: { pagesKept: { increment: 1 } },
-                });
-            },
-          },
-        );
+        const result = await this.explorer(runId, task, shared);
         await db.researchTask.update({
           where: { id: task.id },
           data: {
@@ -303,42 +360,35 @@ export class ResearchRunner {
       result: t.result as unknown as ResearcherResult,
     }));
 
+    // Candidates from all researchers, the same concept once, with stable ids for the outline.
+    const candidates = candidatesOf(results);
+    const byId = new Map(candidates.map((c) => [c.id, c]));
+
     // Outline: the lead merges the results into chapters (stored on the lead task).
-    let outline = (await db.researchTask.findUniqueOrThrow({ where: { id: lead.id } }))
-      .result as unknown as ResearchOutline | null;
+    const stored = (await db.researchTask.findUniqueOrThrow({ where: { id: lead.id } })).result;
+    let outline: ResearchOutline | null = isOutline(stored) ? stored : null;
     if (!outline) {
       await phase("outline");
       await this.activity(lead.id, "merge");
-      outline = await mergeOutline(ctx, ledger, lead.id, brief, results);
+      outline = await mergeOutline(
+        ctx,
+        ledger,
+        lead.id,
+        brief,
+        results.map((r) => ({ topic: r.topic, summary: r.result.summary, subtopics: r.result.subtopics })),
+        candidates,
+      );
       await db.researchTask.update({ where: { id: lead.id }, data: { result: json(outline) } });
     }
-
-    // Candidates by name, from all researchers.
-    const candidates = new Map<string, ResearcherResult["concepts"][number]>();
-    for (const r of results)
-      for (const c of r.result.concepts) {
-        const key = c.name.toLowerCase();
-        const prev = candidates.get(key);
-        candidates.set(key, prev ? { ...prev, sources: [...prev.sources, ...c.sources] } : c);
-      }
-    const dropped: ResearchPlan["dropped"] = [...outline.dropped];
-    const assigned = new Set<string>();
+    const dropped: ResearchDropped[] = outline.dropped.flatMap((d) => {
+      const c = byId.get(d.id);
+      return c ? [{ name: c.name, code: d.code, reason: d.reason }] : [];
+    });
     const chapters = outline.chapters.map((ch) => ({
-      ...ch,
-      candidates: ch.concepts
-        .map((name) => candidates.get(name.toLowerCase()))
-        .filter((c): c is NonNullable<typeof c> => {
-          if (!c || assigned.has(c.name.toLowerCase())) return false;
-          assigned.add(c.name.toLowerCase());
-          return true;
-        }),
+      title: ch.title,
+      summary: ch.summary,
+      candidates: ch.candidateIds.map((id) => byId.get(id)).filter((c): c is ResearchCandidate => !!c),
     }));
-    for (const c of candidates.values())
-      if (
-        !assigned.has(c.name.toLowerCase()) &&
-        !dropped.some((d) => d.name.toLowerCase() === c.name.toLowerCase())
-      )
-        dropped.push({ name: c.name, reason: "not part of any chapter" });
     const allNames = chapters.flatMap((c) => c.candidates.map((x) => x.name));
 
     // Concepts: a writer per chapter.
@@ -398,12 +448,141 @@ export class ResearchRunner {
       },
     );
     signal.throwIfAborted();
+    // A writer may cite fewer sources than its candidate had: the candidate's checked sources stay.
     const writtenByChapter = new Map<number, WrittenConcept[]>();
-    for (const w of await db.researchTask.findMany({ where: { runId, role: "writer" } }))
+    for (const w of await db.researchTask.findMany({ where: { runId, role: "writer" } })) {
+      const index = (w.input as { index: number }).index;
+      const written = (w.result as unknown as WrittenConcept[]) ?? [];
       writtenByChapter.set(
-        (w.input as { index: number }).index,
-        (w.result as unknown as WrittenConcept[]) ?? [],
+        index,
+        written.map((c) => {
+          const candidate = chapters[index]?.candidates.find((x) => sameName(x.name, c.name));
+          return candidate ? { ...c, sources: mergeSources(c.sources, candidate.sources) } : c;
+        }),
       );
+    }
+
+    // Hunt: before a concept is dropped for too few sources, a source hunter per chapter looks for
+    // more (also for chapters left without concepts). Skipped when the budget is nearly used up.
+    await phase("hunt");
+    let hunters = await db.researchTask.findMany({
+      where: { runId, role: "hunter" },
+      orderBy: { position: "asc" },
+    });
+    if (hunters.length === 0 && ledger.remainingShare >= LOW_BUDGET / 2) {
+      const facts = await this.sourceFacts(
+        runId,
+        [...writtenByChapter.values()].flatMap((w) => w.flatMap((c) => c.sources.map((s) => s.documentId))),
+      );
+      const needs = chapters.flatMap((ch, index) => {
+        const written = writtenByChapter.get(index) ?? [];
+        const weak = written.filter((c) => !enoughSources(factsOf(c.sources, facts)));
+        if (written.length > 0 && weak.length === 0) return [];
+        const targets: HuntTarget["concepts"] = (
+          written.length ? weak : ch.candidates.map((c) => ({ ...c, shortDefinition: c.definition }))
+        ).map((c) => ({
+          name: c.name,
+          definition: c.shortDefinition,
+          sites: [...new Set(factsOf(c.sources, facts).map((s) => s.site))],
+        }));
+        return [{ index, title: ch.title, targets }];
+      });
+      if (needs.length) {
+        await db.researchTask.createMany({
+          data: needs.map((n, i) => ({
+            runId,
+            role: "hunter" as const,
+            position: i + 1,
+            title: n.title,
+            input: json({ index: n.index, targets: n.targets }),
+            activityKind: "queued",
+          })),
+        });
+        hunters = await db.researchTask.findMany({
+          where: { runId, role: "hunter" },
+          orderBy: { position: "asc" },
+        });
+      }
+    }
+    const hunting = async () => {
+      const left = await db.researchTask.count({
+        where: { runId, role: "hunter", status: { in: ["queued", "running"] } },
+      });
+      await this.activity(lead.id, "hunt", String(left));
+    };
+    await hunting();
+    const huntKept = await this.keptPages(runId);
+    await pool(
+      hunters.filter((h) => h.status !== "done" && h.status !== "failed"),
+      PARALLEL,
+      async (task) => {
+        signal.throwIfAborted();
+        const input = task.input as { index: number; targets: HuntTarget["concepts"] };
+        const chapter = chapters[input.index];
+        if (!chapter) return;
+        try {
+          const found = await this.explorer(runId, task, {
+            ...shared,
+            kept: huntKept,
+            hunt: { chapter, concepts: input.targets },
+          });
+          // A chapter without written concepts gets the hunter's concepts written up.
+          const fresh = (writtenByChapter.get(input.index) ?? []).length ? [] : found.concepts;
+          const written = fresh.length
+            ? await writeChapter(ctx, ledger, {
+                taskId: task.id,
+                moduleId,
+                brief,
+                chapter,
+                candidates: fresh,
+                allNames,
+              })
+            : [];
+          const result: HuntResult = {
+            found: found.concepts,
+            written: written.map((c) => {
+              const candidate = fresh.find((x) => sameName(x.name, c.name));
+              return candidate ? { ...c, sources: mergeSources(c.sources, candidate.sources) } : c;
+            }),
+          };
+          await db.researchTask.update({
+            where: { id: task.id },
+            data: {
+              status: "done",
+              result: json(result),
+              finishedAt: new Date(),
+              activityKind: "done",
+              activity: String(found.concepts.length),
+              activityUrl: null,
+            },
+          });
+        } catch (error) {
+          if (signal.aborted || error instanceof BudgetExceeded) throw error;
+          console.warn(`[research] hunter ${task.title} failed: ${String(error).slice(0, 300)}`);
+          await db.researchTask.update({
+            where: { id: task.id },
+            data: { status: "failed", finishedAt: new Date(), activityKind: "failed", activity: null },
+          });
+        }
+        await hunting();
+      },
+    );
+    signal.throwIfAborted();
+    for (const h of await db.researchTask.findMany({
+      where: { runId, role: "hunter", status: "done" },
+      orderBy: { position: "asc" },
+    })) {
+      const index = (h.input as { index: number }).index;
+      const result = h.result as unknown as HuntResult | null;
+      if (!result) continue;
+      const list = writtenByChapter.get(index) ?? [];
+      for (const f of result.found) {
+        const target = list.find((c) => sameName(c.name, f.name));
+        if (target) target.sources = mergeSources(target.sources, f.sources);
+      }
+      for (const w of result.written) if (!list.some((c) => sameName(c.name, w.name))) list.push(w);
+      writtenByChapter.set(index, list);
+    }
 
     // Check: a verifier, one fresh call per chapter.
     await phase("check");
@@ -442,7 +621,7 @@ export class ResearchRunner {
     }
 
     // The plan: checked concepts with enough reliable sources.
-    const plan = await this.buildPlan(brief, chapters, writtenByChapter, verdicts, dropped);
+    const plan = await this.buildPlan(runId, brief, chapters, writtenByChapter, verdicts, dropped);
     await db.researchRun.update({ where: { id: runId }, data: { plan: json(plan) } });
     await db.researchTask.update({
       where: { id: lead.id },
@@ -451,53 +630,31 @@ export class ResearchRunner {
   }
 
   private async buildPlan(
+    runId: string,
     brief: ResearchBrief,
     chapters: { title: string; summary: string }[],
     written: Map<number, WrittenConcept[]>,
     verdicts: Record<string, Awaited<ReturnType<typeof verifyChapter>>>,
-    dropped: ResearchPlan["dropped"],
+    dropped: ResearchDropped[],
   ): Promise<ResearchPlan> {
-    const docIds = [...written.values()].flatMap((w) => w.flatMap((c) => c.sources.map((s) => s.documentId)));
-    const docs = await this.ctx.db.document.findMany({
-      where: { id: { in: [...new Set(docIds)] } },
-      select: { id: true, url: true, site: true, title: true, trust: true },
-    });
-    const docById = new Map(docs.map((d) => [d.id, d]));
-    const known = new Set(brief.known.map((k) => k.toLowerCase()));
-    const toSource = (s: CheckedSource): ResearchSource | null => {
-      const d = docById.get(s.documentId);
-      return d
-        ? {
-            sectionId: s.sectionId,
-            documentId: d.id,
-            url: d.url ?? "",
-            site: d.site ?? "",
-            title: d.title,
-            trust: d.trust,
-            quote: s.quote,
-          }
-        : null;
-    };
+    const facts = await this.sourceFacts(
+      runId,
+      [...written.values()].flatMap((w) => w.flatMap((c) => c.sources.map((s) => s.documentId))),
+    );
+    const isKnown = (name: string) => brief.known.some((k) => sameName(k, name));
     return {
       known: brief.known,
       dropped,
       chapters: chapters.map((ch, i) => {
         const concepts: ResearchConcept[] = [];
         for (const c of written.get(i) ?? []) {
-          const verdict = verdicts[i]?.find((v) => v.name.toLowerCase() === c.name.toLowerCase());
+          const verdict = verdicts[i]?.find((v) => sameName(v.name, c.name));
           if (verdict?.verdict === "drop") {
-            dropped.push({ name: c.name, reason: verdict.reason ?? "not supported by its sources" });
+            dropped.push({ name: c.name, code: "failed_check", reason: verdict.reason ?? null });
             continue;
           }
-          const sources = c.sources.map(toSource).filter((s): s is ResearchSource => s !== null);
-          if (!enoughSources(sources)) {
-            dropped.push({
-              name: c.name,
-              reason: "fewer than one primary or two independent reference sources",
-            });
-            continue;
-          }
-          concepts.push({
+          const sources = factsOf(c.sources, facts);
+          const concept: ResearchConcept = {
             name: c.name,
             shortDefinition:
               verdict?.verdict === "rewrite" && verdict.shortDefinition
@@ -507,10 +664,16 @@ export class ResearchRunner {
               verdict?.verdict === "rewrite" && verdict.definitionInContext
                 ? verdict.definitionInContext
                 : c.definitionInContext,
-            known: known.has(c.name.toLowerCase()),
+            known: isKnown(c.name),
             relations: c.relations,
             sources,
-          });
+          };
+          if (!enoughSources(sources)) {
+            // Kept in the plan, so the review can show its sources and offer "Keep anyway".
+            dropped.push({ name: c.name, code: "few_sources", reason: null, chapter: i, concept });
+            continue;
+          }
+          concepts.push(concept);
         }
         return { title: ch.title, summary: ch.summary, concepts };
       }),
@@ -518,8 +681,90 @@ export class ResearchRunner {
   }
 }
 
-/** One primary source, or two reference (or unrated but kept) sources from different sites. */
-export function enoughSources(sources: ResearchSource[]): boolean {
+/** Low on budget below this share: researchers report sooner, and below half of it nobody hunts. */
+const LOW_BUDGET = 0.25;
+
+/** A candidate concept for the outline: merged across researchers, with a stable id. */
+type ResearchCandidate = Candidate & { sources: CheckedSource[] };
+
+/** What a source hunter found: more sources for named concepts, and concepts for an empty chapter. */
+interface HuntResult {
+  found: ResearcherResult["concepts"];
+  written: WrittenConcept[];
+}
+
+/** The researchers' concepts, the same name once (tolerantly), numbered c1, c2, … in report order. */
+export function candidatesOf(results: { topic: string; result: ResearcherResult }[]): ResearchCandidate[] {
+  const out: ResearchCandidate[] = [];
+  for (const r of results)
+    for (const c of r.result.concepts) {
+      const prev = out.find((x) => sameName(x.name, c.name));
+      if (prev) prev.sources = mergeSources(prev.sources, c.sources);
+      else
+        out.push({
+          id: `c${out.length + 1}`,
+          name: c.name,
+          definition: c.definition,
+          topic: r.topic,
+          sources: c.sources,
+        });
+    }
+  return out;
+}
+
+function mergeSources(a: CheckedSource[], b: CheckedSource[]): CheckedSource[] {
+  const out = [...a];
+  for (const s of b) if (!out.some((o) => o.sectionId === s.sectionId)) out.push(s);
+  return out;
+}
+
+function factsOf(
+  sources: CheckedSource[],
+  facts: Map<
+    string,
+    {
+      id: string;
+      url: string | null;
+      site: string | null;
+      title: string;
+      trust: SourceTrust | null;
+      credible: boolean;
+    }
+  >,
+): ResearchSource[] {
+  return sources.flatMap((s) => {
+    const d = facts.get(s.documentId);
+    return d
+      ? [
+          {
+            sectionId: s.sectionId,
+            documentId: d.id,
+            url: d.url ?? "",
+            site: d.site ?? "",
+            title: d.title,
+            trust: d.trust,
+            ...(d.credible && { credible: true }),
+            quote: s.quote,
+          },
+        ]
+      : [];
+  });
+}
+
+function isOutline(value: unknown): value is ResearchOutline {
+  const chapters = (value as ResearchOutline | null)?.chapters;
+  return Array.isArray(chapters) && chapters.every((c) => Array.isArray(c.candidateIds));
+}
+
+/**
+ * The source rule: one primary source, or reference sources from two different sites, or sources
+ * from three different sites of which at least one is a reference source or a page the researcher
+ * judged credible (named expert author or institution). Quotes are always checked in code first.
+ */
+export function enoughSources(sources: Pick<ResearchSource, "site" | "trust" | "credible">[]): boolean {
   if (sources.some((s) => s.trust === "primary")) return true;
-  return new Set(sources.map((s) => s.site)).size >= 2;
+  const referenceSites = new Set(sources.filter((s) => s.trust === "reference").map((s) => s.site));
+  if (referenceSites.size >= 2) return true;
+  const sites = new Set(sources.map((s) => s.site));
+  return sites.size >= 3 && sources.some((s) => s.trust === "reference" || s.credible === true);
 }

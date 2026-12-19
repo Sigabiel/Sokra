@@ -64,6 +64,8 @@ export interface ModuleTermDto {
   definition: string | null;
   notation: string | null;
   sources: TermSource[];
+  /** Research modules: kept by the learner although its sources did not meet the source rule. */
+  weaklySourced: boolean;
 }
 
 export interface ExtractionStatus {
@@ -707,6 +709,8 @@ export interface ConceptContextDto {
   /** Where the concept sits in the module outline. */
   terms: { id: string; label: string; chapter: string }[];
   sources: ConceptSource[];
+  /** Research modules: kept by the learner although its sources did not meet the source rule. */
+  weaklySourced: boolean;
   cards: number;
   /** Share of recalls in the last 30 days that were not "again"; null without reviews. */
   retention: number | null;
@@ -885,13 +889,15 @@ export interface ResearchEstimate {
 }
 
 export type ResearchStatus = "interview" | "queued" | "running" | "done" | "failed" | "stopped";
-export const RESEARCH_PHASES = ["plan", "explore", "outline", "concepts", "check"] as const;
+export const RESEARCH_PHASES = ["plan", "explore", "outline", "concepts", "hunt", "check"] as const;
 export type ResearchPhase = (typeof RESEARCH_PHASES)[number];
-export type ResearchRole = "lead" | "researcher" | "writer" | "verifier";
+/** A hunter looks for more sources for the under-sourced concepts of one chapter. */
+export type ResearchRole = "lead" | "researcher" | "writer" | "hunter" | "verifier";
 export type ResearchTaskStatus = "queued" | "running" | "done" | "failed";
 /**
  * What an agent is doing; the progress view words it (with `activity` as the detail: a query, a page
- * title, a count). Researchers: search, read, judge, report, done. Lead: plan, wait, merge, write, verify.
+ * title, a count). Researchers and hunters: search, read, judge, report, done. Lead: plan, wait, merge,
+ * write, hunt, verify.
  */
 export type ResearchActivityKind =
   | "queued"
@@ -903,6 +909,7 @@ export type ResearchActivityKind =
   | "wait"
   | "merge"
   | "write"
+  | "hunt"
   | "verify"
   | "done"
   | "failed";
@@ -1006,6 +1013,8 @@ export interface ResearchSource {
   site: string;
   title: string;
   trust: SourceTrust | null;
+  /** The researcher judged the (unrated) page credible: a named author or institution stands behind it. */
+  credible?: boolean;
   quote: string;
   /** The part of the saved page the section is (filled in when the plan is served). */
   page?: number;
@@ -1027,11 +1036,30 @@ export interface ResearchChapter {
   concepts: ResearchConcept[];
 }
 
+/**
+ * Why a concept was left out: out of scope by the brief (later modules), merged into another
+ * concept, failed the verifier's check, or too few reliable sources (see the source rule in
+ * docs/architecture.md). The review words the code; `reason` keeps the model's own words as detail.
+ */
+export const RESEARCH_DROP_CODES = ["out_of_scope", "duplicate", "failed_check", "few_sources"] as const;
+export type ResearchDropCode = (typeof RESEARCH_DROP_CODES)[number];
+
+export interface ResearchDropped {
+  name: string;
+  /** Missing in plans written before codes existed; `reason` is then the whole explanation. */
+  code?: ResearchDropCode;
+  /** Free-text detail (often the model's words). */
+  reason?: string | null;
+  /** Only `few_sources`: the written concept and the chapter it belonged to, for "Keep anyway". */
+  chapter?: number;
+  concept?: ResearchConcept;
+}
+
 /** What a finished run proposes; reviewed and turned into the module in the next step. */
 export interface ResearchPlan {
   chapters: ResearchChapter[];
-  /** Concepts left out, with the reason (no reliable source, out of scope, failed the check). */
-  dropped: { name: string; reason: string }[];
+  /** Concepts left out, with the reason (out of scope, failed the check, too few reliable sources). */
+  dropped: ResearchDropped[];
   /** Known concepts from the brief. */
   known: string[];
 }
@@ -1044,9 +1072,15 @@ export interface ResearchPlan {
 export interface ResearchModuleInput {
   chapters: {
     title: string;
-    concepts: { ref: { chapter: number; concept: number } | null; name: string; known: boolean }[];
+    concepts: { ref: ResearchConceptRef | null; name: string; known: boolean }[];
   }[];
 }
+
+/**
+ * A concept of the stored plan: in a chapter, or among the dropped ones the learner keeps anyway
+ * (only those dropped for too few sources; they are marked weakly sourced in the module).
+ */
+export type ResearchConceptRef = { chapter: number; concept: number } | { dropped: number };
 
 export interface ResearchModuleResult {
   moduleId: string;

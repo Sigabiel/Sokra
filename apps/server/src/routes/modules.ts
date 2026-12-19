@@ -102,6 +102,7 @@ type TermRow = {
       notation: string | null;
       sourceSectionIds: unknown;
       sourceQuotes: unknown;
+      weaklySourced: boolean;
     }[];
   } | null;
 };
@@ -153,6 +154,7 @@ function buildOutline(
       definition: context?.definitionInContext || term.concept?.shortDefinition || null,
       notation: context?.notation ?? null,
       sources: pick(sourceIds(term, moduleId), sourceQuotes(context?.sourceQuotes)),
+      weaklySourced: context?.weaklySourced ?? false,
     });
   }
   const roots: OutlineNodeDto[] = [];
@@ -191,6 +193,7 @@ const moduleInclude = {
                   notation: true,
                   sourceSectionIds: true,
                   sourceQuotes: true,
+                  weaklySourced: true,
                 },
               },
             },

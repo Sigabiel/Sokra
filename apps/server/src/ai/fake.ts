@@ -66,12 +66,37 @@ const SITES = [
   { host: "top10-listicles.example.com", name: "10 things you MUST know" },
 ];
 
+/**
+ * Humanities topics (philosophy, ethics, epistemology, logic) get pages from sites no trust list
+ * knows, as real humanities searches do: a seminar handouts site, an essay blog and a lexicon the
+ * researcher judges credible, plus a listicle. Searches for "… pitfalls" find only the listicle, so
+ * those concepts stay under-sourced even after the source hunt.
+ */
+export const HUMANITIES = /\b(philosoph|ethic|epistem|logic)/i;
+const HUMANITIES_SITES = [
+  { host: "philo-seminar.example.net", name: "Seminar handouts" },
+  { host: "thinkers.example.org", name: "Thinkers blog" },
+  { host: "lexicon.example.info", name: "Philosophy lexicon" },
+  { host: "top10-listicles.example.com", name: "10 things you MUST know" },
+];
+/** The fake researcher judges pages of this site credible (an edited lexicon). */
+export const CREDIBLE_HOST = "lexicon.example.info";
+
+function sitesFor(query: string) {
+  if (!HUMANITIES.test(query)) return SITES;
+  if (/pitfall/i.test(query)) return HUMANITIES_SITES.filter((s) => s.host.includes("listicle"));
+  return HUMANITIES_SITES;
+}
+
+/** "Ethics workflow" → "Ethics": a page found for a concept is about its subject. */
+const subjectOf = (s: string) => s.replace(/ (fundamentals|workflow|pitfalls)$/i, "");
+
 export function fakeWeb(delayMs = 0): WebTools {
   return {
     ready: () => true,
     async search(query) {
       await sleep(delayMs);
-      return SITES.map((site) => ({
+      return sitesFor(query).map((site) => ({
         url: `https://${site.host}/${slug(query)}`,
         title: `${unslug(slug(query))} · ${site.name}`,
         content: `What ${query} is and how it works.`,
@@ -80,9 +105,12 @@ export function fakeWeb(delayMs = 0): WebTools {
     async read(url) {
       await sleep(delayMs);
       const u = new URL(url);
-      const subject = unslug(u.pathname.replace(/^\//, "") || "page");
-      const site = SITES.find((s) => s.host === u.hostname)?.name ?? u.hostname;
-      const sections = fakeConcepts(subject).map(
+      const named = unslug(u.pathname.replace(/^\//, "") || "page");
+      const subject = subjectOf(named);
+      const site = [...SITES, ...HUMANITIES_SITES].find((s) => s.host === u.hostname)?.name ?? u.hostname;
+      // A page found for one concept ("Ethics workflow") explains only that concept.
+      const concepts = fakeConcepts(subject).filter((c) => named === subject || c === named);
+      const sections = concepts.map(
         (concept) =>
           `## ${concept}\n\n${fakeClaim(concept, subject)}. ${"This made-up section stands in for a real page in fake mode: it explains the idea step by step, names the parts involved, and shows where it is used in practice. ".repeat(4)}`,
       );
@@ -201,6 +229,7 @@ function script(options: LanguageModelV4CallOptions): Reply {
   if (system.includes("research interviewer")) return interview(system, user, last?.role === "tool");
   if (system.includes("Split the brief below into")) return planReply(user.join("\n"));
   if (system.includes("You are a researcher for Sokra")) return researcher(options.prompt, user.join("\n"));
+  if (system.includes("You hunt for sources for Sokra")) return hunter(options.prompt, user.join("\n"));
   if (system.includes("Merge their results into the module's outline")) return outlineReply(user.join("\n"));
   if (system.includes("You write the concepts of one chapter")) return writerReply(user.join("\n"));
   if (system.includes("You check the concepts of one chapter")) return verifierReply(user.join("\n"));
@@ -320,36 +349,17 @@ function researcher(prompt: LanguageModelV4Prompt, task: string): Reply {
   const results = toolResults(prompt);
   const last = results.at(-1)?.name;
   if (!last) return { calls: [{ name: "web_search", input: { query: topic } }] };
-  if (last === "web_search") {
-    const hits = (results.at(-1)?.value as { url: string }[]) ?? [];
-    return { calls: hits.slice(0, 3).map((h) => ({ name: "read_page", input: { url: h.url } })) };
-  }
-  if (last === "read_page") {
-    const reads = results.filter((r) => r.name === "read_page").map((r) => r.value as { url?: string });
-    return {
-      calls: reads
-        .filter((r) => r.url)
-        .map((r) => {
-          const farm = (r.url ?? "").includes("listicle");
-          return {
-            name: "judge_page",
-            input: {
-              url: r.url,
-              keep: !farm,
-              reason: farm ? "listicle without primary sources" : "course notes",
-            },
-          };
-        }),
-    };
-  }
-  // Judged: report the concepts, each cited from every kept page that explains it.
-  const kept = results
-    .filter((r) => r.name === "judge_page" && typeof r.value === "object" && r.value !== null)
-    .map((r) => r.value as { sections: { section_id: string; title: string }[] });
-  const concepts = fakeConcepts(topic).map((name) => ({
+  const step = readAndJudge(results);
+  if (step) return step;
+  // Judged: report the concepts, each cited from every kept page that explains it. Humanities pages
+  // are unrated: only the fundamentals are cited from all three sites; the rest from one site only,
+  // so they need the source hunter.
+  const kept = keptPages(results);
+  const humanities = HUMANITIES.test(task);
+  const concepts = fakeConcepts(topic).map((name, i) => ({
     name,
     definition: `${fakeClaim(name, topic)}.`,
-    sources: kept.flatMap((k) =>
+    sources: (humanities && i > 0 ? kept.slice(0, 1) : kept).flatMap((k) =>
       k.sections
         .filter((s) => s.title === name)
         .map((s) => ({ section_id: s.section_id, quote: fakeClaim(name, topic) })),
@@ -365,14 +375,111 @@ function researcher(prompt: LanguageModelV4Prompt, task: string): Reply {
   };
 }
 
+/** Reads every search hit, then judges what it read (the listicle rejected). Null once judged. */
+function readAndJudge(results: { name: string; value: unknown }[]): Reply | null {
+  const last = results.at(-1)?.name;
+  if (last === "web_search") {
+    const urls = results
+      .filter((r) => r.name === "web_search" && Array.isArray(r.value))
+      .flatMap((r) => (r.value as { url: string }[]).map((h) => h.url));
+    return { calls: [...new Set(urls)].map((url) => ({ name: "read_page", input: { url } })) };
+  }
+  if (last === "read_page") {
+    const reads = results.filter((r) => r.name === "read_page").map((r) => r.value as { url?: string });
+    return {
+      calls: reads
+        .filter((r) => r.url)
+        .map((r) => {
+          const farm = (r.url ?? "").includes("listicle");
+          const credible = (r.url ?? "").includes(CREDIBLE_HOST);
+          return {
+            name: "judge_page",
+            input: {
+              url: r.url,
+              keep: !farm,
+              reason: farm ? "listicle without primary sources" : "course notes",
+              ...(credible && { credible: true, credibility: "Edited by philosophy lecturers" }),
+            },
+          };
+        }),
+    };
+  }
+  return null;
+}
+
+const keptPages = (results: { name: string; value: unknown }[]) =>
+  results
+    .filter((r) => r.name === "judge_page" && typeof r.value === "object" && r.value !== null)
+    .map((r) => r.value as { sections: { section_id: string; title: string }[] });
+
+/**
+ * The source hunter: searches each concept on its own (or the chapter, when it has none), reads and
+ * judges the hits, and reports sources for the concepts it found pages for.
+ */
+function hunter(prompt: LanguageModelV4Prompt, task: string): Reply {
+  const chapter = /Chapter: (.*)/.exec(task)?.[1] ?? "Basics";
+  const targets = [...(task.split("Concepts that need sources:\n")[1] ?? "").matchAll(/^- (.+?): /gm)].map(
+    (m) => m[1] ?? "",
+  );
+  const results = toolResults(prompt);
+  if (results.length === 0)
+    return {
+      calls: (targets.length ? targets : [chapter]).map((query) => ({
+        name: "web_search",
+        input: { query },
+      })),
+    };
+  const step = readAndJudge(results);
+  if (step) return step;
+  const kept = keptPages(results);
+  const names = targets.length ? targets : fakeConcepts(chapter);
+  const concepts = names
+    .map((name) => {
+      const subject = subjectOf(name) === name ? chapter : subjectOf(name);
+      return {
+        name,
+        definition: `${fakeClaim(name, subject)}.`,
+        sources: kept.flatMap((k) =>
+          k.sections
+            .filter((s) => s.title === name)
+            .map((s) => ({ section_id: s.section_id, quote: fakeClaim(name, subject) })),
+        ),
+      };
+    })
+    .filter((c) => c.sources.length > 0);
+  return { calls: [{ name: "report", input: { subtopics: [chapter], concepts } }] };
+}
+
+/**
+ * Chapters as the researchers' topics, candidates by id. Humanities outlines behave like real models
+ * do: the second concept of a chapter comes back renamed instead of by id, the third is forgotten,
+ * and an extra chapter gets no concepts at all.
+ */
 function outlineReply(prompt: string): Reply {
+  const humanities = HUMANITIES.test(prompt);
   const chapters = prompt
     .split(/^## /m)
     .slice(1)
-    .map((block) => {
+    .flatMap((block, index) => {
       const title = block.split("\n")[0]?.trim() ?? "Chapter";
-      const concepts = [...block.matchAll(/^- (.+?): /gm)].map((m) => m[1] ?? "");
-      return { title, summary: `What ${title.toLowerCase()} covers.`, concepts };
+      const candidates = [...block.matchAll(/^- \[(c\d+)\] (.+?): /gm)].map((m) => ({
+        id: m[1] ?? "",
+        name: m[2] ?? "",
+      }));
+      const concepts = humanities
+        ? candidates.slice(0, 2).map((c, i) => (i === 0 ? c.id : `${c.name.toUpperCase()} (Überblick)`))
+        : candidates.map((c) => c.id);
+      const chapter = { title, summary: `What ${title.toLowerCase()} covers.`, concepts };
+      return humanities && index === 0
+        ? [
+            chapter,
+            {
+              title: `${title} in practice`,
+              summary: `How ${title.toLowerCase()} is applied.`,
+              concepts: [],
+            },
+          ]
+        : [chapter];
     });
   return { text: JSON.stringify({ chapters, dropped: [] }) };
 }

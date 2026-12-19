@@ -15,6 +15,7 @@ const term = (patch: Partial<ModuleTermDto>): ModuleTermDto => ({
   definition: null,
   notation: null,
   sources: [],
+  weaklySourced: false,
   ...patch,
 });
 

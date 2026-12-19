@@ -453,6 +453,11 @@ function TermRow({
                 {t("outline.examHint")}
               </Badge>
             )}
+            {term.weaklySourced && (
+              <Badge variant="outline" title={t("module.term.weakHint")} data-testid="weak-badge">
+                {t("module.term.weak")}
+              </Badge>
+            )}
           </span>
           {term.definition && (
             <MathText text={term.definition} className="line-clamp-2 type-small text-muted-foreground" />

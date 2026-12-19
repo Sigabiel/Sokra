@@ -60,9 +60,11 @@ function progressOf(run: ResearchRun, tasks: ResearchTask[]): number {
     case "outline":
       return 62;
     case "concepts":
-      return Math.round(65 + 25 * share("writer"));
+      return Math.round(65 + 20 * share("writer"));
+    case "hunt":
+      return Math.round(86 + 7 * share("hunter"));
     case "check":
-      return 92;
+      return 94;
     default:
       return 0;
   }
@@ -340,23 +342,24 @@ export function researchRoutes(ctx: AiContext, runner: ResearchRunner) {
         if (run.status !== "done" || !run.plan) throw new HttpError(409, "plan_not_ready");
         const plan = run.plan as unknown as ResearchPlan;
         // The saved page's part each source cites, so the review can open it at the quote.
-        const ids = plan.chapters.flatMap((ch) =>
-          ch.concepts.flatMap((x) => x.sources.map((s) => s.sectionId)),
-        );
+        const ids = [
+          ...plan.chapters.flatMap((ch) => ch.concepts.flatMap((x) => x.sources.map((s) => s.sectionId))),
+          ...plan.dropped.flatMap((d) => d.concept?.sources.map((s) => s.sectionId) ?? []),
+        ];
         const sections = await db.section.findMany({
           where: { id: { in: ids } },
           select: { id: true, pageStart: true },
         });
         const page = new Map(sections.map((s) => [s.id, s.pageStart]));
+        const withPages = <
+          T extends { sources: ResearchPlan["chapters"][number]["concepts"][number]["sources"] },
+        >(
+          x: T,
+        ): T => ({ ...x, sources: x.sources.map((s) => ({ ...s, page: page.get(s.sectionId) ?? 1 })) });
         return c.json<ResearchPlan>({
           ...plan,
-          chapters: plan.chapters.map((ch) => ({
-            ...ch,
-            concepts: ch.concepts.map((x) => ({
-              ...x,
-              sources: x.sources.map((s) => ({ ...s, page: page.get(s.sectionId) ?? 1 })),
-            })),
-          })),
+          chapters: plan.chapters.map((ch) => ({ ...ch, concepts: ch.concepts.map(withPages) })),
+          dropped: plan.dropped.map((d) => (d.concept ? { ...d, concept: withPages(d.concept) } : d)),
         });
       } catch (error) {
         return fail(c, error);

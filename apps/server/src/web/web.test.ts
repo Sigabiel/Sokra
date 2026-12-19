@@ -65,6 +65,33 @@ describe("judging sources", () => {
     expect(judgeSource("https://plato.stanford.edu/entries/logic/", none)).toBe("reference");
     expect(judgeSource("https://devopscube.top/linux", none)).toBe("unrated");
   });
+  it("covers the humanities, sciences and universities of many countries", () => {
+    const cases: [string, "primary" | "reference" | "unrated"][] = [
+      ["https://iep.utm.edu/reflective-equilibrium/", "reference"],
+      ["https://www.britannica.com/topic/ethics-philosophy", "reference"],
+      ["https://philpapers.org/browse/epistemology", "reference"],
+      ["https://www.spektrum.de/lexikon/philosophie/ambiguitaet/96", "reference"],
+      ["https://www.dwds.de/wb/Ambiguit%C3%A4t", "reference"],
+      ["https://www.duden.de/rechtschreibung/Ambiguitaet", "reference"],
+      ["https://de.wikipedia.org/wiki/Gedankenexperiment", "reference"],
+      ["https://www.deutschlandfunk.de/philosophie-100.html", "reference"],
+      ["https://www.philosophie.uni-muenchen.de/lehreinheiten/index.html", "primary"],
+      ["https://www.uni-due.de/philosophie/", "primary"],
+      ["https://tu-dresden.de/gsw/phil", "primary"],
+      ["https://www.ox.ac.uk/research", "primary"],
+      ["https://www.univie.ac.at/philosophie/", "primary"],
+      ["https://philosophie.ethz.ch/", "primary"],
+      ["https://www.mpg.de/forschung", "primary"],
+      ["https://www.ncbi.nlm.nih.gov/pmc/articles/PMC1/", "primary"],
+      ["https://arxiv.org/abs/2401.00001", "primary"],
+      ["https://doi.org/10.1000/182", "primary"],
+      ["https://www.claus-beisbart.de/texte", "unrated"],
+      // Not a university just because "uni" appears somewhere in the name.
+      ["https://community-forum.example.com/x", "unrated"],
+      ["https://unicorn-tips.com/x", "unrated"],
+    ];
+    for (const [url, trust] of cases) expect([url, judgeSource(url, none)]).toEqual([url, trust]);
+  });
   it("follows the learner's allowed and blocked sites", () => {
     const web = { allow: ["wiki.mycompany.com"], block: ["medium.com"] };
     expect(judgeSource("https://wiki.mycompany.com/x", web)).toBe("primary");

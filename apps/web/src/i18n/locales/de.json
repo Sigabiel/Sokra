@@ -1240,5 +1240,20 @@
   "outline.repeatFor": "Die Karten gehen immer wieder daneben: kurze Wiederholung zu {term} starten",
   "concepts.rotation.in_rotation": "In der Rotation: Die Karten werden geplant",
   "concepts.rotation.not_covered": "Noch nicht behandelt: Die Karten warten",
-  "concepts.rotation.known": "Bekannt: keine Karten"
+  "concepts.rotation.known": "Bekannt: keine Karten",
+  "research.phase.hunt": "Nachsuche",
+  "research.phase.hunt.note": "Mehr Quellen für dünn belegte Konzepte",
+  "research.lead.hunt": "Wartet auf {count, plural, one {# Quellensuche} other {# Quellensuchen}}",
+  "research.huntersTitle": "Quellensuche",
+  "research.activity.hunterDone": "Fertig · {concepts, plural, one {# Konzept} other {# Konzepte}} mit neuen Quellen, {kept} Seiten behalten",
+  "research.review.dropReason.out_of_scope": "nicht Teil dieses Moduls",
+  "research.review.dropReason.duplicate": "gleich wie ein anderes Konzept",
+  "research.review.dropReason.failed_check": "von seinen Quellen nicht gestützt",
+  "research.review.dropReason.few_sources": "zu wenige verlässliche Quellen",
+  "research.review.keepAnyway": "Trotzdem behalten",
+  "research.review.keepAnywayLabel": "{name} trotzdem behalten",
+  "research.review.weakBadge": "Schwach belegt",
+  "research.review.weakHint": "Die Quellen erfüllen die Quellenregel nicht: eine Primärquelle, zwei Nachschlage-Sites oder drei Sites, davon eine Nachschlagewerk oder glaubwürdig.",
+  "module.term.weak": "Schwach belegt",
+  "module.term.weakHint": "Behalten, obwohl die Quellen dünn sind. Prüfe sie, bevor du dich darauf verlässt."
 }

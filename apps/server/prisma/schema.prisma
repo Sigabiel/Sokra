@@ -220,6 +220,8 @@ model ConceptContext {
   sourceSectionIds    Json    @default("[]")
   /// The passages of sources that support the definition: { sectionId, quote }[].
   sourceQuotes        Json    @default("[]")
+  /// Research modules: kept by the learner although its sources did not meet the source rule.
+  weaklySourced       Boolean @default(false)
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -617,6 +619,7 @@ enum ResearchPhase {
   explore
   outline
   concepts
+  hunt
   check
 }
 
@@ -668,6 +671,7 @@ enum ResearchRole {
   lead
   researcher
   writer
+  hunter
   verifier
 }
 
@@ -720,6 +724,10 @@ model ResearchPage {
   kept       Boolean
   trust      SourceTrust?
   reason     String?
+  /// The researcher judged an unrated page credible (named author, institution); counts towards the source rule.
+  credible   Boolean      @default(false)
+  /// Who stands behind the page, as the researcher judged it ("philosophy department of …").
+  credibility String?
   documentId String?
   createdAt  DateTime     @default(now())
 

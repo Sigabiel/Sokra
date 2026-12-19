@@ -92,8 +92,9 @@ export function researchModel(ctx: AiContext) {
   }
 }
 
-export function estimate(ctx: AiContext, b: ResearchBrief): ResearchEstimate {
-  const chapters =
+/** Chapters the module will likely have: the interview's estimate, else from depth and scope. */
+export function estimatedChapters(b: ResearchBrief): { min: number; max: number } | null {
+  return (
     b.chapters ??
     (b.depth
       ? b.inScope.length
@@ -102,7 +103,12 @@ export function estimate(ctx: AiContext, b: ResearchBrief): ResearchEstimate {
             max: Math.max(DEFAULT_CHAPTERS[b.depth].min, Math.min(b.inScope.length + 2, 14)),
           }
         : DEFAULT_CHAPTERS[b.depth]
-      : null);
+      : null)
+  );
+}
+
+export function estimate(ctx: AiContext, b: ResearchBrief): ResearchEstimate {
+  const chapters = estimatedChapters(b);
   let model: string | null = null;
   try {
     model = researchModel(ctx);

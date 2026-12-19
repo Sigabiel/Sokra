@@ -32,6 +32,11 @@ export class RunLedger {
     return this.spent >= this.budgetUsd;
   }
 
+  /** Share of the budget still left, 0–1. */
+  get remainingShare() {
+    return this.budgetUsd > 0 ? Math.max(0, 1 - this.spent / this.budgetUsd) : 0;
+  }
+
   async generate(taskId: string | null, request: Request) {
     if (this.exhausted) throw new BudgetExceeded();
     this.signal.throwIfAborted();
