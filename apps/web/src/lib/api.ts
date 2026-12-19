@@ -1,6 +1,7 @@
 import {
   type AccountDto,
   type AccountUpdate,
+  type AddSourceRequest,
   type AdminUserDto,
   type AdminUserUpdate,
   API_PREFIX,
@@ -33,6 +34,7 @@ import {
   type InviteDto,
   type InviteInput,
   type LanguageSettings,
+  type LecturePlan,
   type ModelChoices,
   type ModelOption,
   type ModelPurpose,
@@ -49,6 +51,12 @@ import {
   type ProviderStatus,
   type ProviderUpdate,
   type RegisterInput,
+  type ResearchBriefUpdate,
+  type ResearchModuleInput,
+  type ResearchModuleResult,
+  type ResearchPlan,
+  type ResearchRunDetail,
+  type ResearchRunSummary,
   type ResetLink,
   type ReviewInput,
   type ReviewQueue,
@@ -65,6 +73,7 @@ import {
   type StreakSettings,
   type TermInput,
   type TermUpdate,
+  type UnlockDecision,
   type UpdateStatus,
   type UsageRange,
   type UsageSummary,
@@ -72,6 +81,9 @@ import {
   type VoiceToolInput,
   type VoiceToolResult,
   type VoiceTurnsInput,
+  type WebPageText,
+  type WebSettings,
+  type WebStatus,
 } from "@sokra/shared";
 
 export class ApiError extends Error {
@@ -234,6 +246,10 @@ export const api = {
     request<{ ok: true }>(`/sections/${sectionId}`, { method: "PATCH", body }),
   search: (q: string, moduleId?: string) =>
     request<SearchHit[]>(`/search?${new URLSearchParams({ q, ...(moduleId ? { moduleId } : {}) })}`),
+  addWebPage: (url: string, moduleId: string) =>
+    request<DocumentSummary>("/documents/web", { method: "POST", body: { url, moduleId } }),
+  webPageText: (documentId: string, page: number) =>
+    request<WebPageText>(`/documents/${documentId}/text/${page}`),
   pageImageUrl: (documentId: string, page: number) => `${API_PREFIX}/documents/${documentId}/pages/${page}`,
   documentFileUrl: (documentId: string) => `${API_PREFIX}/documents/${documentId}/file`,
   restoreTerm: (termId: string) =>
@@ -254,7 +270,19 @@ export const api = {
     text: string,
     onEvent: (event: ChatStreamEvent) => void,
     signal?: AbortSignal,
-  ) => streamEvents(`/sessions/${sessionId}/messages`, { text }, onEvent, signal),
+    dictated = false,
+  ) =>
+    streamEvents(
+      `/sessions/${sessionId}/messages`,
+      dictated ? { text, dictated } : { text },
+      onEvent,
+      signal,
+    ),
+  /** The lecture plan; `tz` is the browser's offset, so "today" is the learner's day. */
+  lecture: (sessionId: string) =>
+    request<LecturePlan>(`/sessions/${sessionId}/lecture?tz=${new Date().getTimezoneOffset()}`),
+  decideProposal: (sessionId: string, decision: UnlockDecision) =>
+    request<SessionDetail>(`/sessions/${sessionId}/proposals`, { method: "POST", body: decision }),
   askAside: (
     sessionId: string,
     input: AsideInput,
@@ -302,6 +330,12 @@ export const api = {
     request<ConceptDetail>(`/concepts/${id}/relations/${relationId}`, { method: "DELETE" }),
   mergeConcept: (id: string, body: ConceptMergeInput) =>
     request<ConceptDetail>(`/concepts/${id}/merge`, { method: "POST", body }),
+  addConceptSource: (id: string, body: AddSourceRequest) =>
+    request<ConceptDetail>(`/concepts/${id}/sources`, { method: "POST", body }),
+  removeConceptSource: (id: string, sectionId: string, moduleId: string) =>
+    request<ConceptDetail>(`/concepts/${id}/sources/${sectionId}?moduleId=${encodeURIComponent(moduleId)}`, {
+      method: "DELETE",
+    }),
   splitConcept: (id: string, moduleId: string) =>
     request<ConceptDetail>(`/concepts/${id}/split`, { method: "POST", body: { moduleId } }),
   conceptMatches: () => request<ConceptMatchState>("/concepts/matches"),
@@ -323,6 +357,26 @@ export const api = {
     request<CardDto>(`/cards/${id}/review`, { method: "POST", body }),
   usage: (range: UsageRange) => request<UsageSummary>(`/usage?range=${range}`),
   streak: () => request<StreakDto>("/streak"),
+  researchRuns: () => request<ResearchRunSummary[]>("/research"),
+  researchRun: (id: string) => request<ResearchRunDetail>(`/research/${encodeURIComponent(id)}`),
+  createResearch: (topic: string) =>
+    request<ResearchRunDetail>("/research", { method: "POST", body: { topic } }),
+  deleteResearch: (id: string) => request<void>(`/research/${id}`, { method: "DELETE" }),
+  sendInterview: (id: string, text: string) =>
+    request<ResearchRunDetail>(`/research/${id}/messages`, { method: "POST", body: { text } }),
+  updateBrief: (id: string, body: ResearchBriefUpdate) =>
+    request<ResearchRunDetail>(`/research/${id}/brief`, { method: "PATCH", body }),
+  startResearch: (id: string) => request<ResearchRunDetail>(`/research/${id}/start`, { method: "POST" }),
+  stopResearch: (id: string) => request<ResearchRunDetail>(`/research/${id}/stop`, { method: "POST" }),
+  resumeResearch: (id: string, budgetUsd?: number) =>
+    request<ResearchRunDetail>(`/research/${id}/resume`, { method: "POST", body: { budgetUsd } }),
+  researchSeen: (id: string) => request<void>(`/research/${id}/seen`, { method: "POST" }),
+  researchPlan: (id: string) => request<ResearchPlan>(`/research/${id}/plan`),
+  createResearchModule: (id: string, body: ResearchModuleInput) =>
+    request<ResearchModuleResult>(`/research/${id}/module`, { method: "POST", body }),
+  webSettings: () => request<WebStatus>("/settings/web"),
+  setWebSettings: (change: Partial<WebSettings>) =>
+    request<WebStatus>("/settings/web", { method: "PUT", body: change }),
   streakSettings: () => request<StreakSettings>("/settings/streak"),
   setStreakSettings: (change: Partial<StreakSettings>) =>
     request<StreakSettings>("/settings/streak", { method: "PUT", body: change }),

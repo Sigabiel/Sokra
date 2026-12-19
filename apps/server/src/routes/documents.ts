@@ -6,6 +6,7 @@ import type {
   PageHighlight,
   SearchHit,
   SectionDto,
+  WebPageText,
 } from "@sokra/shared";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
@@ -14,6 +15,8 @@ import { blobPath, pageImagePath, writeBlob } from "../ingest/blobs.ts";
 import { highlightOnPage } from "../ingest/highlight.ts";
 import type { IngestQueue } from "../ingest/queue.ts";
 import { hybridSearch } from "../semantic/hybrid.ts";
+import { WebError } from "../web/ollama.ts";
+import { saveWebPage } from "../web/save.ts";
 
 const MAX_UPLOAD = 300 * 1024 * 1024;
 const LIVE = { deletedAt: null } as const;
@@ -41,7 +44,11 @@ type Row = {
   title: string;
   moduleId: string | null;
   pageCount: number | null;
-  kind: "script" | "slides" | null;
+  kind: "script" | "slides" | "web" | null;
+  url: string | null;
+  site: string | null;
+  trust: "primary" | "reference" | "unrated" | null;
+  fetchedAt: Date | null;
   status: "queued" | "processing" | "ready" | "failed";
   progress: number;
   error: string | null;
@@ -76,6 +83,10 @@ function summary(d: Row): DocumentSummary {
     sectionCount: d.sections.filter((s) => !s.parentId && s.role === "content").length,
     linkedSections: d.sections.filter((s) => !s.parentId && s.role === "content" && s.outlineNodeId).length,
     createdAt: d.createdAt.toISOString(),
+    url: d.url,
+    site: d.site,
+    trust: d.trust,
+    fetchedAt: d.fetchedAt?.toISOString() ?? null,
   };
 }
 
@@ -106,6 +117,22 @@ const titleFromName = (name: string) =>
     .slice(0, 200) || "Untitled";
 
 const notFound = (c: Context, what = "document_not_found") => c.json<ApiError>({ error: what }, 404);
+
+const WEB_STATUS = {
+  not_allowed: 400,
+  no_search: 400,
+  blocked: 403,
+  not_readable: 422,
+  fetch_failed: 502,
+} as const;
+
+/** A web page that could not be saved, with the reason the web app explains. */
+export function webFailure(c: Context, error: unknown) {
+  if (error instanceof WebError) return c.json<ApiError>({ error: error.code }, WEB_STATUS[error.code]);
+  throw error;
+}
+
+const webInput = z.object({ url: z.string().trim().min(4).max(2000), moduleId: z.string() });
 
 export function documentRoutes(ctx: AiContext, queue: IngestQueue) {
   const { db, deviceId, dataDir } = ctx;
@@ -150,13 +177,53 @@ export function documentRoutes(ctx: AiContext, queue: IngestQueue) {
       void queue.kick();
       return c.json<DocumentSummary>(summary(created), 201);
     })
+    .post("/web", async (c) => {
+      const body = webInput.safeParse(await c.req.json().catch(() => null));
+      if (!body.success) return c.json<ApiError>({ error: "invalid_request" }, 400);
+      if (!(await db.module.findFirst({ where: { id: body.data.moduleId, ...LIVE } })))
+        return notFound(c, "module_not_found");
+      try {
+        const { document, created } = await saveWebPage(ctx, body.data);
+        const row = await find(document.id);
+        return row ? c.json<DocumentSummary>(summary(row), created ? 201 : 200) : notFound(c);
+      } catch (error) {
+        return webFailure(c, error);
+      }
+    })
     .get("/:id", async (c) => {
       const doc = await find(c.req.param("id"));
       return doc ? c.json<DocumentDetail>(detail(doc)) : notFound(c);
     })
+    .get("/:id/text/:page", async (c) => {
+      const page = Number(c.req.param("page"));
+      const doc = await find(c.req.param("id"));
+      if (doc?.kind !== "web" || !doc.url || !Number.isInteger(page)) return notFound(c);
+      const part = await db.documentPage.findUnique({
+        where: { documentId_page: { documentId: doc.id, page } },
+      });
+      const section = await db.section.findFirst({ where: { documentId: doc.id, pageStart: page } });
+      if (!part) return notFound(c, "page_not_found");
+      return c.json<WebPageText>({
+        documentId: doc.id,
+        page,
+        pageCount: doc.pageCount ?? 1,
+        title: section?.title ?? doc.title,
+        text: part.text,
+        url: doc.url,
+        site: doc.site ?? "",
+        fetchedAt: (doc.fetchedAt ?? doc.createdAt).toISOString(),
+      });
+    })
     .get("/:id/file", async (c) => {
       const doc = await find(c.req.param("id"));
       if (!doc) return notFound(c);
+      if (doc.kind === "web") {
+        const row = await db.document.findUniqueOrThrow({ where: { id: doc.id } });
+        return c.body(readFileSync(blobPath(dataDir, row.blobHash)), 200, {
+          "content-type": "text/markdown; charset=utf-8",
+          "content-disposition": `inline; filename="${encodeURIComponent(doc.title)}.md"`,
+        });
+      }
       return c.body(
         readFileSync(
           blobPath(dataDir, (await db.document.findUniqueOrThrow({ where: { id: doc.id } })).blobHash),
@@ -184,7 +251,7 @@ export function documentRoutes(ctx: AiContext, queue: IngestQueue) {
       const quote = (c.req.query("q") ?? "").slice(0, 600);
       const doc = await find(c.req.param("id"));
       if (!doc || !Number.isInteger(page)) return notFound(c);
-      if (!quote.trim()) return c.json<PageHighlight>({ rects: [] });
+      if (!quote.trim() || doc.kind === "web") return c.json<PageHighlight>({ rects: [] });
       return c.json<PageHighlight>(await highlightOnPage(dataDir, doc.blobHash, page, quote));
     })
     .post("/:id/reindex", async (c) => {
@@ -254,7 +321,7 @@ export function searchRoutes(ctx: AiContext) {
     if (rows.length === 0) return c.json<SearchHit[]>([]);
     const sections = await db.section.findMany({
       where: { id: { in: rows.map((r) => r.sectionId) }, document: LIVE },
-      include: { document: { select: { title: true, moduleId: true } } },
+      include: { document: { select: { title: true, moduleId: true, url: true } } },
     });
     const byId = new Map(sections.map((s) => [s.id, s]));
     const hits: SearchHit[] = [];
@@ -270,6 +337,7 @@ export function searchRoutes(ctx: AiContext) {
         pageStart: s.pageStart,
         pageEnd: s.pageEnd,
         snippet: row.snippet,
+        documentUrl: s.document.url,
       });
     }
     return c.json<SearchHit[]>(hits.slice(0, 30));

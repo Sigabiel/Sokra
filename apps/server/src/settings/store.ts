@@ -3,10 +3,12 @@ import { join } from "node:path";
 import {
   type Budget,
   DEFAULT_STREAK_SETTINGS,
+  DEFAULT_WEB_SETTINGS,
   type LanguageSettings,
   type ModelChoices,
   type ProviderId,
   type StreakSettings,
+  type WebSettings,
 } from "@sokra/shared";
 
 /**
@@ -24,6 +26,8 @@ export interface DeviceSettings {
   /** Local embeddings for semantic search; off until the learner downloads the model. */
   semantic: { enabled: boolean };
   streak: StreakSettings;
+  /** Sites always allowed or blocked as sources. */
+  web: WebSettings;
 }
 
 type Secrets = Partial<Record<ProviderId, string>>;
@@ -35,6 +39,7 @@ const DEFAULT_SETTINGS: DeviceSettings = {
   language: { app: "en", agent: "app" },
   semantic: { enabled: false },
   streak: DEFAULT_STREAK_SETTINGS,
+  web: DEFAULT_WEB_SETTINGS,
 };
 
 /**
@@ -84,6 +89,7 @@ export class SettingsStore {
       language: { ...DEFAULT_SETTINGS.language, ...stored.language },
       semantic: { ...DEFAULT_SETTINGS.semantic, ...stored.semantic },
       streak: { ...DEFAULT_SETTINGS.streak, ...stored.streak },
+      web: { ...DEFAULT_SETTINGS.web, ...stored.web },
     };
   }
 

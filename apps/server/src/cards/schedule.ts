@@ -98,3 +98,30 @@ export function dueTimeline(since: Date, reviews: ReviewRow[]): { from: Date; du
   }
   return out;
 }
+
+/** Days between the last review and the next due date (0 for cards not reviewed yet). */
+export function intervalDays(card: Card): number {
+  return card.last_review ? card.scheduled_days : 0;
+}
+
+/** A card that has not been learned yet, as if accepted at `at`. */
+export function newCard(at: Date): Card {
+  return createEmptyCard(at);
+}
+
+/**
+ * Replays a card's future under the expectation that every review is rated "good" at the time the
+ * card comes due (cards already due are reviewed at `now`). Returns the times of those reviews
+ * before `until`, so a forecast can count the cards due per day.
+ */
+export function projectReviews(card: Card, now: Date, until: Date, max = 60): Date[] {
+  const out: Date[] = [];
+  let current = card;
+  for (let i = 0; i < max; i++) {
+    const at = current.due > now ? current.due : now;
+    if (at >= until) break;
+    out.push(at);
+    current = scheduler.next(current, at, FsrsRating.Good).card;
+  }
+  return out;
+}

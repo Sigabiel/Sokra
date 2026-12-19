@@ -43,8 +43,9 @@ function toolsFor(
   current: SourceView | null,
   recent: string[],
   emit: (e: ChatStreamEvent) => void,
+  learnerAnswered = false,
 ) {
-  return createTutorTools(ctx, { context, current, recent }, emit);
+  return createTutorTools(ctx, { context, current, recent, learnerAnswered }, emit);
 }
 
 /** The tutor's tools as provider-neutral JSON Schema declarations for the voice model. */
@@ -73,9 +74,23 @@ export class UnknownTool extends Error {}
 export async function runVoiceTool(
   ctx: AiContext,
   context: Context,
-  call: { name: string; args: Record<string, unknown>; current: SourceView | null; recent: string[] },
+  call: {
+    name: string;
+    args: Record<string, unknown>;
+    current: SourceView | null;
+    recent: string[];
+    /** Lectures: whether the learner has answered the tutor in the saved transcript. */
+    learnerAnswered?: boolean;
+  },
 ): Promise<{ output: unknown; activity: ToolActivity[] }> {
-  const { tools, activity, drawing } = toolsFor(ctx, context, call.current, call.recent, () => {});
+  const { tools, activity, drawing } = toolsFor(
+    ctx,
+    context,
+    call.current,
+    call.recent,
+    () => {},
+    call.learnerAnswered,
+  );
   const chosen = (tools as Record<string, Tool>)[call.name];
   if (!chosen?.execute) throw new UnknownTool(call.name);
   const args = (chosen.inputSchema as z.ZodType).parse(call.args);

@@ -27,6 +27,8 @@ import {
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
+import { cn } from "@/lib/utils.ts";
+import { isActive, useResearchRuns } from "@/views/research/parts.tsx";
 import logo from "../../../../docs/design-system/logo/sokra-mark.svg";
 
 interface NavItem {
@@ -70,9 +72,13 @@ function ModuleList() {
   const matchRoute = useMatchRoute();
   const modules = useQuery({ queryKey: ["modules"], queryFn: api.modules });
   const cards = useQuery({ queryKey: ["cards", "overview"], queryFn: api.cardOverview });
-  const active = modules.data?.filter((m) => !m.archivedAt) ?? [];
+  const runs = useResearchRuns();
+  // Research runs still going, or finished and not looked at yet, link to their progress instead.
+  const research = (runs.data ?? []).filter((r) => isActive(r) || (r.status === "done" && !r.seen));
+  const researching = new Set(research.map((r) => r.moduleId));
+  const active = modules.data?.filter((m) => !m.archivedAt && !researching.has(m.id)) ?? [];
 
-  if (modules.isSuccess && active.length === 0) {
+  if (modules.isSuccess && active.length === 0 && research.length === 0) {
     return <p className="px-2 type-small text-muted-foreground">{t("nav.noModules")}</p>;
   }
   return (
@@ -90,6 +96,37 @@ function ModuleList() {
                 <span aria-hidden className="size-2 shrink-0 rounded-xs bg-concept" />
                 <span className="flex-1 truncate">{module.name}</span>
                 <DueCount count={cards.data?.modules.find((m) => m.moduleId === module.id)?.due ?? 0} />
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        );
+      })}
+      {research.map((run) => {
+        const isCurrent = Boolean(matchRoute({ to: "/research/$runId", params: { runId: run.id } }));
+        const going = isActive(run);
+        return (
+          <SidebarMenuItem key={run.id}>
+            <SidebarMenuButton asChild isActive={isCurrent}>
+              <Link
+                to="/research/$runId"
+                params={{ runId: run.id }}
+                aria-current={isCurrent ? "page" : undefined}
+                data-testid="sidebar-research"
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-2.5 shrink-0 rounded-full",
+                    going ? "animate-spin border-2 border-accent border-t-primary" : "bg-rate-good",
+                  )}
+                />
+                <span className="flex-1 truncate">{run.topic}</span>
+                <span
+                  className="type-small text-primary tabular-nums"
+                  title={t("research.progress", { value: run.progress })}
+                >
+                  {going ? `${run.progress}%` : t("research.sidebar.ready")}
+                </span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

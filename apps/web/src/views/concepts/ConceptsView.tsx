@@ -174,7 +174,7 @@ function ConceptList() {
         />
       </div>
       {isMobile ? (
-        <fieldset className="chip-row border-0" aria-label={t("sessions.module")}>
+        <fieldset className="chip-row min-w-0 border-0" aria-label={t("sessions.module")}>
           {[
             { value: ALL, label: t("editCards.allModules") },
             ...(modules.data ?? []).filter((m) => !m.archivedAt).map((m) => ({ value: m.id, label: m.name })),

@@ -7,10 +7,12 @@ import type { AiContext } from "./ai/run.ts";
 import { type Access, accountRoutes, clientIp, currentUser } from "./auth/access.ts";
 import { ConceptExtractor } from "./concepts/extract.ts";
 import type { IngestQueue } from "./ingest/queue.ts";
+import { ResearchRunner } from "./research/runner.ts";
 import { cardRoutes } from "./routes/cards.ts";
 import { conceptRoutes } from "./routes/concepts.ts";
 import { documentRoutes, searchRoutes, sectionRoutes } from "./routes/documents.ts";
 import { moduleRoutes } from "./routes/modules.ts";
+import { researchRoutes } from "./routes/research.ts";
 import { semanticRoutes } from "./routes/semantic.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
 import { settingsRoutes, usageRoutes } from "./routes/settings.ts";
@@ -30,7 +32,12 @@ export const VERSION: string =
  * One user's API: their modules, material, sessions, cards, concepts, settings and usage, all read
  * from and written to their own workspace (see workspaces.ts). Mounted under /api.
  */
-export function workspaceApi(ctx: AiContext, queue: IngestQueue, extractor = new ConceptExtractor(ctx)) {
+export function workspaceApi(
+  ctx: AiContext,
+  queue: IngestQueue,
+  extractor = new ConceptExtractor(ctx),
+  research = new ResearchRunner(ctx),
+) {
   const routes = new Hono()
     // Any change may touch material or concepts: let semantic search catch up (debounced, cheap
     // when nothing changed, because it compares text hashes).
@@ -43,6 +50,7 @@ export function workspaceApi(ctx: AiContext, queue: IngestQueue, extractor = new
     .route("/sections", sectionRoutes(ctx))
     .route("/search", searchRoutes(ctx))
     .route("/sessions", sessionRoutes(ctx))
+    .route("/research", researchRoutes(ctx, research))
     .route("/cards", cardRoutes(ctx))
     .route("/concepts", conceptRoutes(ctx))
     .route("/settings", settingsRoutes(ctx))
@@ -111,8 +119,9 @@ export function createApp(
   queue: IngestQueue,
   extractor = new ConceptExtractor(ctx),
   options: ServerOptions = {},
+  research = new ResearchRunner(ctx),
 ) {
-  const api = workspaceApi(ctx, queue, extractor);
+  const api = workspaceApi(ctx, queue, extractor, research);
   const access: Access = {
     service: null,
     publicUrl: null,

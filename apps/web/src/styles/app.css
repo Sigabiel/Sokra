@@ -61,6 +61,8 @@
   --color-rate-hard: var(--rate-hard);
   --color-rate-good: var(--rate-good);
   --color-rate-easy: var(--rate-easy);
+  --color-diff-add: var(--diff-add);
+  --color-diff-remove: var(--diff-remove);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -92,6 +94,12 @@
 }
 @utility type-reading {
   font: var(--text-reading);
+}
+
+/* The passage the tutor quotes in a saved web page (CSS Custom Highlight API, see components/sources.tsx). */
+::highlight(sokra-quote) {
+  background-color: var(--concept-soft);
+  color: var(--ink);
 }
 
 @layer base {
@@ -425,5 +433,71 @@
   @media (width < 48rem) {
     margin-inline: -1rem;
     padding-inline: 1rem;
+  }
+}
+
+/* Known concepts in progress bars and plan dots: a hatch, so "known" reads apart from "covered". */
+@utility hatch {
+  background: repeating-linear-gradient(135deg, var(--line-strong) 0 2px, var(--surface-sunken) 2px 5px);
+}
+
+/*
+ * Due-cards forecast of a lecture (views/lectures/ForecastChart.tsx, mockup Lecture.html?s=limit):
+ * the lines wipe in from the left, the band fades in, tomorrow's dot pops, the labels come last.
+ * prefers-reduced-motion shortens all of it to nothing (rule above).
+ */
+.fc-wipe {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: fc-wipe 1100ms var(--ease-in-out) 250ms both;
+}
+.fc-wipe.fc-w2 {
+  animation-delay: 500ms;
+  animation-duration: 1200ms;
+}
+.fc-over {
+  animation: fc-fade 500ms var(--ease-out) 150ms both;
+}
+.fc-goal {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: fc-wipe 600ms var(--ease-out) 100ms both;
+}
+.fc-band {
+  animation: fc-fade 700ms var(--ease-out) 900ms both;
+}
+.fc-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fc-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 600ms both;
+}
+.fc-label {
+  animation: fc-fade 400ms var(--ease-out) 750ms both;
+}
+.fc-label.fc-l1 {
+  animation-delay: 1300ms;
+}
+.fc-label.fc-l2 {
+  animation-delay: 1650ms;
+}
+@keyframes fc-wipe {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes fc-pop {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes fc-fade {
+  from {
+    opacity: 0;
   }
 }

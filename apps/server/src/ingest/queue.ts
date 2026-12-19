@@ -3,8 +3,10 @@ import { dirname, join } from "node:path";
 import type { AiContext } from "../ai/run.ts";
 import { generateFor } from "../ai/run.ts";
 import { agentLanguage } from "../settings/store.ts";
+import { indexWebDocument } from "../web/save.ts";
 import { pageImagePath, readBlob } from "./blobs.ts";
 import { linkSections, type OutlineEntry } from "./link.ts";
+import { moduleOutline } from "./outline.ts";
 import { bookmarks, openPdf, pageText, renderPage } from "./pdf.ts";
 import { dropFromIndex, indexSections } from "./search.ts";
 import { applyPlan, type BuiltSection, buildSections, markFrame } from "./sections.ts";
@@ -82,6 +84,11 @@ export class IngestQueue {
   private async index(documentId: string) {
     const { db, dataDir } = this.ctx;
     const doc = await db.document.findUniqueOrThrow({ where: { id: documentId } });
+    if (doc.kind === "web") {
+      await this.clearDerived(documentId);
+      await indexWebDocument(this.ctx, documentId);
+      return;
+    }
     await db.document.update({
       where: { id: documentId },
       data: { status: "processing", progress: 0, error: null },
@@ -144,7 +151,7 @@ export class IngestQueue {
 
       // Sections, linked to the module's outline, and the search index.
       const marks = await bookmarks(pdf);
-      const outline = doc.moduleId ? await this.outlineOf(doc.moduleId) : [];
+      const outline = doc.moduleId ? await moduleOutline(this.ctx, doc.moduleId) : [];
       let built = buildSections(pages, { bookmarks: marks, kind, title: doc.title });
       if (kind === "slides" && marks.length === 0) {
         const slides = built.map((s) => ({ page: s.pageStart, title: s.title, text: s.text }));
@@ -209,26 +216,6 @@ export class IngestQueue {
     } catch {
       return heuristicPlan(slides);
     }
-  }
-
-  /** The module outline flattened with the numbers the module view shows ("2.1"). */
-  private async outlineOf(moduleId: string): Promise<OutlineEntry[]> {
-    const nodes = await this.ctx.db.moduleOutlineNode.findMany({
-      where: { moduleId, deletedAt: null },
-      orderBy: { position: "asc" },
-    });
-    const result: OutlineEntry[] = [];
-    const walk = (parentId: string | null, prefix: string) => {
-      nodes
-        .filter((n) => n.parentId === parentId)
-        .forEach((n, i) => {
-          const number = prefix ? `${prefix}.${i + 1}` : String(i + 1);
-          result.push({ id: n.id, number, title: n.title });
-          walk(n.id, number);
-        });
-    };
-    walk(null, "");
-    return result;
   }
 
   /** Removes sections, pages, page images and search entries of a document (all derived). */
