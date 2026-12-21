@@ -269,9 +269,14 @@ function BriefEditor({ run, onDone }: { run: ResearchRunDetail; onDone: () => vo
           value={depth}
           onValueChange={(v) => setDepth(v as ResearchDepth | "")}
           aria-label={t("research.brief.depth")}
+          className="grid w-full grid-cols-3"
         >
           {RESEARCH_DEPTHS.map((d) => (
-            <ToggleGroupItem key={d} value={d} className="flex-1">
+            <ToggleGroupItem
+              key={d}
+              value={d}
+              className="h-auto min-h-9 w-full min-w-0 px-2 py-1.5 text-center leading-tight whitespace-normal"
+            >
               {t(`research.depth.${d}`)}
             </ToggleGroupItem>
           ))}
