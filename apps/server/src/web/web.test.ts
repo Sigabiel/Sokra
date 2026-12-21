@@ -247,3 +247,12 @@ describe("web pages as material and concept sources", () => {
     ctx.settings.setKey("ollama-cloud", null);
   });
 });
+
+describe("stripInlineHtml", () => {
+  it("drops footnote markers and tags a reader left in Markdown, but not code", async () => {
+    const { stripInlineHtml } = await import("./html.ts");
+    expect(stripInlineHtml("A rule.<sup>[1]</sup> See <em>this</em>.<br>Next `<sup>[2]</sup>` stays.")).toBe(
+      "A rule. See this.\nNext `<sup>[2]</sup>` stays.",
+    );
+  });
+});

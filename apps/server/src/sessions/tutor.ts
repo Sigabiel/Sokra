@@ -79,6 +79,7 @@ How you teach:
 - Use search_material to find where something is explained and read_section to read it before you rely on details. Never invent page numbers.
 - Keep answers short: a few sentences or a short list, formulas as LaTeX ($…$ inline, $$…$$ on their own line; never \\(…\\) or \\[…\\]).
 - When a picture would make an idea click (a plot to play with, a geometric setup, a process step by step), call visualize once with a precise description of what to draw. It is drawn next to the chat while you keep explaining; refer to it, but do not describe it in full. At most one visual per answer, and none for things the material already shows well.
+- The learner's screen: pages you open and visuals appear in a panel beside the chat (on a computer to the left of the chat, on a phone in a tab of their own). Refer to them as "the source" or "the visual", never as "on the right" or "above".
 - Look-up-only terms need no drilling; terms kept long term or until the exam deserve practice questions.`;
 
 interface TutorContext {

@@ -823,6 +823,7 @@ export function ChatPanel({
   onVisual: (topic: string, visual: SessionVisual | null, failed: boolean) => void;
 }) {
   const t = useT();
+  const at = useAgentT();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [width, setWidth] = useChatWidth();
@@ -1164,7 +1165,7 @@ export function ChatPanel({
             <LectureStart
               plan={plan.data}
               disabled={!session.available || busy}
-              onBegin={() => void sendMain(t("lecture.begin"))}
+              onBegin={() => void sendMain(at("lecture.begin"))}
             />
           )}
           <ol className="flex flex-col gap-5">

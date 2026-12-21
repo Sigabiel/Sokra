@@ -1,4 +1,5 @@
 import type { AiContext } from "../ai/run.ts";
+import { stripInlineHtml } from "./html.ts";
 
 /**
  * Ollama's hosted web search and page reader (https://docs.ollama.com/capabilities/web-search).
@@ -54,5 +55,5 @@ export async function ollamaRead(
   url: string,
 ): Promise<{ title: string; content: string; links: string[] }> {
   const data = await call<{ title?: string; content?: string; links?: string[] }>(ctx, "web_fetch", { url });
-  return { title: data.title ?? "", content: data.content ?? "", links: data.links ?? [] };
+  return { title: data.title ?? "", content: stripInlineHtml(data.content ?? ""), links: data.links ?? [] };
 }

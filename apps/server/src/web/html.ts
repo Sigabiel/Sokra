@@ -108,3 +108,22 @@ export function htmlToMarkdown(html: string): string {
     .join("\n")
     .replace(/\n{3,}/g, "\n\n");
 }
+
+/**
+ * Inline HTML that a reader left in Markdown (Ollama's web_fetch keeps e.g. `<sup>[1]</sup>`):
+ * footnote markers go, line breaks become newlines, any other tag is dropped and its text kept.
+ * Code spans and fenced blocks stay as they are.
+ */
+export function stripInlineHtml(markdown: string): string {
+  return markdown
+    .split(/(```[\s\S]*?```|`[^`\n]*`)/g)
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part
+            .replace(/<sup[^>]*>\s*\[?[\w\s.,–-]{0,24}\]?\s*<\/sup>/gi, "")
+            .replace(/<br\s*\/?>/gi, "\n")
+            .replace(/<\/?[a-z][\w-]*(\s[^<>]*)?\/?>/gi, ""),
+    )
+    .join("");
+}

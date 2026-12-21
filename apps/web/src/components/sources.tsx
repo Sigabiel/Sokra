@@ -46,7 +46,16 @@ export function SiteLabel({ site, className }: { site: string; className?: strin
 export function webMarkdown(text: string): string {
   return text
     .split(/(```[\s\S]*?```|`[^`\n]*`)/g)
-    .map((part, i) => (i % 2 ? part : part.replace(/\$/g, "\\$")))
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part
+            // Copies saved before the server cleaned inline HTML still carry footnote markers and tags.
+            .replace(/<sup[^>]*>\s*\[?[\w\s.,–-]{0,24}\]?\s*<\/sup>/gi, "")
+            .replace(/<br\s*\/?>/gi, "\n")
+            .replace(/<\/?[a-z][\w-]*(\s[^<>]*)?\/?>/gi, "")
+            .replace(/\$/g, "\\$"),
+    )
     .join("");
 }
 
