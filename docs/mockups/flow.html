@@ -99,6 +99,8 @@ const FLOWS = [
   { from: "Module",     to: "Quiz",       label: "Review due cards",       where: "Primary button in the header", route: ["r", "b"] },
   { from: "Module",     to: "Session",    label: "Learn this",             where: "Concept panel; Sessions tab" },
   { from: "Module",     to: "Bearbeiten", label: "Cards tab",              where: "Tab “Cards”", route: ["r", "b"] },
+  { from: "Module",     to: "Material",   label: "Material tab",           where: "Tab “Material”: the same table for one module", route: ["l", "l"] },
+  { from: "Material",   to: "Konzepte",   label: "Cited by",               where: "Open row: concepts that cite the document", route: ["r", "r"] },
   { from: "Main",       to: "Quiz",       label: "Start review",           where: "Primary button in the header", route: ["t", "t"] },
   { from: "Main",       to: "Bearbeiten", label: "Review cards",           where: "“Edit” on 12 new cards from a session", route: ["b", "b"] },
   { from: "Session",    to: "Bearbeiten", label: "Queued cards",           where: "Note in the conversation: “2 cards … View”" },

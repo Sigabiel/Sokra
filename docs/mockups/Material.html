@@ -6,24 +6,151 @@
 <title>Raw material</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../design-system/tokens.css">
+<link rel="stylesheet" href="../design-system/components.css">
+<!--
+  Raw material as a table. Search, filters, sorting, selection and opening a row work.
+  States by address: ?s=search (by name), ?s=site (site filter open), ?s=file (a PDF open),
+  ?s=web (a web page open), ?s=select (bulk bar), ?s=passages (search inside the documents),
+  ?s=add (add a web page), ?s=drop (files dragged over the page), ?s=module (Material tab of a module).
+-->
 <style>
+*{box-sizing:border-box}
 body{margin:0}
-a{color:#0B6E69}a:hover{color:#08524E}
-.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:#1A1C19;text-decoration:none;font-size:14px;line-height:20px}
-.nav:hover{background:#E4E0D7;color:#1A1C19}
-.nav.on{background:#D8EEEA;font-weight:600}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:18px;font-weight:500;padding:3px 8px;border-radius:6px;background:#F5E9CC;color:#8A5A00;white-space:nowrap}
-.btn{font:inherit;font-size:14px;line-height:20px;font-weight:500;min-height:36px;padding:0 16px;border-radius:10px;border:1px solid #84877E;background:#FFFFFF;color:#1A1C19;display:inline-flex;align-items:center;gap:8px;cursor:pointer;text-decoration:none;box-sizing:border-box}
-.btn:hover{background:#EFECE5;color:#1A1C19}
-.btn.p{background:#0B6E69;border-color:#0B6E69;color:#FFFFFF}
-.btn.s{min-height:28px;font-size:13px;padding:0 12px;border-radius:6px}
-.btn.g{border-color:transparent;background:transparent;color:#5E6259}
-.panel{background:#FFFFFF;border:1px solid #DEDAD0;border-radius:10px}
-.lbl{font-size:12px;line-height:16px;font-weight:500;color:#5E6259;letter-spacing:.02em;text-transform:uppercase}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--accent)}
+.shell{display:flex;min-height:960px;background:var(--surface);color:var(--ink);font:var(--text-body)}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;line-height:20px}
+.nav:hover{background:var(--line)}
+.nav.on{background:var(--accent-soft);font-weight:600}
+.shell>nav{position:sticky;top:0;height:100vh;max-height:960px}
+.lbl{font:var(--text-label);color:var(--ink-muted);letter-spacing:.02em;text-transform:uppercase}
+.muted{color:var(--ink-muted)}.small{font:var(--text-small)}.mono{font:var(--text-mono);font-variant-numeric:tabular-nums}
+.grow{flex:1}
+svg.i{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+.mat{position:relative;flex:1;min-width:0;padding:28px 36px;display:flex;flex-direction:column;gap:var(--space-4)}
+.mat h1{margin:0;font:var(--text-title)}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--space-4)}
+.head p{margin:4px 0 0}
+.row{display:flex;gap:var(--space-2);align-items:center}
+.btn{font:500 14px/20px var(--font-sans);min-height:36px;padding:0 var(--space-4);border-radius:var(--radius-md);border:1px solid var(--line-strong);background:var(--surface-raised);color:var(--ink);display:inline-flex;align-items:center;gap:var(--space-2);cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--surface-sunken)}
+.btn.p{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.s{min-height:30px;font-size:13px;padding:0 var(--space-3);border-radius:var(--radius-sm)}
+.btn.g{border-color:transparent;background:transparent}
+.btn.danger{color:var(--rate-again)}
+.btn:focus-visible,.filter:focus-visible,.th:focus-visible,.r:focus-visible,.open:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tabs{display:flex;gap:var(--space-6);border-bottom:1px solid var(--line)}
+.tabs a{padding:8px 0 10px;color:var(--ink-muted);text-decoration:none;font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:var(--ink);border-color:var(--ink)}
+
+.addweb{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface-raised)}
+.addweb input{flex:1;height:36px;padding:0 var(--space-3);border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface-raised)}
+
+.toolbar{display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap}
+.search{display:flex;align-items:center;gap:var(--space-2);padding:0 10px;height:36px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--surface-raised);color:var(--ink-muted);flex:1;min-width:240px}
+.search:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.search input{border:0;outline:0;background:transparent;color:var(--ink);flex:1;min-width:0}
+.search input::-webkit-search-cancel-button{display:none}
+.x{border:0;background:none;padding:2px;display:inline-flex;color:var(--ink-muted);cursor:pointer}
+.seg{display:flex;height:36px;padding:3px;gap:2px;background:var(--surface-sunken);border-radius:var(--radius-md)}
+.seg button{border:0;background:none;padding:0 var(--space-3);border-radius:7px;font:500 13px/18px var(--font-sans);color:var(--ink-muted);cursor:pointer;white-space:nowrap}
+.seg button b{font:500 12px/16px var(--font-mono);margin-left:4px}
+.seg button.on{background:var(--surface-raised);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.dd{position:relative}
+.filter{font:var(--text-small);height:36px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface-raised);display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;max-width:230px}
+.filter span{overflow:hidden;text-overflow:ellipsis}
+.filter.on{border-color:var(--accent);background:var(--accent-soft)}
+.menu{position:absolute;z-index:20;top:42px;right:0;width:290px;max-height:400px;overflow:auto;padding:6px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface-raised);box-shadow:var(--shadow-card)}
+.menu .search{height:34px;margin-bottom:6px;min-width:0}
+.menu .o{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:32px;padding:0 var(--space-2);border:0;border-radius:var(--radius-sm);background:none;text-align:left;cursor:pointer;font:var(--text-small)}
+.menu .o:hover{background:var(--surface-sunken)}
+.menu .o.on{background:var(--accent-soft);font-weight:500}
+.menu .o .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+
+.bulk{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border-radius:var(--radius-md);background:var(--ink);color:var(--surface-raised)}
+.bulk b{margin:0 var(--space-2) 0 4px;font-weight:600}
+.bulk .btn{background:transparent;color:inherit;border-color:color-mix(in srgb,var(--surface-raised) 35%,transparent)}
+.bulk .btn:hover{background:color-mix(in srgb,var(--surface-raised) 12%,transparent)}
+.bulk .btn.g{border-color:transparent}
+.bulk .btn.danger{background:var(--rate-again);border-color:var(--rate-again);color:var(--on-accent)}
+
+.list{border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface-raised);overflow:clip}
+.g6{display:grid;grid-template-columns:20px minmax(0,1fr) 150px 190px 56px 64px 112px 20px;align-items:center;gap:14px;padding:0 14px}
+.nomod .g6{grid-template-columns:20px minmax(0,1fr) 200px 56px 64px 112px 20px}
+.nomod .c-mod{display:none}
+.lh{position:sticky;top:0;z-index:5;height:36px;border-bottom:1px solid var(--line);background:var(--surface-sunken)}
+.th{border:0;background:none;padding:0;display:inline-flex;align-items:center;gap:4px;font:var(--text-label);color:var(--ink-muted);cursor:pointer;text-align:left}
+.th.on{color:var(--ink)}
+.th.num,.num{justify-self:end;text-align:right}
+.th svg{width:12px;height:12px}
+.r{min-height:40px;border-bottom:1px solid var(--line);cursor:pointer;font:var(--text-small)}
+.r:hover{background:var(--surface)}
+.r.sel{background:var(--accent-soft)}
+.r.isopen{background:var(--surface-sunken)}
+.r>*{min-width:0}
+.name{display:flex;align-items:center;gap:10px;min-width:0;color:var(--ink-muted)}
+.name span{font:500 14px/20px var(--font-sans);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+mark{background:var(--concept-soft);color:inherit;border-radius:3px}
+input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--accent);cursor:pointer}
+.st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--ink-muted)}
+.st svg{width:14px;height:14px}
+.st.run{color:var(--accent)}.st.fail{color:var(--rate-again)}.st.check{color:var(--rate-hard)}
+.st.run,.st.fail,.st.check{font-weight:500}
+.unr{color:var(--rate-hard)}
+
+.detail{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--space-4) var(--space-8);padding:var(--space-4) 14px 0 48px;border-bottom:1px solid var(--line)}
+.secs{border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden;margin-top:var(--space-2)}
+.sec{display:grid;grid-template-columns:minmax(0,1fr) 62px 230px;gap:var(--space-3);align-items:center;min-height:38px;padding:0 var(--space-3);font:var(--text-small);border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec a{text-decoration:none}
+.sel-out{height:28px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-raised);padding:0 var(--space-2);display:flex;align-items:center;gap:6px;min-width:0}
+.sel-out .cut{flex:1}
+.meta{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px var(--space-4);margin:var(--space-2) 0 0;font:var(--text-small)}
+.meta dt{color:var(--ink-muted)}.meta dd{margin:0;overflow-wrap:anywhere}
+.foot{grid-column:1/-1;display:flex;align-items:center;gap:var(--space-2);padding:10px 0 12px;border-top:1px dashed var(--line)}
+.formula{grid-column:1/-1;display:flex;align-items:center;gap:var(--space-4);padding:var(--space-3) var(--space-4);border:1px solid var(--line);border-left:3px solid var(--rate-hard);border-radius:var(--radius-md);background:var(--surface-raised)}
+.formula .f{font:italic 400 15px/22px var(--font-serif);padding:4px 10px;border-radius:var(--radius-sm);background:var(--surface-sunken);white-space:nowrap}
+.formula .f.bad{background:var(--diff-remove)}
+.badge{display:inline-flex;font:var(--text-label);padding:1px 8px;border-radius:var(--radius-pill);background:var(--surface-sunken);color:var(--ink-muted)}
+.badge.primary{background:var(--diff-add);color:var(--rate-good)}
+.badge.unrated{background:var(--concept-soft);color:var(--rate-hard)}
+
+.inside{display:flex;align-items:center;gap:var(--space-2);padding:10px 14px;border-bottom:1px solid var(--line);font:var(--text-small);background:var(--surface)}
+.hit{display:block;padding:10px 14px 12px 48px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+.hit:hover{background:var(--surface)}
+.hit p{margin:2px 0 0;font:var(--text-small);color:var(--ink-muted)}
+.pager{display:flex;align-items:center;gap:var(--space-2);padding:10px 14px;font:var(--text-small);color:var(--ink-muted)}
+.empty{padding:var(--space-12) var(--space-4);text-align:center;color:var(--ink-muted)}
+.r:has(+ .pager),.r:last-child{border-bottom-color:var(--line)}
+.drop{position:absolute;inset:12px;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);border:2px dashed var(--accent);border-radius:var(--radius-lg);background:color-mix(in srgb,var(--accent-soft) 92%,transparent);text-align:center}
+.drop svg{width:32px;height:32px;color:var(--accent)}
+.drop b{font:var(--text-heading)}
+[hidden]{display:none!important}
+@media (max-width:767px){.shell>nav{display:none!important}}
 </style>
 </head>
 <body>
-<div style="display:flex;flex-wrap:wrap;min-height:960px;background:#F7F5F0;color:#1A1C19;font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:15px;line-height:22px">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="file" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></symbol>
+  <symbol id="slides" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></symbol>
+  <symbol id="ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17v.5"/></symbol>
+  <symbol id="spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
+  <symbol id="redo" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+</svg>
+<div class="shell">
 <nav aria-label="Main navigation" style="flex:0 1 232px;box-sizing:border-box;padding:20px 12px;border-right:1px solid #DEDAD0;background:#EFECE5;display:flex;flex-direction:column;gap:4px">
 <div style="display:flex;align-items:center;gap:10px;padding:0 10px 16px"><span style="display:flex;color:#0B6E69"><svg width="36" height="17" viewBox="0 0 48 22.7" fill="none" aria-hidden="true"><path d="M4.70 2.00C4.57 2.05 4.19 2.10 3.95 2.28C3.71 2.47 3.47 2.76 3.26 3.12C3.05 3.48 2.85 3.94 2.69 4.45C2.52 4.97 2.38 5.57 2.27 6.21C2.16 6.84 2.08 7.55 2.04 8.27C2.00 9.00 1.99 9.77 2.02 10.53C2.05 11.29 2.12 12.08 2.23 12.83C2.33 13.59 2.48 14.35 2.65 15.05C2.83 15.75 3.05 16.44 3.29 17.04C3.53 17.65 3.81 18.22 4.11 18.69C4.40 19.17 4.73 19.58 5.07 19.90C5.40 20.21 5.77 20.45 6.13 20.58C6.49 20.72 6.87 20.76 7.24 20.71C7.61 20.66 7.98 20.51 8.34 20.27C8.70 20.04 9.06 19.70 9.40 19.30C9.73 18.89 10.05 18.39 10.34 17.84C10.64 17.29 10.91 16.65 11.15 15.99C11.39 15.32 11.60 14.59 11.78 13.85C11.96 13.12 12.11 12.33 12.22 11.57C12.33 10.81 12.41 10.02 12.45 9.28C12.50 8.53 12.51 7.79 12.49 7.11C12.47 6.43 12.42 5.77 12.35 5.20C12.27 4.63 12.17 4.10 12.05 3.66C11.94 3.23 11.80 2.86 11.65 2.59C11.51 2.33 11.34 2.14 11.19 2.06C11.03 1.97 10.86 1.98 10.71 2.09C10.56 2.19 10.40 2.39 10.27 2.68C10.14 2.96 10.02 3.34 9.92 3.79C9.83 4.24 9.75 4.78 9.71 5.37C9.67 5.96 9.66 6.62 9.68 7.31C9.70 8.00 9.75 8.75 9.85 9.50C9.94 10.24 10.07 11.03 10.23 11.80C10.40 12.56 10.61 13.34 10.85 14.07C11.09 14.80 11.37 15.53 11.68 16.18C11.99 16.83 12.33 17.46 12.70 18.00C13.07 18.54 13.47 19.02 13.88 19.41C14.30 19.80 14.74 20.12 15.19 20.34C15.64 20.56 16.11 20.69 16.57 20.73C17.03 20.76 17.51 20.70 17.97 20.54C18.43 20.39 18.89 20.13 19.33 19.80C19.77 19.47 20.21 19.04 20.62 18.55C21.02 18.06 21.42 17.48 21.78 16.86C22.14 16.25 22.47 15.55 22.77 14.84C23.07 14.13 23.35 13.37 23.58 12.61C23.82 11.86 24.02 11.06 24.19 10.31C24.36 9.55 24.50 8.78 24.60 8.06C24.71 7.35 24.78 6.65 24.82 6.02C24.87 5.40 24.88 4.81 24.88 4.30C24.87 3.80 24.84 3.36 24.80 3.01C24.77 2.67 24.70 2.40 24.64 2.23C24.59 2.06 24.51 1.98 24.45 2.00C24.39 2.02 24.32 2.14 24.27 2.34C24.22 2.55 24.18 2.85 24.16 3.23C24.14 3.61 24.14 4.08 24.17 4.61C24.20 5.14 24.25 5.75 24.33 6.40C24.42 7.04 24.54 7.76 24.69 8.49C24.85 9.21 25.03 9.99 25.26 10.75C25.49 11.51 25.76 12.31 26.06 13.06C26.36 13.81 26.70 14.56 27.08 15.26C27.45 15.95 27.86 16.63 28.30 17.22C28.74 17.82 29.21 18.37 29.70 18.83C30.19 19.29 30.71 19.69 31.24 19.99C31.77 20.29 32.32 20.50 32.88 20.62C33.43 20.74 34.00 20.77 34.56 20.70C35.11 20.63 35.68 20.46 36.23 20.20C36.77 19.95 37.32 19.60 37.84 19.17C38.36 18.75 38.87 18.24 39.34 17.67C39.82 17.11 40.28 16.46 40.70 15.79C41.12 15.12 41.52 14.38 41.88 13.64C42.24 12.90 42.57 12.11 42.87 11.35C43.16 10.58 43.42 9.80 43.65 9.06C43.88 8.32 44.07 7.58 44.24 6.91C44.40 6.24 44.53 5.59 44.65 5.03C44.76 4.47 44.84 3.96 44.91 3.54C44.98 3.12 45.03 2.77 45.07 2.52C45.11 2.27 45.14 2.10 45.17 2.04C45.20 1.97 45.22 2.00 45.26 2.12C45.30 2.24 45.33 2.46 45.39 2.76C45.46 3.06 45.53 3.46 45.63 3.93C45.73 4.39 45.94 5.28 46.00 5.54" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span style="font-weight:600;font-size:16px">Sokra</span></div>
 <a class="nav" href="Main.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Learning Hub</span></a><a class="nav" href="Modules.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg><span>Modules</span></a><a class="nav" href="Session.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Sessions</span></a><a class="nav" href="Quiz.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg><span>Flashcards</span></a><a class="nav" href="Konzepte.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.3 7l7.4.6M7.2 8.2l2 7.4M16.6 10l-5 6.3"/></svg><span>Concepts</span></a><a class="nav on" href="Material.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Raw material</span></a>
@@ -36,46 +163,197 @@ a{color:#0B6E69}a:hover{color:#08524E}
 <span style="color:#5E6259">Local · nothing synced</span>
 </div>
 </nav>
-<main style="flex:999 1 560px;min-width:0;box-sizing:border-box;padding:24px 32px;display:flex;flex-direction:column;gap:20px">
-<header style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
-<div><h1 style="margin:0;font-size:22px;line-height:28px;font-weight:600">Raw material</h1><p style="margin:0;font-size:13px;line-height:18px;color:#5E6259">Everything stays on this computer. The AI reads pages as image and text.</p></div>
-</header>
-<label style="position:relative;display:flex;align-items:center;gap:16px;padding:18px 20px;border:1.5px dashed #84877E;border-radius:10px;background:#FFFFFF;cursor:pointer">
-<span style="width:40px;height:40px;border-radius:10px;background:#D8EEEA;color:#0B6E69;display:inline-flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg></span>
-<span style="flex:1;display:flex;flex-direction:column"><span style="font-weight:600">Drop PDFs or slides here</span><span style="font-size:13px;line-height:18px;color:#5E6259">or attach them in the chat · PDF, PPTX, images</span></span>
-<span class="btn">Choose files</span>
-<input type="file" multiple style="position:absolute;width:1px;height:1px;opacity:0">
-</label>
-<div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">
-<section class="panel" aria-label="Documents" style="flex:2 1 520px;min-width:0;overflow-x:auto">
-<table style="width:100%;border-collapse:collapse;font-size:14px;line-height:20px">
-<thead><tr style="text-align:left"><th class="lbl" style="padding:12px 16px;font-weight:500">Document</th><th class="lbl" style="padding:12px 16px;font-weight:500">Module</th><th class="lbl" style="padding:12px 16px;font-weight:500">Pages</th><th class="lbl" style="padding:12px 16px;font-weight:500">Status</th></tr></thead>
-<tbody>
-<tr style="background:#D8EEEA;border-top:1px solid #DEDAD0"><td style="padding:12px 16px"><span style="display:flex;align-items:center;gap:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span style="display:flex;flex-direction:column"><span style="font-weight:500">Analysis II notes</span><span style="font-size:12px;line-height:16px;color:#5E6259">PDF · layout parser</span></span></span></td><td style="padding:12px 16px;color:#5E6259">Analysis II</td><td style="padding:12px 16px;font-family:'IBM Plex Mono',monospace;font-size:13px">214</td><td style="padding:12px 16px"><span style="font-size:12px;line-height:16px;font-weight:500;color:#9A4A00;background:#F5E9CC;padding:2px 8px;border-radius:999px;white-space:nowrap">Review 3 formulas</span></td></tr>
-<tr style="border-top:1px solid #DEDAD0"><td style="padding:12px 16px"><span style="display:flex;align-items:center;gap:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span style="display:flex;flex-direction:column"><span style="font-weight:500">ML lecture 07 – Optimization</span><span style="font-size:12px;line-height:16px;color:#5E6259">Slides · vision model</span></span></span></td><td style="padding:12px 16px;color:#5E6259">Machine Learning</td><td style="padding:12px 16px;font-family:'IBM Plex Mono',monospace;font-size:13px">42</td><td style="padding:12px 16px"><span style="font-size:12px;line-height:16px;font-weight:500;color:#0B6E69;background:#D8EEEA;padding:2px 8px;border-radius:999px;white-space:nowrap">Running · 64%</span></td></tr>
-<tr style="border-top:1px solid #DEDAD0"><td style="padding:12px 16px"><span style="display:flex;align-items:center;gap:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span style="display:flex;flex-direction:column"><span style="font-weight:500">ML lecture 06 – Backprop</span><span style="font-size:12px;line-height:16px;color:#5E6259">Slides · vision model</span></span></span></td><td style="padding:12px 16px;color:#5E6259">Machine Learning</td><td style="padding:12px 16px;font-family:'IBM Plex Mono',monospace;font-size:13px">38</td><td style="padding:12px 16px"><span style="font-size:12px;line-height:16px;font-weight:500;color:#067647;background:#DDF3E4;padding:2px 8px;border-radius:999px;white-space:nowrap">Processed</span></td></tr>
-<tr style="border-top:1px solid #DEDAD0"><td style="padding:12px 16px"><span style="display:flex;align-items:center;gap:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span style="display:flex;flex-direction:column"><span style="font-weight:500">Problem set 9</span><span style="font-size:12px;line-height:16px;color:#5E6259">PDF · layout parser</span></span></span></td><td style="padding:12px 16px;color:#5E6259">Analysis II</td><td style="padding:12px 16px;font-family:'IBM Plex Mono',monospace;font-size:13px">4</td><td style="padding:12px 16px"><span style="font-size:12px;line-height:16px;font-weight:500;color:#067647;background:#DDF3E4;padding:2px 8px;border-radius:999px;white-space:nowrap">Processed</span></td></tr>
-<tr style="border-top:1px solid #DEDAD0"><td style="padding:12px 16px"><span style="display:flex;align-items:center;gap:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span style="display:flex;flex-direction:column"><span style="font-weight:500">Linear Algebra notes</span><span style="font-size:12px;line-height:16px;color:#5E6259">PDF · layout parser</span></span></span></td><td style="padding:12px 16px;color:#5E6259">Linear Algebra</td><td style="padding:12px 16px;font-family:'IBM Plex Mono',monospace;font-size:13px">168</td><td style="padding:12px 16px"><span style="font-size:12px;line-height:16px;font-weight:500;color:#067647;background:#DDF3E4;padding:2px 8px;border-radius:999px;white-space:nowrap">Processed</span></td></tr>
-</tbody>
-</table>
-</section>
-<section aria-label="Details" style="flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:16px">
-<div class="panel" style="padding:16px 20px;display:flex;flex-direction:column;gap:10px">
-<span style="font-weight:600">Analysis II notes</span>
-<ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px"><li style="display:flex;gap:10px;align-items:center;font-size:13px;line-height:18px"><span style="width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#DDF3E4;color:#067647">✓</span><span style="color:#1A1C19">Pages rendered</span></li><li style="display:flex;gap:10px;align-items:center;font-size:13px;line-height:18px"><span style="width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#DDF3E4;color:#067647">✓</span><span style="color:#1A1C19">Layout and formulas detected</span></li><li style="display:flex;gap:10px;align-items:center;font-size:13px;line-height:18px"><span style="width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#DDF3E4;color:#067647">✓</span><span style="color:#1A1C19">Figures described (31)</span></li><li style="display:flex;gap:10px;align-items:center;font-size:13px;line-height:18px"><span style="width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#F5E9CC;color:#9A4A00">!</span><span style="color:#1A1C19">Formulas checked: 3 differ</span></li><li style="display:flex;gap:10px;align-items:center;font-size:13px;line-height:18px"><span style="width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#DDF3E4;color:#067647">✓</span><span style="color:#1A1C19">Concepts matched</span></li><li style="display:flex;gap:10px;align-items:center;font-size:13px;line-height:18px"><span style="width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#EFECE5;color:#5E6259">…</span><span style="color:#5E6259">Visuals pre-generated: 4 of 6</span></li></ol>
+<main class="mat" id="main"></main>
 </div>
-<div class="panel" style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
-<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:600">Formula 4.12 · p. 51</span><span style="font-size:12px;line-height:16px;color:#5E6259">1 of 3</span></div>
-<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-<figure style="margin:0;display:flex;flex-direction:column;gap:4px"><span class="lbl">Original</span><div style="background:#EFECE5;border-radius:6px;padding:14px 8px;text-align:center;font-family:'Source Serif 4',Georgia,serif;font-style:italic;font-size:15px">‖x<sub>k+1</sub> − x*‖ ≤ q‖x<sub>k</sub> − x*‖</div></figure>
-<figure style="margin:0;display:flex;flex-direction:column;gap:4px"><span class="lbl">Detected</span><div style="background:#FBE0DD;border-radius:6px;padding:14px 8px;text-align:center;font-family:'Source Serif 4',Georgia,serif;font-style:italic;font-size:15px">‖x<sub>k+1</sub> − x*‖ ≤ q‖x<sub>k</sub>‖</div></figure>
-</div>
-<p style="margin:0;font-size:13px;line-height:18px;color:#5E6259">The right-hand side is missing “− x*”. Proposal: use the original.</p>
-<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn s g">Edit LaTeX</button><button type="button" class="btn s p">Use original</button></div>
-</div>
-</section>
-</div>
-</main>
-</div>
+<script>
+// [name, module, kind, source, pages, added (day in December), status, trust]
+// kind: script | slides | sheet | web. For web pages, source is the site.
+const M={a:"Analysis II",m:"Machine Learning",l:"Linear Algebra",d:"DevOps foundations"};
+const DOCS=[
+["ML lecture 07 – Optimization.pdf","m","slides","Slides",42,21,"run"],
+["Problem set 10.pdf","a","sheet","Problem sheet",4,21,"wait"],
+["Analysis II – lecture notes.pdf","a","script","Script",214,9,"check"],
+["Overview of Docker storage drivers","d","web","docs.docker.com",6,18,"ok","primary"],
+["Docker layers explained (2026 updated)","d","web","devopscube.top",3,18,"ok","unrated"],
+["Dockerfile best practices","d","web","docs.docker.com",9,18,"ok","primary"],
+["namespaces(7) – Linux manual page","d","web","man7.org",7,18,"ok","primary"],
+["cgroups(7) – Linux manual page","d","web","man7.org",14,18,"ok","primary"],
+["Pods – Kubernetes documentation","d","web","kubernetes.io",8,18,"ok","primary"],
+["Deployments – Kubernetes documentation","d","web","kubernetes.io",12,18,"ok","primary"],
+["Service – Kubernetes documentation","d","web","kubernetes.io",11,18,"fail","primary"],
+["Continuous integration","d","web","martinfowler.com",10,18,"ok","reference"],
+["Site reliability engineering, ch. 4: Service level objectives","d","web","sre.google",9,18,"ok","primary"],
+["OCI image format specification","d","web","github.com",5,18,"ok","primary"],
+["Docker networking for beginners","d","web","devopscube.top",4,18,"ok","unrated"],
+["Docker (software)","d","web","en.wikipedia.org",6,18,"ok","reference"],
+["Multi-stage builds","d","web","docs.docker.com",3,18,"ok","primary"],
+["Use Docker Compose","d","web","docs.docker.com",5,18,"ok","primary"],
+["Volumes","d","web","docs.docker.com",6,18,"ok","primary"],
+["Ingress – Kubernetes documentation","d","web","kubernetes.io",8,18,"ok","primary"],
+["ConfigMaps – Kubernetes documentation","d","web","kubernetes.io",4,18,"ok","primary"],
+["Terraform language: state","d","web","developer.hashicorp.com",5,18,"ok","primary"],
+["GitOps principles v1.0.0","d","web","opengitops.dev",1,18,"ok","unrated"],
+["ML lecture 06 – Backpropagation.pdf","m","slides","Slides",38,14,"ok"],
+["ML lecture 05 – Neural networks.pdf","m","slides","Slides",45,12,"ok"],
+["ML lecture 04 – Logistic regression.pdf","m","slides","Slides",36,12,"ok"],
+["ML lecture 03 – Linear regression.pdf","m","slides","Slides",40,12,"ok"],
+["Why momentum really works","m","web","distill.pub",7,15,"ok","reference"],
+["Adam: a method for stochastic optimization","m","web","arxiv.org",15,15,"ok","primary"],
+["Problem set 9.pdf","a","sheet","Problem sheet",4,14,"ok"],
+["Problem set 8.pdf","a","sheet","Problem sheet",3,10,"ok"],
+["Banach fixed-point theorem","a","web","en.wikipedia.org",4,11,"ok","reference"],
+["Linear Algebra – lecture notes.pdf","l","script","Script",168,9,"ok"],
+["Formula sheet Linear Algebra.pdf","l","sheet","Script",2,9,"ok"],
+].map((d,id)=>({id,name:d[0],mod:d[1],kind:d[2],src:d[3],pages:d[4],day:d[5],st:d[6],trust:d[7]}));
+const ST={ok:"Indexed",run:"Running · 64 %",wait:"Waiting",fail:"Failed",check:"3 to check"};
+const STF={ok:"Indexed",run:"Running or waiting",fail:"Failed",check:"Formulas to check"};
+const TRUST={primary:"Primary",reference:"Reference",unrated:"Unrated"};
+const PASSAGES=[
+["Overview of Docker storage drivers","p. 2","A storage driver handles the details about the way <mark>Docker</mark> image layers interact with each other."],
+["Continuous integration","p. 7","… build the service as a <mark>Docker</mark> image once and promote the same image through every environment."],
+["OCI image format specification","p. 1","This specification started from the <mark>Docker</mark> image manifest version 2, schema 2."],
+["namespaces(7) – Linux manual page","p. 3","… how container runtimes such as <mark>Docker</mark> isolate process trees from each other."],
+];
+const SECS={
+ file:[["1 Differentiation in ℝⁿ","12–44","3 Differentiation"],["2 Gradient and directional derivative","45–49","4.1 Gradient"],["3 Gradient descent, Theorem 4.4","50–58","4.2 Gradient descent"],["4 Constrained extrema","59–83",null]],
+ web:[["Images and layers","1–2","2.1 Images and layers"],["Container and layers","2–3","2.1 Images and layers"],["The copy-on-write (CoW) strategy","4–6",null]]};
+
+const s=new URLSearchParams(location.search).get("s");
+const inModule=s==="module";
+const S={q:"",type:"all",mod:"",site:"",st:"",sort:"day",dir:-1,open:null,sel:new Set(),menu:null,mq:"",add:false,passages:false};
+if(s==="search")S.q="docker";
+if(s==="site"){S.type="web";S.menu="site"}
+if(s==="file"){S.open=2;S.mod="a"}
+if(s==="drop")S.mod="d";
+if(s==="web"){S.open=3;S.mod="d"}
+if(s==="select"){S.q="docker";[4,14].forEach(i=>S.sel.add(i))}
+if(s==="passages"){S.q="docker";S.passages=true}
+if(s==="add")S.add=true;
+if(inModule)S.mod="d";
+
+const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ic=n=>`<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`;
+const hl=t=>{const q=S.q.trim();if(!q)return esc(t);const i=t.toLowerCase().indexOf(q.toLowerCase());return i<0?esc(t):esc(t.slice(0,i))+`<mark>${esc(t.slice(i,i+q.length))}</mark>`+esc(t.slice(i+q.length))};
+const hit={
+ q:d=>{const q=S.q.trim().toLowerCase();return !q||d.name.toLowerCase().includes(q)||(d.kind==="web"&&d.src.toLowerCase().includes(q))},
+ type:d=>S.type==="all"||(S.type==="web")===(d.kind==="web"),
+ mod:d=>!S.mod||d.mod===S.mod,
+ site:d=>!S.site||(S.site==="unrated"?d.trust==="unrated":d.kind==="web"&&d.src===S.site),
+ st:d=>!S.st||d.st===S.st||(S.st==="run"&&d.st==="wait")};
+// Counts in a filter respect every other filter, so an option never leads to an empty table.
+const pass=(d,skip)=>Object.keys(hit).every(k=>k===skip||hit[k](d));
+const count=(skip,f)=>DOCS.filter(d=>pass(d,skip)&&f(d)).length;
+
+function status(d){const i={ok:"",run:ic("spin"),wait:"",fail:ic("warn"),check:ic("warn")}[d.st];return `<span class="st ${d.st}">${i}${ST[d.st]}</span>`}
+const icon=d=>ic({web:"globe",slides:"slides"}[d.kind]||"file");
+
+function rowHtml(d){
+ const open=S.open===d.id;
+ return `<div class="g6 r ${S.sel.has(d.id)?"sel":""} ${open?"isopen":""}" role="row" tabindex="0" aria-expanded="${open}" data-row="${d.id}">
+ <input type="checkbox" data-sel="${d.id}" ${S.sel.has(d.id)?"checked":""} aria-label="Select ${esc(d.name)}">
+ <span class="name" title="${esc(d.name)}">${icon(d)}<span>${hl(d.name)}</span></span>
+ <span class="cut c-mod">${M[d.mod]}</span>
+ <span class="cut muted">${d.kind==="web"?hl(d.src):d.src}${d.trust==="unrated"?` <span class="unr">· unrated</span>`:""}</span>
+ <span class="mono num">${d.pages}</span>
+ <span class="muted num">Dec ${d.day}</span>
+ ${status(d)}
+ <span class="muted" style="display:flex">${ic(open?"up":"down")}</span></div>${open?detail(d):""}`;
+}
+function detail(d){
+ const web=d.kind==="web",secs=SECS[web?"web":"file"];
+ return `<div class="detail">
+ ${d.st==="check"?`<div class="formula"><span class="small"><b style="font-weight:600">Formula 4.12 · p. 51</b><br><span class="muted">1 of 3 to check</span></span><span class="small muted">Original</span><span class="f">‖x<sub>k+1</sub> − x*‖ ≤ q‖x<sub>k</sub> − x*‖</span><span class="small muted">Detected</span><span class="f bad">‖x<sub>k+1</sub> − x*‖ ≤ q‖x<sub>k</sub>‖</span><span class="grow"></span><button class="btn s g">Edit LaTeX</button><button class="btn s">Use original</button></div>`:""}
+ <section><span class="lbl">Sections · linked to the outline</span><div class="secs">${secs.map(x=>`<div class="sec"><span class="cut">${x[0]}</span><a href="#" class="num">${web?"part":"pp."} ${x[1]}</a><span class="sel-out ${x[2]?"":"muted"}"><span class="cut">${x[2]||"Not linked"}</span>${ic("down")}</span></div>`).join("")}</div></section>
+ <aside><span class="lbl">Details</span><dl class="meta">
+ ${web?`<dt>Address</dt><dd><a href="#">docs.docker.com/engine/storage/drivers</a></dd><dt>Rating</dt><dd><span class="badge ${d.trust}">${TRUST[d.trust]}</span></dd><dt>Saved</dt><dd>Copy from Dec ${d.day}, ${d.pages} parts</dd><dt>Cited by</dt><dd><a href="Konzepte.html">Image layer</a>, <a href="Konzepte.html">Copy-on-write</a></dd>`
+ :`<dt>Read as</dt><dd>${d.kind==="slides"?"Slides, vision model":"Script, text layer"}</dd><dt>Pages</dt><dd>${d.pages}, 31 with figures</dd><dt>Uploaded</dt><dd>Dec ${d.day}</dd><dt>Cited by</dt><dd><a href="Konzepte.html">Gradient</a>, <a href="Konzepte.html">Gradient descent</a> and 41 more</dd>`}
+ <dt>Module</dt><dd>${M[d.mod]}</dd></dl></aside>
+ <footer class="foot"><button class="btn s p">${ic(web?"ext":"file")}${web?"Open site":"Open original"}</button>${web?`<button class="btn s">Show saved copy</button>`:""}<button class="btn s g">${ic("redo")}${web?"Fetch again":"Index again"}</button><span class="grow"></span><button class="btn s g danger">${ic("trash")}Delete</button></footer></div>`;
+}
+function menu(key,label,opts,extra=""){
+ const cur=S[key],on=opts.find(o=>o[0]===cur);
+ const shown=key==="site"&&S.mq?opts.filter(o=>o[1].toLowerCase().includes(S.mq.toLowerCase())):opts;
+ return `<div class="dd"><button class="filter ${cur?"on":""}" data-menu="${key}" aria-haspopup="listbox" aria-expanded="${S.menu===key}"><span>${cur?on?.[1]:label}</span>${ic("down")}</button>
+ ${S.menu===key?`<div class="menu" role="listbox" aria-label="${label}">${key==="site"?`<label class="search">${ic("search")}<input data-mq value="${esc(S.mq)}" placeholder="Find a site" aria-label="Find a site"></label>`:""}
+ <button class="o ${cur?"":"on"}" data-set="${key}" data-v=""><span class="t">${label}</span></button>${extra}
+ ${shown.map(o=>`<button class="o ${o[0]===cur?"on":""}" data-set="${key}" data-v="${o[0]}"><span class="t">${o[1]}</span><span class="mono muted">${o[2]}</span></button>`+(o[3]?"<hr>":"")).join("")}</div>`:""}</div>`;
+}
+const COLS=[["name","Name"],["mod","Module"],["src","Source"],["pages","Pages"],["day","Added"],["st","Status"]];
+const ORDER={run:0,wait:1,fail:2,check:3,ok:4};
+function render(focus){
+ const rows=DOCS.filter(d=>pass(d));
+ rows.sort((a,b)=>{const v=x=>S.sort==="st"?ORDER[x.st]:S.sort==="mod"?M[x.mod]:x[S.sort];const p=v(a),q=v(b);return (typeof p==="number"?p-q:p.localeCompare(q))*S.dir||a.id-b.id});
+ const base=DOCS.filter(d=>!inModule||d.mod==="d");
+ const sites=[...new Set(DOCS.filter(d=>d.kind==="web").map(d=>d.src))].map(x=>[x,x,count("site",d=>d.src===x)]).filter(o=>o[2]).sort((a,b)=>b[2]-a[2]||a[1].localeCompare(b[1]));
+ const filtered=S.q||S.type!=="all"||(S.mod&&!inModule)||S.site||S.st;
+ const files=base.filter(d=>d.kind!=="web").length,web=base.length-files;
+ const all=rows.length&&rows.every(d=>S.sel.has(d.id)),some=rows.some(d=>S.sel.has(d.id));
+ const q=S.q.trim(),content=q.toLowerCase()==="docker"?PASSAGES.length:0;
+ const add=`<button class="btn" data-add>${ic("globe")}Add web page</button><button class="btn p">${ic("upload")}Upload PDFs</button>`;
+ main.className="mat"+(inModule?" nomod":"");
+ main.innerHTML=`
+ ${inModule?`<header class="head"><div><span class="small muted">Module</span><h1>DevOps foundations</h1><p class="muted">No exam date</p></div><div class="row">${add}</div></header>
+ <nav class="tabs" aria-label="Module"><a href="Module.html">Structure and concepts</a><a class="on" href="Material.html?s=module">Material</a></nav>`
+ :`<header class="head"><div><h1>Raw material</h1><p class="muted">${files} files and ${web} web pages in 4 modules. Click a row to see its sections.</p></div><div class="row">${add}</div></header>`}
+ ${S.add?`<form class="addweb" onsubmit="return false">${ic("globe")}<input type="url" placeholder="https://…" aria-label="Address of the web page">${inModule?"":`<span class="filter">DevOps foundations ${ic("down")}</span>`}<button class="btn p">Add page</button><button type="button" class="x" data-add aria-label="Close">${ic("x")}</button></form>`:""}
+ <div class="toolbar">
+ <label class="search">${ic("search")}<input type="search" id="q" value="${esc(S.q)}" placeholder="Filter by name or site" aria-label="Filter by name or site">${S.q?`<button class="x" data-clearq aria-label="Clear">${ic("x")}</button>`:""}</label>
+ <div class="seg" role="group" aria-label="Type">${[["all","All"],["file","Files"],["web","Web pages"]].map(([k,l])=>`<button class="${S.type===k?"on":""}" data-type="${k}" aria-pressed="${S.type===k}">${l}<b>${count("type",d=>k==="all"||(k==="web")===(d.kind==="web"))}</b></button>`).join("")}</div>
+ ${inModule?"":menu("mod","All modules",Object.entries(M).map(([k,v])=>[k,v,count("mod",d=>d.mod===k)]))}
+ ${S.type==="file"?"":menu("site","All sites",[["unrated","Unrated sites",count("site",d=>d.trust==="unrated"),true],...sites])}
+ ${menu("st","All states",["run","fail","check","ok"].map(k=>[k,STF[k],count("st",d=>d.st===k||(k==="run"&&d.st==="wait"))]))}
+ </div>
+ ${S.sel.size?`<div class="bulk" role="toolbar" aria-label="Selected documents"><b>${S.sel.size} selected</b><button class="btn s">Move to module …</button><button class="btn s">Index again</button><button class="btn s danger">Delete ${S.sel.size}</button><span class="grow"></span><button class="btn s g" data-clearsel>Clear selection</button></div>`:""}
+ <div class="list" role="table" aria-label="Documents">
+ ${S.passages?"":`<div class="g6 lh" role="row"><input type="checkbox" data-all ${all?"checked":""} aria-label="Select all ${rows.length}">
+ ${COLS.map(([k,l])=>`<button class="th ${S.sort===k?"on":""} ${k==="pages"||k==="day"?"num":""} c-${k}" data-sort="${k}">${l}${S.sort===k?ic(S.dir>0?"up":"down"):""}</button>`).join("")}<span></span></div>`}
+ ${content?`<div class="inside">${ic("search")}${S.passages?`<span><b style="font-weight:600">${content} passages</b> inside the documents mention “${esc(q)}”</span>`:`<span class="muted">${content} passages inside the documents also mention “${esc(q)}”</span>`}<span class="grow"></span><button class="btn s g" style="color:var(--accent)" data-pass>${S.passages?"Back to the names":"Show passages"}</button></div>`:""}
+ ${S.passages?PASSAGES.map(p=>`<a class="hit" href="#"><span style="font-weight:500">${p[0]}</span> <span class="small muted">· ${p[1]}</span><p>${p[2]}</p></a>`).join("")
+ :rows.length?rows.map(rowHtml).join(""):`<div class="empty"><p>No document matches these filters.</p><button class="btn s" data-reset>Clear filters</button></div>`}
+ ${S.passages?"":`<div class="pager"><span>${rows.length} of ${base.length} documents</span>${filtered&&rows.length?`<button class="btn s g" style="min-height:22px;color:var(--accent)" data-reset>Clear filters</button>`:""}<span class="grow"></span><span>↑↓ move · Enter opens · Space selects · / filters</span></div>`}
+ </div>
+ ${s==="drop"?`<div class="drop">${ic("upload")}<b>Drop PDFs to upload</b><span class="muted">They go to DevOps foundations, the module you are filtering by. You can change it afterwards.</span></div>`:""}`;
+ const box=main.querySelector("[data-all]");if(box)box.indeterminate=some&&!all;
+ if(focus){const e=main.querySelector(focus);if(e){e.focus();if(e.setSelectionRange&&e.type!=="checkbox")e.setSelectionRange(e.value.length,e.value.length)}}
+}
+const main=document.getElementById("main");
+const toggleSel=id=>S.sel.has(id)?S.sel.delete(id):S.sel.add(id);
+const rowSel=id=>`[data-row="${id}"]`;
+main.addEventListener("input",e=>{if(e.target.id==="q"){S.q=e.target.value;S.passages=false;S.sel.clear();render("#q")}else if("mq" in e.target.dataset){S.mq=e.target.value;render("[data-mq]")}});
+document.addEventListener("click",e=>{
+ const t=e.target.closest("[data-sel],[data-all],[data-menu],[data-set],[data-type],[data-sort],[data-add],[data-clearq],[data-clearsel],[data-reset],[data-pass],[data-row]");
+ if(e.target.closest('a[href="#"]'))e.preventDefault();
+ if(!t){if(S.menu&&!e.target.closest(".menu")){S.menu=null;render()}return}
+ const d=t.dataset;
+ if(d.sel)toggleSel(+d.sel);
+ else if("all" in d){const rows=DOCS.filter(x=>pass(x)),all=rows.every(x=>S.sel.has(x.id));rows.forEach(x=>all?S.sel.delete(x.id):S.sel.add(x.id))}
+ else if(d.menu){S.menu=S.menu===d.menu?null:d.menu;S.mq=""}
+ else if(d.set){S[d.set]=d.v;S.menu=null;S.sel.clear()}
+ else if(d.type){S.type=d.type;if(d.type==="file")S.site="";S.sel.clear()}
+ else if(d.sort){if(S.sort===d.sort)S.dir*=-1;else{S.sort=d.sort;S.dir=d.sort==="day"||d.sort==="pages"?-1:1}}
+ else if("add" in d)S.add=!S.add;
+ else if("clearq" in d){S.q="";S.passages=false}
+ else if("clearsel" in d)S.sel.clear();
+ else if("reset" in d){S.q="";S.type="all";S.site="";S.st="";if(!inModule)S.mod=""}
+ else if("pass" in d)S.passages=!S.passages;
+ else if(d.row){S.open=S.open===+d.row?null:+d.row;return render(rowSel(d.row))}
+ if(!d.menu)S.menu=d.set?null:S.menu;
+ render("clearq" in d?"#q":null);
+});
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&S.menu){S.menu=null;return render()}
+ if(e.key==="/"&&!e.target.matches("input")){e.preventDefault();return main.querySelector("#q").focus()}
+ const r=e.target.closest?.("[data-row]");if(!r||e.target!==r)return;
+ const list=[...main.querySelectorAll("[data-row]")],i=list.indexOf(r),id=+r.dataset.row;
+ if(e.key==="ArrowDown")list[i+1]?.focus();else if(e.key==="ArrowUp")list[i-1]?.focus();
+ else if(e.key==="Enter"){S.open=S.open===id?null:id;render(rowSel(id))}
+ else if(e.key===" "){toggleSel(id);render(rowSel(id))}
+ else if(e.key==="Escape"&&S.open!==null){S.open=null;render(rowSel(id))}
+ else return;
+ e.preventDefault();
+});
+if(inModule)for(const [href,on] of [["Material.html",false],["Modules.html",true]])document.querySelector(`.nav[href="${href}"]`).classList.toggle("on",on);
+render();
+</script>
 </body>
 </html>

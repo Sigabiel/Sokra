@@ -727,21 +727,73 @@
   <figure><div class="phone">
     <div class="status">9:41<i><em></em><span></span></i></div>
     <div class="scroll">
-      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Raw material</span><span class="ib"><svg><use href="#i-search"/></svg></span></div>
-      <div class="pad" style="padding-bottom:var(--space-2)"><p class="small muted" style="margin:0 0 var(--space-3)">Everything stays on your computer. Sokra reads each page as text and, where it needs to, as an image.</p><a class="btn block"><svg class="ico-s"><use href="#i-upload"/></svg>Upload PDF</a></div>
-      <div class="chips"><span class="chip on">All</span><span class="chip">Analysis II</span><span class="chip">Machine Learning</span><span class="chip">Linear Algebra</span></div>
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Raw material</span><span class="ib on"><svg><use href="#i-plus"/></svg></span></div>
+      <div class="search"><svg class="ico-s"><use href="#i-search"/></svg>Filter by name or site</div>
+      <div class="chips"><span class="chip"><svg class="ico-s"><use href="#i-filter"/></svg>Filter</span><span class="chip on">All <b>34</b></span><span class="chip">Files <b>11</b></span><span class="chip">Web pages <b>23</b></span></div>
       <ul class="list">
-        <li class="li"><span class="lead"><svg class="ico"><use href="#i-file"/></svg></span><span class="main"><span>Analysis II – lecture notes.pdf</span><span class="sub">Analysis II · 214 pages · indexed</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
-        <li class="li"><span class="lead"><svg class="ico"><use href="#i-file"/></svg></span><span class="main"><span>Exercise sheet 7.pdf</span><span class="sub">Analysis II · 4 pages · indexed</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
-        <li class="li"><span class="lead"><svg class="ico"><use href="#i-file"/></svg></span><span class="main"><span>ML slides 01–12.pdf</span><span class="sub" style="color:var(--accent)">Machine Learning · reading page 212 of 340</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
-        <li class="li"><span class="lead"><svg class="ico"><use href="#i-file"/></svg></span><span class="main"><span>Linear Algebra script.pdf</span><span class="sub">Linear Algebra · 168 pages · indexed</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-file"/></svg></span><span class="main"><span>ML lecture 07 – Optimization.pdf</span><span class="sub" style="color:var(--accent)">Machine Learning · reading page 27 of 42</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-file"/></svg></span><span class="main"><span>Problem set 10.pdf</span><span class="sub">Analysis II · 4 pages · waiting</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-globe"/></svg></span><span class="main"><span>Overview of Docker storage drivers</span><span class="sub">docs.docker.com · DevOps foundations</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-globe"/></svg></span><span class="main"><span>Docker layers explained (2026 updated)</span><span class="sub" style="color:var(--rate-hard)">devopscube.top · unrated</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-globe"/></svg></span><span class="main"><span>Dockerfile best practices</span><span class="sub">docs.docker.com · DevOps foundations</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-globe"/></svg></span><span class="main"><span>namespaces(7) – Linux manual page</span><span class="sub">man7.org · DevOps foundations</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-globe"/></svg></span><span class="main"><span>Pods – Kubernetes documentation</span><span class="sub">kubernetes.io · DevOps foundations</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-globe"/></svg></span><span class="main"><span>Service – Kubernetes documentation</span><span class="sub" style="color:var(--rate-again)">kubernetes.io · failed</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
       </ul>
     </div>
     <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab on"><svg><use href="#i-more"/></svg>More</span></nav>
     <div class="home-ind"></div>
-  </div><figcaption><b>Raw material</b>The drop zone becomes an upload button that opens the system file picker. A document pushes its page view with sections; pages are swiped, pinch to zoom.</figcaption></figure>
+  </div><figcaption><b>Raw material</b>The table becomes a list: name on top, source and module below, the status only when it needs attention. Plus opens a sheet with Upload PDFs and Add web page. A long press starts selecting.</figcaption></figure>
 
-  <!-- 22 Settings index -->
+  <!-- 22 Material filters -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Raw material</span><span class="ib on"><svg><use href="#i-plus"/></svg></span></div>
+      <div class="search" style="color:var(--ink)"><svg class="ico-s"><use href="#i-search"/></svg><span style="flex:1">docker</span><svg class="ico-s muted"><use href="#i-x"/></svg></div>
+      <div class="chips"><span class="chip on"><svg class="ico-s"><use href="#i-filter"/></svg>Filter <b>1</b></span><span class="chip on">docs.docker.com <svg class="ico-s"><use href="#i-x"/></svg></span><span class="chip">All <b>5</b></span></div>
+      <ul class="list">
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-globe"/></svg></span><span class="main"><span>Overview of Docker storage drivers</span><span class="sub">docs.docker.com · DevOps foundations</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="lead"><svg class="ico"><use href="#i-globe"/></svg></span><span class="main"><span>Dockerfile best practices</span><span class="sub">docs.docker.com · DevOps foundations</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+      </ul>
+    </div>
+    <div class="scrim"></div>
+    <div class="sheet"><div class="grab"></div>
+      <h3>Filter</h3>
+      <ul class="list" style="margin-top:var(--space-2)">
+        <li class="li"><span class="main"><span>Module</span></span><span class="end">All modules<svg class="ico-s"><use href="#i-right"/></svg></span></li>
+        <li class="li"><span class="main"><span>Site</span></span><span class="end" style="color:var(--accent)">docs.docker.com<svg class="ico-s"><use href="#i-right"/></svg></span></li>
+        <li class="li"><span class="main"><span>State</span></span><span class="end">All states<svg class="ico-s"><use href="#i-right"/></svg></span></li>
+        <li class="li"><span class="main"><span>Sort by</span></span><span class="end">Added, newest first<svg class="ico-s"><use href="#i-right"/></svg></span></li>
+      </ul>
+      <div class="pad" style="display:flex;gap:var(--space-2);padding-top:var(--space-4)"><a class="btn g">Clear</a><a class="btn p" style="flex:1">Show 5 documents</a></div>
+    </div>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Raw material · Filter</b>Typing filters the names at once. Module, site, state and sorting share one sheet; an active filter stays visible as a chip that one tap removes.</figcaption></figure>
+
+  <!-- 23 Material document -->
+  <figure><div class="phone">
+    <div class="status">9:41<i><em></em><span></span></i></div>
+    <div class="scroll">
+      <div class="appbar"><span class="ib"><svg><use href="#i-back"/></svg></span><span class="t">Overview of Docker storage drivers</span><span class="ib"><svg><use href="#i-dotsv"/></svg></span></div>
+      <div class="pad" style="padding-bottom:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3)"><span class="small muted">docs.docker.com · primary source<br>Copy from Dec 18, 6 parts · DevOps foundations</span><div style="display:flex;gap:var(--space-2)"><a class="btn p" style="flex:1">Open site</a><a class="btn" style="flex:1">Saved copy</a></div></div>
+      <div class="sechead" style="padding-top:var(--space-2)"><span class="h2">Sections</span></div>
+      <ul class="list">
+        <li class="li"><span class="main"><span>Images and layers</span><span class="sub">2.1 Images and layers</span></span><span class="end">part 1–2<svg class="ico-s"><use href="#i-right"/></svg></span></li>
+        <li class="li"><span class="main"><span>Container and layers</span><span class="sub">2.1 Images and layers</span></span><span class="end">part 2–3<svg class="ico-s"><use href="#i-right"/></svg></span></li>
+        <li class="li"><span class="main"><span>The copy-on-write (CoW) strategy</span><span class="sub">Not linked to the outline</span></span><span class="end">part 4–6<svg class="ico-s"><use href="#i-right"/></svg></span></li>
+      </ul>
+      <div class="sechead"><span class="h2">Cited by</span></div>
+      <ul class="list">
+        <li class="li"><span class="main"><span>Image layer</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+        <li class="li"><span class="main"><span>Copy-on-write</span></span><svg class="ico-s muted"><use href="#i-right"/></svg></li>
+      </ul>
+    </div>
+    <nav class="tabbar"><span class="tab"><svg><use href="#i-home"/></svg>Hub</span><span class="tab"><svg><use href="#i-modules"/></svg>Modules</span><span class="tab"><svg><use href="#i-chat"/></svg>Sessions</span><span class="tab"><svg><use href="#i-cards"/></svg><b class="badge">42</b>Flashcards</span><span class="tab on"><svg><use href="#i-more"/></svg>More</span></nav>
+    <div class="home-ind"></div>
+  </div><figcaption><b>Raw material · Document</b>A row pushes the document as its own page. Fetch again, move to a module and delete sit in the menu at the top right.</figcaption></figure>
+
+  <!-- 24 Settings index -->
   <figure><div class="phone">
     <div class="status">9:41<i><em></em><span></span></i></div>
     <div class="scroll">
@@ -768,7 +820,7 @@
     <div class="home-ind"></div>
   </div><figcaption><b>Settings</b>The section nav on the left of the desktop page becomes this index, with the current value under each entry. Each entry pushes its own page.</figcaption></figure>
 
-  <!-- 23 Providers page -->
+  <!-- 25 Providers page -->
   <figure><div class="phone">
     <div class="status">9:41<i><em></em><span></span></i></div>
     <div class="scroll">
