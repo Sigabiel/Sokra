@@ -88,6 +88,70 @@ command -v node > /dev/null 2>&1 || fail "Node.js not found in $NODE_DIR (remove
 
 version() { node -p 'require(process.argv[1]).version' "$APP/package.json"; }
 
+# --- Settings -----------------------------------------------------------------------------------
+
+# Server settings in $DATA_DIR/config.json: publicUrl, host, trustProxy. The server reads the same
+# file (apps/server/src/config.ts); environment variables win over it.
+CONFIG_FILE="$DATA_DIR/config.json"
+CONFIG_JS='
+const fs = require("fs");
+const net = require("net");
+const [file, action, key, value] = process.argv.slice(1);
+const stop = (message) => { console.error(message); process.exit(2); };
+let config = {};
+if (fs.existsSync(file)) {
+  try { config = JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch { stop(file + " is not valid JSON. Fix or delete it."); }
+}
+const env = (name) => (process.env[name] || "").trim();
+const loopback = (host) => host === "localhost" || host === "::1" || (net.isIP(host) === 4 && host.startsWith("127."));
+const publicUrl = env("SOKRA_PUBLIC_URL") || config.publicUrl || "";
+if (action === "show") {
+  const open = config.host && (publicUrl || loopback(config.host));
+  const trust = env("SOKRA_TRUST_PROXY");
+  console.log(publicUrl);
+  console.log(env("SOKRA_HOST") || (open ? config.host : "127.0.0.1"));
+  console.log((trust ? trust === "1" || trust === "true" : config.trustProxy === true) ? "on" : "off");
+  process.exit(0);
+}
+const fields = { url: "publicUrl", host: "host", "trust-proxy": "trustProxy" };
+if (!Object.hasOwn(fields, key)) stop("Unknown setting \"" + key + "\". Use url, host or trust-proxy.");
+const parse = {
+  url() {
+    let url;
+    try { url = new URL(value); } catch { stop("Not a URL: " + value); }
+    if (!/^https?:$/.test(url.protocol) || url.pathname !== "/" || url.search || url.hash)
+      stop("Use the bare address, like https://sokra.example.org");
+    return url.origin;
+  },
+  host() {
+    if (value !== "localhost" && !net.isIP(value))
+      stop("Not an IP address: " + value + ". Use 0.0.0.0 for all network interfaces, or 127.0.0.1 for this device only.");
+    if (!publicUrl && !loopback(value))
+      stop("Without a public address Sokra has no sign-in, so anyone on the network could use it.\nSet the address first: sokra config set url https://sokra.example.org");
+    return value;
+  },
+  "trust-proxy"() {
+    if (["on", "true", "1"].includes(value)) return true;
+    if (["off", "false", "0"].includes(value)) return false;
+    stop("Use on or off.");
+  },
+};
+if (action === "unset") delete config[fields[key]];
+else config[fields[key]] = parse[key]();
+fs.mkdirSync(require("path").dirname(file), { recursive: true });
+fs.writeFileSync(file, JSON.stringify(config, null, 2) + "\n");
+'
+
+# Sets PUBLIC_URL, LISTEN_HOST and TRUST_PROXY (on/off) to what the server will use.
+load_settings() {
+  local out
+  out=$(node -e "$CONFIG_JS" "$CONFIG_FILE" show) || exit 1
+  { read -r PUBLIC_URL && read -r LISTEN_HOST && read -r TRUST_PROXY; } <<< "$out"
+}
+
+is_loopback() { case "$1" in localhost | ::1 | 127.*) return 0 ;; *) return 1 ;; esac; }
+
 # --- The running server -------------------------------------------------------------------------
 
 # Sets RUNNING_PID and RUNNING_PORT if the server from the PID file is alive; removes a stale file.
@@ -101,7 +165,16 @@ running() {
   return 1
 }
 
-healthy() { curl -fs --max-time 2 "http://localhost:$1/api/health" > /dev/null 2>&1; }
+# Asks on the address the server listens on (needs load_settings). The Host header stays localhost,
+# which the server always accepts.
+healthy() {
+  local host="$LISTEN_HOST"
+  case "$host" in
+    0.0.0.0 | ::) host=localhost ;;
+    *:*) host="[$host]" ;;
+  esac
+  curl -fs --noproxy '*' --max-time 2 -H "Host: localhost" "http://$host:$1/api/health" > /dev/null 2>&1
+}
 
 # Opens the browser on a desktop only (not over SSH or on a server).
 open_browser() {
@@ -140,15 +213,19 @@ serve() {
 }
 
 print_running() {
-  local url="http://localhost:$1"
+  local url="${PUBLIC_URL:-http://localhost:$1}"
   printf '\n  %s●%s %sSokra %s is running%s\n\n' "$green" "$reset" "$bold" "$(version)" "$reset"
   printf '    %sOpen%s   %s%s%s\n' "$dim" "$reset" "$teal$bold" "$url" "$reset"
+  if ! is_loopback "$LISTEN_HOST"; then
+    printf '    %sPort%s   %s on %s\n' "$dim" "$reset" "$1" "$LISTEN_HOST"
+  fi
   printf '    %sData%s   %s\n' "$dim" "$reset" "$(home_path "$DATA_DIR")"
   printf '    %sLogs%s   sokra logs\n' "$dim" "$reset"
   printf '\n  %sStop it with%s sokra stop\n\n' "$dim" "$reset"
 }
 
 start() {
+  load_settings
   if running; then
     if [ -n "$port_given" ] && [ "$PORT" != "$RUNNING_PORT" ]; then
       fail "Sokra is already running on port $RUNNING_PORT. Move it with: sokra restart --port $PORT"
@@ -162,7 +239,7 @@ start() {
   check_native_modules
 
   if [ -n "$foreground" ]; then
-    printf '%sSokra %s%s on http://localhost:%s %s(Ctrl+C stops it)%s\n' "$bold" "$(version)" "$reset" "$PORT" "$dim" "$reset"
+    printf '%sSokra %s%s on %s %s(Ctrl+C stops it)%s\n' "$bold" "$(version)" "$reset" "${PUBLIC_URL:-http://localhost:$PORT}" "$dim" "$reset"
     serve
   fi
 
@@ -195,7 +272,7 @@ start() {
   done
   [ -z "$tty" ] || printf '\r\033[K\033[?25h'
   print_running "$PORT"
-  open_browser "http://localhost:$PORT"
+  open_browser "${PUBLIC_URL:-http://localhost:$PORT}"
 }
 
 stop() {
@@ -214,6 +291,7 @@ stop() {
 }
 
 status() {
+  load_settings
   if running; then
     print_running "$RUNNING_PORT"
   else
@@ -246,56 +324,46 @@ uninstall() {
   say "${green}✓${reset} Sokra removed. Your learning data stays in $(home_path "$DATA_DIR"); delete that folder to remove it too."
 }
 
-# Server settings in $DATA_DIR/config.json. Only the public address so far.
-CONFIG_JS='
-const fs = require("fs");
-const [file, action, key, value] = process.argv.slice(1);
-const read = () => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return {}; } };
-const config = read();
-if (action === "get") {
-  console.log(config.publicUrl ?? "");
-} else {
-  if (key !== "url") { console.error("Unknown setting \"" + key + "\". Only url is supported."); process.exit(2); }
-  if (action === "unset") delete config.publicUrl;
-  else {
-    let url;
-    try { url = new URL(value); } catch { console.error("Not a URL: " + value); process.exit(2); }
-    if (!/^https?:$/.test(url.protocol) || url.pathname !== "/" || url.search || url.hash) {
-      console.error("Use the bare address, like https://sokra.example.org"); process.exit(2);
-    }
-    config.publicUrl = url.origin;
-  }
-  fs.mkdirSync(require("path").dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(config, null, 2) + "\n");
-}
-'
-
 config() {
-  local file="$DATA_DIR/config.json" action="${args[0]:-get}" key="${args[1]:-url}" url
+  local action="${args[0]:-get}" key="${args[1]:-}"
   case "$action" in
-    get)
-      url=$(node -e "$CONFIG_JS" "$file" get)
-      if [ -n "$url" ]; then
-        say "Public address: ${bold}$url${reset} (sign-in required)"
-      else
-        say "No public address: Sokra runs on this device only, without sign-in."
-        say "${dim}Set one with: sokra config set url https://sokra.example.org${reset}"
-      fi
-      ;;
+    get) print_config ;;
     set)
-      [ ${#args[@]} -eq 3 ] || fail "Usage: sokra config set url https://sokra.example.org"
-      node -e "$CONFIG_JS" "$file" set "$key" "${args[2]}" || exit 1
-      say "${green}✓${reset} Public address set to $(node -e "$CONFIG_JS" "$file" get). Everyone signs in from now on."
-      say "${dim}HTTPS comes from your reverse proxy (see docs/deployment.md). After the restart, sokra logs shows the setup link.${reset}"
-      ! running || exec "$0" restart --port "$RUNNING_PORT"
+      [ ${#args[@]} -eq 3 ] || fail "Usage: sokra config set <url | host | trust-proxy> <value>"
+      node -e "$CONFIG_JS" "$CONFIG_FILE" set "$key" "${args[2]}" || exit 1
+      apply_config
       ;;
     unset)
-      node -e "$CONFIG_JS" "$file" unset "$key" || exit 1
-      say "${green}✓${reset} Public address removed. Sokra runs on this device only, without sign-in."
-      ! running || exec "$0" restart --port "$RUNNING_PORT"
+      [ ${#args[@]} -eq 2 ] || fail "Usage: sokra config unset <url | host | trust-proxy>"
+      node -e "$CONFIG_JS" "$CONFIG_FILE" unset "$key" || exit 1
+      apply_config
       ;;
-    *) fail "Unknown config action \"$action\". Use: sokra config [get | set url <url> | unset url]" ;;
+    *) fail "Unknown config action \"$action\". Use: sokra config [get | set <setting> <value> | unset <setting>]" ;;
   esac
+}
+
+print_config() {
+  load_settings
+  local host_note="only this device can connect"
+  is_loopback "$LISTEN_HOST" || host_note="other devices can connect, over plain HTTP"
+  printf '\n    %surl%s           %s\n' "$dim" "$reset" "${PUBLIC_URL:-not set (no sign-in)}${SOKRA_PUBLIC_URL:+ ${dim}from SOKRA_PUBLIC_URL${reset}}"
+  printf '    %shost%s          %s\n' "$dim" "$reset" "$LISTEN_HOST ${dim}($host_note)${SOKRA_HOST:+ from SOKRA_HOST}${reset}"
+  printf '    %strust-proxy%s   %s\n\n' "$dim" "$reset" "$TRUST_PROXY${SOKRA_TRUST_PROXY:+ ${dim}from SOKRA_TRUST_PROXY${reset}}"
+  if [ -z "$PUBLIC_URL" ]; then
+    say "  ${dim}Reach Sokra from other devices: sokra config set url https://sokra.example.org${reset}"
+  elif is_loopback "$LISTEN_HOST"; then
+    say "  ${dim}Reverse proxy on another machine? Let it connect: sokra config set host 0.0.0.0${reset}"
+  else
+    say "  ${dim}Let only the reverse proxy reach this port in your firewall.${reset}"
+  fi
+}
+
+# After a change: show the settings, and restart a Sokra that this command started.
+apply_config() {
+  say "${green}✓${reset} Saved."
+  print_config
+  if running; then exec "$0" restart --port "$RUNNING_PORT"; fi
+  say "  ${dim}Applies the next time Sokra starts.${reset}"
 }
 
 help() {
@@ -309,16 +377,22 @@ ${bold}Usage:${reset} sokra [command] [options]
   logs        show the server log (--follow to keep watching)
   update      install the latest release (restarts a running Sokra)
   version     print the installed version
-  config      show the public address; config set url <url> makes Sokra
-              reachable there with sign-in, config unset url undoes it
+  config      show the server settings; change them with
+              config set <setting> <value> and config unset <setting>
   uninstall   remove Sokra (keeps your learning data in ~/.sokra)
+
+${bold}Settings:${reset}
+  url           public address, like https://sokra.example.org; turns sign-in on
+  host          IP address to listen on (default 127.0.0.1, this device only);
+                0.0.0.0 lets a reverse proxy on another machine connect
+  trust-proxy   on behind a reverse proxy: take client addresses from X-Forwarded-For
 
 ${bold}Options:${reset}
   -p, --port <port>   port for the app (default 8787, or SOKRA_PORT)
   -f, --foreground    start: stay in the terminal (for systemd and other process managers)
 
 ${bold}Environment:${reset} SOKRA_PORT, SOKRA_DATA_DIR (default ~/.sokra), SOKRA_NO_BROWSER=1,
-  SOKRA_PUBLIC_URL (overrides config set url), SOKRA_TRUST_PROXY=1 (behind a reverse proxy)
+  SOKRA_PUBLIC_URL, SOKRA_HOST, SOKRA_TRUST_PROXY=1 (win over the settings above)
 EOF
 }
 

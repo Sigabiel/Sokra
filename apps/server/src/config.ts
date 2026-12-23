@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { isIP } from "node:net";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -29,6 +30,8 @@ export function resolveWebDir(env: NodeJS.ProcessEnv = process.env): string | un
 /** The server's own settings in the data folder, written by `sokra config set`. */
 interface ServerConfigFile {
   publicUrl?: string;
+  host?: string;
+  trustProxy?: boolean;
 }
 
 function readConfigFile(dataDir: string): ServerConfigFile {
@@ -63,10 +66,40 @@ export function resolvePublicUrl(dataDir: string, env: NodeJS.ProcessEnv = proce
   return new URL(url.origin);
 }
 
+const LOOPBACK = "127.0.0.1";
+
+/** Whether only this device can connect to the address. */
+function isLoopback(host: string): boolean {
+  return host === "localhost" || host === "::1" || (isIP(host) === 4 && host.startsWith("127."));
+}
+
+/**
+ * The address the server listens on: `SOKRA_HOST`, else `host` in `config.json` (`sokra config set
+ * host …`), else 127.0.0.1. Without a public address there is no sign-in, so a host from the config
+ * file that other devices can reach only counts once a public address is set. `SOKRA_HOST` is taken
+ * as is: Docker needs 0.0.0.0 inside the container in local mode too.
+ */
+export function resolveHost(
+  dataDir: string,
+  publicUrl: URL | null,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const fromEnv = env.SOKRA_HOST?.trim();
+  if (fromEnv) return fromEnv;
+  const host = readConfigFile(dataDir).host?.trim();
+  if (!host) return LOOPBACK;
+  if (host !== "localhost" && !isIP(host))
+    throw new Error(`Host "${host}" is not an IP address. Use 0.0.0.0 for all network interfaces.`);
+  return publicUrl || isLoopback(host) ? host : LOOPBACK;
+}
+
 /**
  * Whether a reverse proxy sits in front of Sokra, so `X-Forwarded-For` holds the client's address
  * (used to rate-limit sign-in attempts). Off by default: without a proxy anyone could set that header.
+ * From `SOKRA_TRUST_PROXY`, else from `config.json` (`sokra config set trust-proxy on`).
  */
-export function trustsProxy(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.SOKRA_TRUST_PROXY === "1" || env.SOKRA_TRUST_PROXY === "true";
+export function trustsProxy(dataDir: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  const fromEnv = env.SOKRA_TRUST_PROXY?.trim();
+  if (fromEnv) return fromEnv === "1" || fromEnv === "true";
+  return readConfigFile(dataDir).trustProxy === true;
 }
