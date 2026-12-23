@@ -10,6 +10,7 @@ import {
   Settings,
   SquareStack,
 } from "lucide-react";
+import { AppNotice } from "@/components/AppNotice.tsx";
 import { ServerStatus } from "@/components/ServerStatus.tsx";
 import { SidebarStreak } from "@/components/streak/StreakWidgets.tsx";
 import {
@@ -177,6 +178,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="pb-4">
+        <AppNotice />
         <SidebarMenu>
           <SidebarStreak />
           <NavLink item={{ to: "/settings", label: "nav.settings", icon: Settings }} />

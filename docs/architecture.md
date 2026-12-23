@@ -404,6 +404,21 @@ Every session produces flashcards bound to concepts. Review follows FSRS, in two
 - Modules: all modules including archived ones, creating a module, and per module the professor's outline with a learning goal per term
 - Settings: providers and model per purpose, usage and costs; later the spaced repetition algorithm and its parameters
 
+## Installable app and reminders
+
+Sokra is a Progressive Web App: any Chromium browser (Chrome, Edge) offers to install it, and it then runs in its own window with an icon in the dock or start menu. Safari installs it by hand (Mac: File, Add to Dock; iPhone and iPad: Share, Add to Home Screen). Installing needs a secure context, which `localhost` is; a server reached over the network needs its public HTTPS address (`docs/deployment.md`, Public address and HTTPS).
+
+| Part | Where |
+| --- | --- |
+| Manifest and icons | `apps/web/public/manifest.webmanifest`, `apps/web/public/icons/` (rendered from the logo mark by `apps/web/scripts/build-icons.mjs`) |
+| Service worker | `apps/web/public/sw.js`, plain JavaScript at `/sw.js` so its scope is the whole app. Pages come from the server, with the last good copy as a fallback when it is down (the app then says "Local server not reachable" instead of the browser's error page); hashed assets from `/assets/` are cached; `/api` is never cached. It shows push notifications and opens the app on a click. |
+| Install offer | `apps/web/src/lib/pwa.ts` keeps Chrome's `beforeinstallprompt` event; the sidebar footer (`AppNotice`) and Settings, App and reminders, open the browser's install dialog with it. The browser's own entry in the address bar stays. Once Sokra runs installed, the sidebar offers reminders instead. |
+| Reminders | Web Push with VAPID. The server creates one key pair on first use, in `vapid.json` in the data folder. Each user's subscribed devices are in `push.json` in their workspace (both mode 600; endpoints are capability URLs), and each workspace runs its own reminder check. Each device subscribes in Settings and sends its time zone. `apps/server/src/push/reminders.ts` checks once a minute: after the reminder time (Settings, default 18:00, each device's local time) and once per local day, it asks its reminder sources what to say and sends the first answer. Texts are the `push.*` keys of the web catalogs, formatted by the server in the app language. |
+
+Reminder sources are functions (`ReminderSource`) that return a message or nothing, asked in order: first a running streak whose daily goal is still open ("Keep your 12-day streak", with the cards left), then the cards due today. The first answer is sent, so a device gets at most one notification a day.
+
+Limits: push goes from the Sokra server through the browser vendor's push service (Google, Mozilla, Apple), so the server must be running at reminder time and reach that service; a reminder missed while it was stopped comes when it starts again the same day. A desktop browser must be running to show it; a phone shows it with the browser closed. iPhone and iPad show web notifications only for the installed app, and only over HTTPS, so they need Sokra at a public address. The payload is encrypted end to end and holds only the notification text.
+
 ## Internationalization (i18n)
 
 English is the source language for code, docs, mockups and interface strings. The interface is localized; learning content is not.

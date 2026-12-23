@@ -41,7 +41,7 @@ beforeAll(async () => {
   ctx = withFakes(testContext(), 0);
   await ensureSearchIndex(ctx.db);
   runner = new ResearchRunner(ctx);
-  app = createApp(ctx, new IngestQueue(ctx), new ConceptExtractor(ctx), {}, runner);
+  app = createApp(ctx, new IngestQueue(ctx), new ConceptExtractor(ctx), { research: runner });
 });
 afterAll(() => ctx.db.$disconnect());
 

@@ -79,6 +79,14 @@ Connect Anthropic, Google Gemini, OpenAI, Ollama (local or cloud) or any OpenAI-
 
 <img src=".github/readme/costs.png" alt="Usage and costs per day, per provider and model" width="100%">
 
+### An app on your desktop and phone, with reminders
+
+Sokra is a Progressive Web App. Chrome and Edge offer to install it, on Safari you add it to the Dock or Home Screen, and it then opens in its own window with its own icon. Turn on a daily reminder per device: at the time you choose, Sokra tells you how many cards are due, or how many more keep your streak. Notifications come from your Sokra server through the browser's push service, encrypted end to end. If the server is not running, the app still opens and says so.
+
+On a phone, install Sokra from its [public HTTPS address](docs/deployment.md#public-address-and-https); iPhone and iPad show notifications only for the installed app.
+
+<img src=".github/readme/app.png" alt="Settings: Sokra installed as an app, daily reminder at 18:00 with a test button" width="100%">
+
 ### Coming next
 
 - **Local semantic search** with on-device embeddings, for concepts and material (in review).

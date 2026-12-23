@@ -7,11 +7,13 @@ import type { AiContext } from "./ai/run.ts";
 import { type Access, accountRoutes, clientIp, currentUser } from "./auth/access.ts";
 import { ConceptExtractor } from "./concepts/extract.ts";
 import type { IngestQueue } from "./ingest/queue.ts";
+import { Reminders } from "./push/reminders.ts";
 import { ResearchRunner } from "./research/runner.ts";
 import { cardRoutes } from "./routes/cards.ts";
 import { conceptRoutes } from "./routes/concepts.ts";
 import { documentRoutes, searchRoutes, sectionRoutes } from "./routes/documents.ts";
 import { moduleRoutes } from "./routes/modules.ts";
+import { pushRoutes } from "./routes/push.ts";
 import { researchRoutes } from "./routes/research.ts";
 import { semanticRoutes } from "./routes/semantic.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
@@ -36,6 +38,7 @@ export function workspaceApi(
   ctx: AiContext,
   queue: IngestQueue,
   extractor = new ConceptExtractor(ctx),
+  reminders = new Reminders(ctx),
   research = new ResearchRunner(ctx),
 ) {
   const routes = new Hono()
@@ -56,7 +59,8 @@ export function workspaceApi(
     .route("/settings", settingsRoutes(ctx))
     .route("/streak", streakRoutes(ctx))
     .route("/semantic", semanticRoutes(ctx))
-    .route("/usage", usageRoutes(ctx));
+    .route("/usage", usageRoutes(ctx))
+    .route("/push", pushRoutes(ctx, reminders));
   return new Hono().route(API_PREFIX, routes);
 }
 
@@ -118,10 +122,9 @@ export function createApp(
   ctx: AiContext,
   queue: IngestQueue,
   extractor = new ConceptExtractor(ctx),
-  options: ServerOptions = {},
-  research = new ResearchRunner(ctx),
+  options: ServerOptions & { reminders?: Reminders; research?: ResearchRunner } = {},
 ) {
-  const api = workspaceApi(ctx, queue, extractor, research);
+  const api = workspaceApi(ctx, queue, extractor, options.reminders, options.research);
   const access: Access = {
     service: null,
     publicUrl: null,
