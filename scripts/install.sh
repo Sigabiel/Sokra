@@ -296,11 +296,9 @@ printf 'NODE_DIR=%q\nPNPM_DIR=%q\n' "$node_dir" "$pnpm_dir" > "$SOKRA_HOME/env"
 # Switch over only now, so a failed update leaves the working version in place. Keep the previous
 # release for a manual rollback and remove older ones.
 previous=$(readlink "$SOKRA_HOME/current" 2> /dev/null || true)
-ln -sfn "$release_dir" "$SOKRA_HOME/current.new"
-mv -f "$SOKRA_HOME/current.new" "$SOKRA_HOME/current" 2> /dev/null || {
-  rm -f "$SOKRA_HOME/current"
-  mv "$SOKRA_HOME/current.new" "$SOKRA_HOME/current"
-}
+# Not `mv` onto the link: it follows a link to a directory and moves the new link into the old release.
+ln -sfn "$release_dir" "$SOKRA_HOME/current"
+[ "$(readlink "$SOKRA_HOME/current")" = "$release_dir" ] || abandon "Could not switch $SOKRA_HOME/current to the new version."
 for dir in "$SOKRA_HOME"/releases/*; do
   [ "$dir" = "$release_dir" ] || [ "$dir" = "$previous" ] || rm -rf "$dir"
 done
