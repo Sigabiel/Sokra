@@ -29,6 +29,24 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: shellcheck scripts/install.sh scripts/sokra
+      - name: Install Sokra, then update it, and check that the new version runs
+        env:
+          SOKRA_HOME: ${{ runner.temp }}/sokra-home
+          SOKRA_BIN_DIR: ${{ runner.temp }}/sokra-bin
+          SOKRA_DATA_DIR: ${{ runner.temp }}/sokra-data
+          SOKRA_TARBALL: ${{ runner.temp }}/sokra.tar.gz
+          SOKRA_PORT: "8790"
+        run: |
+          for version in 0.0.1 0.0.2; do
+            sed -i "s/^  \"version\": .*/  \"version\": \"$version\",/" package.json
+            tar -czf "$SOKRA_TARBALL" --exclude=.git --transform 's,^\.,sokra,' .
+            bash scripts/install.sh
+            test "$("$SOKRA_BIN_DIR/sokra" version)" = "$version"
+          done
+          git checkout package.json
+          "$SOKRA_BIN_DIR/sokra" start
+          curl -fs http://localhost:8790/api/health | grep -q '"0.0.2"'
+          "$SOKRA_BIN_DIR/sokra" stop
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
