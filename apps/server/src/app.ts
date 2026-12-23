@@ -7,10 +7,12 @@ import type { AiContext } from "./ai/run.ts";
 import { type Access, accountRoutes, clientIp, currentUser } from "./auth/access.ts";
 import { ConceptExtractor } from "./concepts/extract.ts";
 import type { IngestQueue } from "./ingest/queue.ts";
+import { Reminders } from "./push/reminders.ts";
 import { cardRoutes } from "./routes/cards.ts";
 import { conceptRoutes } from "./routes/concepts.ts";
 import { documentRoutes, searchRoutes, sectionRoutes } from "./routes/documents.ts";
 import { moduleRoutes } from "./routes/modules.ts";
+import { pushRoutes } from "./routes/push.ts";
 import { semanticRoutes } from "./routes/semantic.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
 import { settingsRoutes, usageRoutes } from "./routes/settings.ts";
@@ -30,7 +32,12 @@ export const VERSION: string =
  * One user's API: their modules, material, sessions, cards, concepts, settings and usage, all read
  * from and written to their own workspace (see workspaces.ts). Mounted under /api.
  */
-export function workspaceApi(ctx: AiContext, queue: IngestQueue, extractor = new ConceptExtractor(ctx)) {
+export function workspaceApi(
+  ctx: AiContext,
+  queue: IngestQueue,
+  extractor = new ConceptExtractor(ctx),
+  reminders = new Reminders(ctx),
+) {
   const routes = new Hono()
     // Any change may touch material or concepts: let semantic search catch up (debounced, cheap
     // when nothing changed, because it compares text hashes).
@@ -48,7 +55,8 @@ export function workspaceApi(ctx: AiContext, queue: IngestQueue, extractor = new
     .route("/settings", settingsRoutes(ctx))
     .route("/streak", streakRoutes(ctx))
     .route("/semantic", semanticRoutes(ctx))
-    .route("/usage", usageRoutes(ctx));
+    .route("/usage", usageRoutes(ctx))
+    .route("/push", pushRoutes(ctx, reminders));
   return new Hono().route(API_PREFIX, routes);
 }
 
@@ -110,9 +118,9 @@ export function createApp(
   ctx: AiContext,
   queue: IngestQueue,
   extractor = new ConceptExtractor(ctx),
-  options: ServerOptions = {},
+  options: ServerOptions & { reminders?: Reminders } = {},
 ) {
-  const api = workspaceApi(ctx, queue, extractor);
+  const api = workspaceApi(ctx, queue, extractor, options.reminders);
   const access: Access = {
     service: null,
     publicUrl: null,

@@ -10,6 +10,8 @@ import { openData } from "./db.ts";
 import { IngestQueue } from "./ingest/queue.ts";
 import { ensureSearchIndex } from "./ingest/search.ts";
 import { migrateWorkspace, workspaceDir, workspaceIds } from "./layout.ts";
+import { Reminders } from "./push/reminders.ts";
+import { PushStore } from "./push/store.ts";
 import type { Embedder } from "./semantic/embedder.ts";
 import { SemanticIndex } from "./semantic/index.ts";
 import { VectorStore } from "./semantic/vectors.ts";
@@ -29,6 +31,8 @@ export interface Workspace {
   userId: string;
   ctx: AiContext;
   queue: IngestQueue;
+  /** The user's reminder notifications, checked once a minute. */
+  reminders: Reminders;
   /** The user's API (modules, material, sessions, cards, settings, …) under /api. */
   api: Hono;
 }
@@ -49,7 +53,15 @@ export async function openWorkspace(shared: Shared, userId: string): Promise<Wor
   await syncDefinitionCards(ctx);
   const queue = new IngestQueue(ctx);
   await queue.resume();
-  return { userId, ctx, queue, api: workspaceApi(ctx, queue, new ConceptExtractor(ctx)) };
+  const reminders = new Reminders(ctx, { store: new PushStore(dir, shared.dataDir) });
+  reminders.start();
+  return {
+    userId,
+    ctx,
+    queue,
+    reminders,
+    api: workspaceApi(ctx, queue, new ConceptExtractor(ctx), reminders),
+  };
 }
 
 /** Open workspaces by user ID; each opens once, on first use. */
@@ -77,6 +89,7 @@ export class Workspaces {
     this.open.delete(userId);
     if (open) {
       const workspace = await open.catch(() => null);
+      workspace?.reminders.stop();
       await workspace?.ctx.db.$disconnect();
     }
     const dir = workspaceDir(this.shared.dataDir, userId);

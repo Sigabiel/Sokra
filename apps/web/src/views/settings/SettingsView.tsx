@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Repeat,
   Search,
+  Smartphone,
   User,
   Users,
 } from "lucide-react";
@@ -28,6 +29,7 @@ import { cn } from "@/lib/utils.ts";
 import { useAuthState } from "@/views/auth/AuthGate.tsx";
 import { RowGroup } from "@/views/more/MoreView.tsx";
 import { AccountSection } from "./AccountSection.tsx";
+import { AppSection } from "./AppSection.tsx";
 import { ModelsTable } from "./ModelsSection.tsx";
 import { ProvidersSection } from "./ProvidersSection.tsx";
 import { Section } from "./Section.tsx";
@@ -56,6 +58,7 @@ const NAV: {
   { id: "streak", label: "settings.streak.title", icon: Flame, group: 2 },
   { id: "srs", label: "settings.srs.title", icon: Repeat, group: 2, later: true },
   { id: "language", label: "settings.language.title", icon: Globe, group: 2 },
+  { id: "app", label: "settings.app.title", icon: Smartphone, group: 2 },
   { id: "sync", label: "settings.sync.title", icon: RefreshCw, group: 2, later: true },
 ];
 
@@ -166,6 +169,7 @@ export function SettingsView() {
       </Section>
     ),
     language: <LanguageSection />,
+    app: <AppSection />,
   };
 
   // Phones: an index of the sections; each one opens as its own page (docs/mockups/Mobile.html).
