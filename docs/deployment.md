@@ -65,11 +65,11 @@ Environment variables of the image: `SOKRA_DATA_DIR=/data`, `SOKRA_HOST=0.0.0.0`
 
 ## Public address and HTTPS
 
-To reach Sokra from other devices (for example to install it as an app on a phone), give it a public address and put a reverse proxy in front that terminates HTTPS. Sokra itself only speaks HTTP on `127.0.0.1`; it never handles certificates.
+To reach Sokra from other devices (for example to install it as an app on a phone), give it a public address and put a reverse proxy in front that terminates HTTPS. Sokra itself only speaks HTTP, by default on `127.0.0.1` only; it never handles certificates.
 
 1. Point a domain at the server, e.g. `sokra.example.org`.
 2. Tell Sokra its address: `sokra config set url https://sokra.example.org` (writes `config.json` in the data folder and restarts a running Sokra), or in Docker `-e SOKRA_PUBLIC_URL=https://sokra.example.org`. `SOKRA_PUBLIC_URL` wins over the config file. `sokra config unset url` goes back to local mode.
-3. Set `SOKRA_TRUST_PROXY=1` so sign-in rate limits see the client's address from `X-Forwarded-For` instead of the proxy's. Only set it when a proxy really sits in front; otherwise clients could pick their own address.
+3. Run `sokra config set trust-proxy on` (Docker: `-e SOKRA_TRUST_PROXY=1`) so sign-in rate limits see the client's address from `X-Forwarded-For` instead of the proxy's. Only set it when a proxy really sits in front; otherwise clients could pick their own address.
 4. Run the proxy, for example Caddy, which fetches certificates by itself:
 
 ```caddyfile
@@ -78,7 +78,17 @@ sokra.example.org {
 }
 ```
 
-Traefik or nginx work the same way: forward to `127.0.0.1:8787`, keep the `Host` header, add `X-Forwarded-For`.
+Traefik or nginx work the same way: forward to `127.0.0.1:8787`, keep the `Host` header (nginx: `proxy_set_header Host $host;`, otherwise Sokra answers `forbidden_host`), add `X-Forwarded-For`.
+
+**Proxy on another machine.** Sokra listens on `127.0.0.1`, so a proxy elsewhere gets no connection ("Bad Gateway"). Let it in on the Sokra server, after setting the address:
+
+```bash
+sokra config set host 0.0.0.0        # or only one interface, e.g. 192.168.1.12
+```
+
+Then forward to `<server IP>:8787`. To check from the proxy machine: `curl -H 'Host: sokra.example.org' http://<server IP>:8787/api/health`. The port now speaks unencrypted HTTP to the whole network, so allow only the proxy's IP address in the firewall. Setting the address does not open the port by itself, because a proxy on the same machine does not need it. Without a public address there is no sign-in, so `sokra config set host` refuses an open host then, and `sokra config unset url` closes the port again. In Docker, publish the port with `-p 8787:8787` instead of `-p 127.0.0.1:8787:8787`.
+
+`sokra config` shows all three settings. They are stored in `config.json` in the data folder, so they survive restarts and updates; `SOKRA_PUBLIC_URL`, `SOKRA_HOST` and `SOKRA_TRUST_PROXY` win over them.
 
 With Docker Compose, Sokra and Caddy together:
 
