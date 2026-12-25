@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { DEMO } from "@/demo/flag.ts";
 import { api } from "@/lib/api.ts";
 
 /**
@@ -43,6 +44,7 @@ function isIos(): boolean {
 }
 
 export function installState(): InstallState {
+  if (DEMO) return "unsupported";
   if (!window.isSecureContext || !("serviceWorker" in navigator)) return "insecure";
   if (installedNow || isStandalone()) return "installed";
   if (installEvent) return "available";
@@ -103,6 +105,7 @@ export function useInstallState(): InstallState {
 export type PushSupport = "ready" | "ios-install" | "unsupported";
 
 export function pushSupport(): PushSupport {
+  if (DEMO) return "unsupported";
   const state = installState();
   if (state === "insecure") return "unsupported";
   if (state === "ios") return "ios-install";
