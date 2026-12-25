@@ -7,6 +7,7 @@ import type { AiContext } from "./ai/run.ts";
 import { type Access, accountRoutes, clientIp, currentUser } from "./auth/access.ts";
 import { ConceptExtractor } from "./concepts/extract.ts";
 import type { IngestQueue } from "./ingest/queue.ts";
+import { SectionLinker } from "./ingest/relink.ts";
 import { Reminders } from "./push/reminders.ts";
 import { ResearchRunner } from "./research/runner.ts";
 import { cardRoutes } from "./routes/cards.ts";
@@ -41,6 +42,7 @@ export function workspaceApi(
   reminders = new Reminders(ctx),
   research = new ResearchRunner(ctx),
 ) {
+  const linker = new SectionLinker(ctx);
   const routes = new Hono()
     // Any change may touch material or concepts: let semantic search catch up (debounced, cheap
     // when nothing changed, because it compares text hashes).
@@ -48,8 +50,8 @@ export function workspaceApi(
       await next();
       if (c.req.method !== "GET") ctx.semantic?.schedule();
     })
-    .route("/modules", moduleRoutes(ctx, extractor))
-    .route("/documents", documentRoutes(ctx, queue))
+    .route("/modules", moduleRoutes(ctx, extractor, linker))
+    .route("/documents", documentRoutes(ctx, queue, linker))
     .route("/sections", sectionRoutes(ctx))
     .route("/search", searchRoutes(ctx))
     .route("/sessions", sessionRoutes(ctx))

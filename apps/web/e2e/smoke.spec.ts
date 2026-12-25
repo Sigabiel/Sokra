@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import de from "../src/i18n/locales/de.json" with { type: "json" };
 import en from "../src/i18n/locales/en.json" with { type: "json" };
@@ -302,19 +303,88 @@ test("a module is created with a pasted outline, edited, archived and deleted", 
   await expect(page.getByText(name)).toHaveCount(0);
 });
 
+const fixture = (name: string) => new URL(`../../server/src/test/fixtures/${name}`, import.meta.url).pathname;
+
 test("an uploaded PDF is indexed into sections and found by search", async ({ page }) => {
   await page.goto("/material");
-  await page
-    .getByTestId("upload-input")
-    .setInputFiles(new URL("../../server/src/test/fixtures/notes.pdf", import.meta.url).pathname);
+  await page.getByTestId("upload-input").setInputFiles(fixture("notes.pdf"));
+  // No module is filtered, so Sokra asks where the file belongs.
+  await page.getByRole("dialog").getByRole("button", { name: en["material.upload.start"] }).click();
 
   const row = page.getByTestId("document-row").filter({ hasText: "notes" });
   await expect(row.getByText(en["material.status.ready"])).toBeVisible({ timeout: 30_000 });
-  await row.click();
+  await row.getByText("notes").click();
   await expect(page.getByTestId("section").first()).toBeVisible();
 
+  // The word is in no name, but inside the document.
   await page.getByLabel(en["material.search.placeholder"]).fill("steepest");
+  await expect(page.getByText(en["material.noMatch"])).toBeVisible();
+  await page.getByRole("button", { name: en["material.passages.show"] }).click();
   await expect(page.getByTestId("search-hit").first()).toContainText("steepest");
+});
+
+test("documents are filtered, sorted, moved and deleted together", async ({ page, request, baseURL }) => {
+  const upload = (file: string, name: string) =>
+    request.post(`/api/documents?name=${encodeURIComponent(name)}`, {
+      data: readFileSync(fixture(file)),
+      headers: { "content-type": "application/pdf", origin: baseURL ?? "" },
+    });
+  await upload("slides.pdf", "Filter sheet 10.pdf");
+  await upload("deck.pdf", "Filter sheet 9.pdf");
+  await page.goto("/material");
+  const rows = page.getByTestId("document-row");
+  await page.getByLabel(en["material.search.placeholder"]).fill("sheet filter");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.getByText(en["material.status.ready"])).toHaveCount(2, { timeout: 30_000 });
+
+  await page.getByRole("button", { name: en["material.column.name"], exact: true }).click();
+  await expect(rows.first()).toContainText("Filter sheet 9");
+  await expect(page).toHaveURL(/q=sheet.*sort=name/);
+  await page.reload();
+  await expect(rows.first()).toContainText("Filter sheet 9");
+
+  // Arrow keys and Space select; the bar moves both into a module, which is a filter then.
+  await rows.first().getByRole("button").focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  const bar = page.getByRole("toolbar", { name: en["material.bulk.label"] });
+  await bar.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Analysis II" }).click();
+  await expect(bar).toHaveCount(0);
+  await expect(rows.filter({ hasText: "Analysis II" })).toHaveCount(2);
+
+  await page.getByRole("checkbox", { name: "Select all 2 documents" }).click();
+  await bar.getByRole("button", { name: "Delete 2" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: en["material.delete"] }).click();
+  await expect(page.getByText(en["material.noMatch"])).toBeVisible();
+});
+
+test("on a phone a document opens as its own page and Back returns to the list", async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  await request.post("/api/documents?name=Phone%20sheet.pdf", {
+    data: readFileSync(fixture("slides.pdf")),
+    headers: { "content-type": "application/pdf", origin: baseURL ?? "" },
+  });
+  const context = await browser.newContext({
+    baseURL,
+    locale: "en-US",
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  await page.goto("/material");
+  await page.getByTestId("document-row").filter({ hasText: "Phone sheet" }).tap();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Phone sheet");
+  await expect(page.getByTestId("document-details")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: en["nav.back"] }).tap();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en["view.material.title"]);
+  await context.close();
 });
 
 test("a chapter opens a text session with its breadcrumb", async ({ page }) => {

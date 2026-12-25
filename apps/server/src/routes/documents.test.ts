@@ -384,3 +384,85 @@ describe("upload rules", () => {
     expect(res.status).toBe(415);
   });
 });
+
+describe("changing several documents at once", () => {
+  const post = (body: object) =>
+    app.request("/api/documents/bulk", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const get = async (id: string) => json<DocumentDetail>(await app.request(`/api/documents/${id}`));
+  const moduleNamed = async (name: string, outline: string) =>
+    json<ModuleDetail>(
+      await app.request("/api/modules", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name, outline }),
+      }),
+    );
+  let from: ModuleDetail;
+  let doc: DocumentDetail;
+
+  beforeAll(async () => {
+    ctx.settings.update((s) => {
+      s.models.vision = null;
+      s.models.agent = null;
+      s.models.chat = null;
+    });
+    from = await moduleNamed("Move from", "1 Metric spaces\n2 The gradient");
+    const { id } = await json<DocumentSummary>(await upload("notes.pdf", `moduleId=${from.id}`));
+    await queue.idle();
+    doc = await get(id);
+  });
+
+  it("names the concepts that cite a document, and keeps the citations when it is indexed again", async () => {
+    const section = doc.sections.find((s) => s.title === "2.2 The gradient");
+    const concept = await ctx.db.concept.create({
+      data: { name: "Gradient", shortDefinition: "", lang: "en", deviceId: ctx.deviceId },
+    });
+    await ctx.db.conceptContext.create({
+      data: {
+        conceptId: concept.id,
+        moduleId: from.id,
+        definitionInContext: "",
+        sourceSectionIds: [section?.id ?? ""],
+        deviceId: ctx.deviceId,
+      },
+    });
+    await ctx.db.sectionMention.create({ data: { sectionId: section?.id ?? "", conceptId: concept.id } });
+    expect((await get(doc.id)).citedBy).toEqual([{ id: concept.id, name: "Gradient" }]);
+
+    expect((await post({ action: "reindex", ids: [doc.id] })).status).toBe(204);
+    await queue.idle();
+    const again = await get(doc.id);
+    expect(again.status).toBe("ready");
+    expect(again.sections.map((s) => s.id)).toEqual(doc.sections.map((s) => s.id));
+    expect(again.citedBy).toEqual([{ id: concept.id, name: "Gradient" }]);
+    expect(await ctx.db.sectionMention.count({ where: { sectionId: section?.id } })).toBe(1);
+  });
+
+  it("moves documents and drops the links into the old outline", async () => {
+    const to = await moduleNamed("Move to", "1 Implicit functions");
+    expect(doc.linkedSections).toBeGreaterThan(0);
+    expect((await post({ action: "moveModule", ids: [doc.id], moduleId: "nope" })).status).toBe(404);
+    expect((await post({ action: "moveModule", ids: [doc.id], moduleId: to.id })).status).toBe(204);
+    expect(await get(doc.id)).toMatchObject({ moduleId: to.id, moduleName: "Move to", linkedSections: 0 });
+    await new SectionLinker(ctx, 0).link(to.id);
+    const linked = (await get(doc.id)).sections.filter((s) => s.outlineNodeId);
+    expect(linked.map((s) => s.outlineNodeId)).toEqual([to.outline[0]?.id]);
+
+    // Out of every module and back in: a document without a module can be moved, too.
+    await post({ action: "moveModule", ids: [doc.id], moduleId: null });
+    expect((await get(doc.id)).moduleId).toBeNull();
+    await post({ action: "moveModule", ids: [doc.id], moduleId: from.id });
+    expect((await get(doc.id)).moduleId).toBe(from.id);
+  });
+
+  it("deletes several, and refuses an empty selection", async () => {
+    expect((await post({ action: "delete", ids: [] })).status).toBe(400);
+    expect((await post({ action: "delete", ids: [doc.id] })).status).toBe(204);
+    expect((await app.request(`/api/documents/${doc.id}`)).status).toBe(404);
+    expect(await ctx.db.section.count({ where: { documentId: doc.id } })).toBe(0);
+  });
+});

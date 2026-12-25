@@ -154,7 +154,9 @@ export class SemanticIndex {
     for (const p of passages) {
       const key = `${p.kind}:${p.refId}:${p.chunk}`;
       wanted.add(key);
-      if (stored.get(key)?.hash !== p.hash) todo.push(p);
+      const old = stored.get(key);
+      // A document moved to another module keeps its text but changes its partition.
+      if (old?.hash !== p.hash || old.moduleId !== p.moduleId) todo.push(p);
     }
     this.store.remove([...stored].filter(([key]) => !wanted.has(key)).map(([, v]) => v.id));
     this.pending = todo.length;

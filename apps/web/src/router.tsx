@@ -9,6 +9,13 @@ import { EditCardsView } from "@/views/flashcards/EditCardsView.tsx";
 import { FlashcardsView } from "@/views/flashcards/FlashcardsView.tsx";
 import { ReviewView } from "@/views/flashcards/ReviewView.tsx";
 import { HubView } from "@/views/hub/HubView.tsx";
+import {
+  DOCUMENT_SORTS,
+  DOCUMENT_STATES,
+  DOCUMENT_TYPES,
+  type MaterialFilters,
+  SORT_DIRECTIONS,
+} from "@/views/material/filter.ts";
 import { MaterialView } from "@/views/material/MaterialView.tsx";
 import { ModulesView } from "@/views/modules/ModulesView.tsx";
 import { ModuleView } from "@/views/modules/ModuleView.tsx";
@@ -122,7 +129,21 @@ const routeTree = rootRoute.addChildren([
       moduleId: optional(s.moduleId),
     }),
   }),
-  createRoute({ ...parent, path: "/material", component: MaterialView }),
+  createRoute({
+    ...parent,
+    path: "/material",
+    component: MaterialView,
+    validateSearch: (s: Record<string, unknown>): MaterialFilters => ({
+      q: optional(s.q),
+      type: oneOf(DOCUMENT_TYPES, s.type),
+      moduleId: optional(s.moduleId),
+      site: optional(s.site),
+      state: oneOf(DOCUMENT_STATES, s.state),
+      sort: oneOf(DOCUMENT_SORTS, s.sort),
+      dir: oneOf(SORT_DIRECTIONS, s.dir),
+      doc: optional(s.doc),
+    }),
+  }),
   createRoute({ ...parent, path: "/settings", component: SettingsView }),
   // The More tab on phones (docs/mockups/Mobile.html).
   createRoute({ ...parent, path: "/more", component: MoreView }),

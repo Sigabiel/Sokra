@@ -14,7 +14,7 @@ import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { ApiError, api } from "@/lib/api.ts";
 import { ModuleLectures } from "@/views/lectures/ModuleLectures.tsx";
-import { MaterialBrowser, SearchField, SearchResults } from "@/views/material/MaterialView.tsx";
+import { ModuleMaterial } from "@/views/material/MaterialView.tsx";
 import { useResearchRuns } from "@/views/research/parts.tsx";
 import { ExtractionPanel } from "./ExtractionPanel.tsx";
 import { ModuleGuide } from "./ModuleGuide.tsx";
@@ -179,7 +179,6 @@ function ModuleContent({ module, review }: { module: ModuleDetail; review: boole
   const [tab, setTab] = useState("structure");
   const [settings, setSettings] = useState(false);
   const [pasting, setPasting] = useState(false);
-  const [query, setQuery] = useState("");
   const empty = module.outline.length === 0;
   const isMobile = useIsMobile();
   const examLine = useShortExamLine(module);
@@ -301,15 +300,7 @@ function ModuleContent({ module, review }: { module: ModuleDetail; review: boole
         )}
       </TabsContent>
       <TabsContent value="material" className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
-          <p className="max-w-prose text-muted-foreground">{t("module.material.intro")}</p>
-          <SearchField value={query} onChange={setQuery} />
-        </div>
-        {query.trim().length > 1 ? (
-          <SearchResults query={query} moduleId={module.id} />
-        ) : (
-          <MaterialBrowser moduleId={module.id} />
-        )}
+        <ModuleMaterial moduleId={module.id} />
       </TabsContent>
 
       {settings && <ModuleSettingsDialog module={module} onClose={() => setSettings(false)} />}

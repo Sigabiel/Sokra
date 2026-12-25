@@ -70,15 +70,21 @@ export class VectorStore {
   }
 
   /** Hashes of what is stored, by `kind:refId:chunk`, to find what changed. */
-  hashes(): Map<string, { id: number; hash: string }> {
-    const rows = this.db.prepare("SELECT id, kind, ref_id, chunk, hash FROM items").all() as {
+  hashes(): Map<string, { id: number; hash: string; moduleId: string }> {
+    const rows = this.db.prepare("SELECT id, kind, ref_id, chunk, hash, module_id FROM items").all() as {
       id: number;
       kind: string;
       ref_id: string;
       chunk: number;
       hash: string;
+      module_id: string;
     }[];
-    return new Map(rows.map((r) => [`${r.kind}:${r.ref_id}:${r.chunk}`, { id: r.id, hash: r.hash }]));
+    return new Map(
+      rows.map((r) => [
+        `${r.kind}:${r.ref_id}:${r.chunk}`,
+        { id: r.id, hash: r.hash, moduleId: r.module_id },
+      ]),
+    );
   }
 
   count(): number {
