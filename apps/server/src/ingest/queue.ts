@@ -5,7 +5,8 @@ import { generateFor } from "../ai/run.ts";
 import { agentLanguage } from "../settings/store.ts";
 import { indexWebDocument } from "../web/save.ts";
 import { pageImagePath, readBlob } from "./blobs.ts";
-import { linkSections, type OutlineEntry } from "./link.ts";
+import { linkWhileIndexing } from "./content-link.ts";
+import type { OutlineEntry } from "./link.ts";
 import { moduleOutline } from "./outline.ts";
 import { bookmarks, openPdf, pageText, renderPage } from "./pdf.ts";
 import { dropFromIndex, indexSections } from "./search.ts";
@@ -160,10 +161,7 @@ export class IngestQueue {
         built = markFrame(built);
       }
 
-      const links = linkSections(
-        built.map((s) => s.title),
-        outline,
-      );
+      const links = await this.links(doc.title, built, outline);
       const created: { id: string; title: string; text: string }[] = [];
       let position = 0;
       const save = async (s: BuiltSection, parentId: string | null, link: string | null) => {
@@ -216,6 +214,23 @@ export class IngestQueue {
     } catch {
       return heuristicPlan(slides);
     }
+  }
+
+  /** Outline node per top-level section, by content. Frame sections are never linked and not sent. */
+  private async links(title: string, built: BuiltSection[], outline: OutlineEntry[]) {
+    const content = built.filter((s) => s.role !== "frame");
+    const links = await linkWhileIndexing(
+      this.ctx,
+      title,
+      content.map((s) => ({
+        title: s.title,
+        text: s.text || (s.children ?? []).map((c) => c.text).join("\n"),
+        slides: (s.children ?? []).map((c) => c.title),
+      })),
+      outline,
+    );
+    const byContent = new Map(content.map((s, i) => [s, links[i] ?? null]));
+    return built.map((s) => byContent.get(s) ?? null);
   }
 
   /** Removes sections, pages, page images and search entries of a document (all derived). */

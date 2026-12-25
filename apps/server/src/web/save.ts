@@ -1,5 +1,6 @@
 import type { AiContext } from "../ai/run.ts";
 import { readBlob, writeBlob } from "../ingest/blobs.ts";
+import { linkWhileIndexing } from "../ingest/content-link.ts";
 import { linkSections } from "../ingest/link.ts";
 import { moduleOutline } from "../ingest/outline.ts";
 import { indexSections } from "../ingest/search.ts";
@@ -24,13 +25,16 @@ export function normalUrl(url: string): string {
 /**
  * Saves a web page as material of a module: its readable text as a Markdown blob (the copy the
  * sources were checked against, since pages change), split into parts at its headings. Each part
- * is one "page" and one section, linked to the module outline and indexed for search. Indexing
- * needs no model, so it happens right away. The same address in the same module is saved once.
+ * is one "page" and one section, linked to the module outline and indexed for search, right away. The
+ * same address in the same module is saved once.
  */
 export async function saveWebPage(
   ctx: AiContext,
-  /** `page`: already read (research), so it is not fetched twice. */
-  input: { moduleId: string; url: string; page?: ReadPage },
+  /**
+   * `page`: already read (research), so it is not fetched twice. `links`: how its parts find their
+   * chapter; research links its sources itself, so it needs no model call per page.
+   */
+  input: { moduleId: string; url: string; page?: ReadPage; links?: "content" | "title" },
   resolve?: Parameters<typeof readPage>[2],
 ) {
   const { db, deviceId, dataDir } = ctx;
@@ -71,21 +75,33 @@ export async function saveWebPage(
       deviceId,
     },
   });
-  await indexWebDocument(ctx, document.id);
+  await indexWebDocument(ctx, document.id, input.links);
   return { document: await db.document.findUniqueOrThrow({ where: { id: document.id } }), created: true };
 }
 
 /** Builds pages, sections and the search entries of a saved web page from its stored copy. */
-export async function indexWebDocument(ctx: AiContext, documentId: string) {
+export async function indexWebDocument(
+  ctx: AiContext,
+  documentId: string,
+  linkBy: "content" | "title" = "content",
+) {
   const { db, dataDir } = ctx;
   const doc = await db.document.findUniqueOrThrow({ where: { id: documentId } });
   const markdown = new TextDecoder().decode(readBlob(dataDir, doc.blobHash));
   const parts = splitMarkdown(markdown, doc.title);
   const outline = doc.moduleId ? await moduleOutline(ctx, doc.moduleId) : [];
-  const links = linkSections(
-    parts.map((p) => p.title),
-    outline,
-  );
+  const links =
+    linkBy === "content"
+      ? await linkWhileIndexing(
+          ctx,
+          doc.title,
+          parts.map((p) => ({ title: p.title, text: p.text, slides: [] })),
+          outline,
+        )
+      : linkSections(
+          parts.map((p) => p.title),
+          outline,
+        );
   const created: { id: string; title: string; text: string }[] = [];
   for (const [i, part] of parts.entries()) {
     const page = i + 1;

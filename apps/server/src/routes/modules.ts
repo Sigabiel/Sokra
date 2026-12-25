@@ -17,6 +17,7 @@ import { loadCards } from "../cards/store.ts";
 import { ConceptExtractor } from "../concepts/extract.ts";
 import { sourceQuotes } from "../concepts/store.ts";
 import type { LearningGoal, TermState } from "../generated/prisma/enums.ts";
+import { SectionLinker } from "../ingest/relink.ts";
 import {
   type ConceptCards,
   cardsByConcept,
@@ -286,7 +287,11 @@ function fail(c: Context, error: unknown) {
   throw error;
 }
 
-export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ctx)) {
+export function moduleRoutes(
+  ctx: AiContext,
+  extractor = new ConceptExtractor(ctx),
+  linker = new SectionLinker(ctx),
+) {
   const { db, deviceId } = ctx;
   async function load(id: string) {
     const module = await db.module.findFirst({ where: { id, ...LIVE }, include: moduleInclude });
@@ -561,6 +566,7 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
               deviceId,
             },
           });
+          linker.schedule(moduleId);
           return c.json<ModuleDetail>(await loadDetail(moduleId), 201);
         } catch (error) {
           return fail(c, error);
@@ -572,6 +578,7 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
           await load(moduleId);
           const body = importInput.parse(await c.req.json());
           await insertOutline(moduleId, parseOutline(body.text), null);
+          linker.schedule(moduleId);
           return c.json<ModuleDetail>(await loadDetail(moduleId));
         } catch (error) {
           return fail(c, error);
