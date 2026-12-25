@@ -1,47 +1,41 @@
 /**
- * Links material that is already indexed to the module outline, e.g. when the outline came after the
- * upload. Only sections without a link are touched, so links the learner set stay as they are.
+ * Links material that is already indexed when the outline gains chapters, so that it does not matter
+ * whether the learner uploads files or adds chapters first. Only sections without a link are
+ * touched: links that exist stay as they are.
  */
-import type { SectionLinkStatus } from "@sokra/shared";
 import type { AiContext } from "../ai/run.ts";
 import { linkByContent } from "./content-link.ts";
 import { moduleOutline } from "./outline.ts";
 
-const IDLE: SectionLinkStatus = {
-  state: "idle",
-  documentsDone: 0,
-  documentsTotal: 0,
-  linked: 0,
-  error: null,
-};
+/** Chapters are often typed in one after another; linking waits until the learner pauses. */
+const QUIET_MS = 10_000;
 
 export class SectionLinker {
-  private readonly status = new Map<string, SectionLinkStatus>();
+  private readonly timers = new Map<string, NodeJS.Timeout>();
+  private running: Promise<void> = Promise.resolve();
 
-  constructor(private readonly ctx: AiContext) {}
+  constructor(
+    private readonly ctx: AiContext,
+    private readonly quietMs = QUIET_MS,
+  ) {}
 
-  get(moduleId: string): SectionLinkStatus {
-    return this.status.get(moduleId) ?? IDLE;
+  /** Links the module's unlinked sections in the background once the outline has been quiet for a while. */
+  schedule(moduleId: string) {
+    clearTimeout(this.timers.get(moduleId));
+    const timer = setTimeout(() => {
+      this.timers.delete(moduleId);
+      // One run at a time, so two never pay for the same sections.
+      this.running = this.running
+        .then(() => this.link(moduleId))
+        // The sections stay unlinked and are tried again with the next chapter or indexing.
+        .catch((error) => console.warn(`[link] module ${moduleId}: ${String(error).slice(0, 300)}`));
+    }, this.quietMs);
+    timer.unref();
+    this.timers.set(moduleId, timer);
   }
 
-  /** Starts linking in the background. Returns false if it already runs for this module. */
-  start(moduleId: string): boolean {
-    if (this.get(moduleId).state === "running") return false;
-    const status: SectionLinkStatus = { ...IDLE, state: "running" };
-    this.status.set(moduleId, status);
-    this.run(moduleId, status).then(
-      () => {
-        status.state = "done";
-      },
-      (error) => {
-        status.state = "failed";
-        status.error = (error instanceof Error ? error.message : String(error)).slice(0, 500);
-      },
-    );
-    return true;
-  }
-
-  private async run(moduleId: string, status: SectionLinkStatus) {
+  /** Links every unlinked content section of the module's indexed documents. */
+  async link(moduleId: string) {
     const { db } = this.ctx;
     const outline = await moduleOutline(this.ctx, moduleId);
     if (outline.length === 0) return;
@@ -57,7 +51,6 @@ export class SectionLinker {
       orderBy: { createdAt: "asc" },
       select: { id: true, title: true },
     });
-    status.documentsTotal = documents.length;
     for (const document of documents) {
       const sections = await db.section.findMany({
         where: { documentId: document.id, parentId: null, role: "content", ...unlinked },
@@ -85,9 +78,7 @@ export class SectionLinker {
         if (count === 0) continue;
         // A topic passes its link on to its slides.
         await db.section.updateMany({ where: { parentId: section.id }, data: { outlineNodeId } });
-        status.linked++;
       }
-      status.documentsDone++;
     }
   }
 }

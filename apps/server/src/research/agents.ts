@@ -354,7 +354,12 @@ export async function runResearcher(
           return "Rejected.";
         }
         try {
-          const { document } = await saveWebPage(ctx, { moduleId: input.moduleId, url: page.url, page });
+          const { document } = await saveWebPage(ctx, {
+            moduleId: input.moduleId,
+            url: page.url,
+            page,
+            links: "title",
+          });
           input.keptElsewhere.set(normalUrl(page.url), document.id);
           input.keptElsewhere.set(normalUrl(url), document.id);
           await hooks.judged({

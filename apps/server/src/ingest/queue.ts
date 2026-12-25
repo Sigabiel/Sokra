@@ -5,8 +5,8 @@ import { generateFor } from "../ai/run.ts";
 import { agentLanguage } from "../settings/store.ts";
 import { indexWebDocument } from "../web/save.ts";
 import { pageImagePath, readBlob } from "./blobs.ts";
-import { linkByContent } from "./content-link.ts";
-import { linkSections, type OutlineEntry } from "./link.ts";
+import { linkWhileIndexing } from "./content-link.ts";
+import type { OutlineEntry } from "./link.ts";
 import { moduleOutline } from "./outline.ts";
 import { bookmarks, openPdf, pageText, renderPage } from "./pdf.ts";
 import { dropFromIndex, indexSections } from "./search.ts";
@@ -216,13 +216,10 @@ export class IngestQueue {
     }
   }
 
-  /**
-   * Outline node per top-level section, by content; by title when the model fails, so a document
-   * never fails to index over its links. Frame sections are never linked and not sent.
-   */
+  /** Outline node per top-level section, by content. Frame sections are never linked and not sent. */
   private async links(title: string, built: BuiltSection[], outline: OutlineEntry[]) {
     const content = built.filter((s) => s.role !== "frame");
-    const links = await linkByContent(
+    const links = await linkWhileIndexing(
       this.ctx,
       title,
       content.map((s) => ({
@@ -231,11 +228,6 @@ export class IngestQueue {
         slides: (s.children ?? []).map((c) => c.title),
       })),
       outline,
-    ).catch(() =>
-      linkSections(
-        content.map((s) => s.title),
-        outline,
-      ),
     );
     const byContent = new Map(content.map((s, i) => [s, links[i] ?? null]));
     return built.map((s) => byContent.get(s) ?? null);

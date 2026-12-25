@@ -12,7 +12,12 @@ export function useExtraction(moduleId: string | undefined) {
     queryKey: ["extraction", moduleId],
     queryFn: () => api.extraction(moduleId ?? ""),
     enabled: Boolean(moduleId),
-    refetchInterval: (query) => (query.state.data?.state === "running" ? 1500 : false),
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (data?.state === "running") return 1500;
+      // Material is linked to new chapters in the background; notice when there is something to read.
+      return data?.chaptersWithMaterial === 0 ? 5000 : false;
+    },
   });
   const start = useMutation({
     mutationFn: () => api.startExtraction(moduleId ?? ""),

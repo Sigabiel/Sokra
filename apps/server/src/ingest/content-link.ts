@@ -114,3 +114,17 @@ export async function linkByContent(
   }
   return links.map((link, i) => (link === undefined ? (byTitle[i] ?? null) : link));
 }
+
+/** The same while indexing: titles decide when the model fails, so a document never fails over its links. */
+export async function linkWhileIndexing(...args: Parameters<typeof linkByContent>) {
+  const [, , sections, outline] = args;
+  try {
+    return await linkByContent(...args);
+  } catch (error) {
+    console.warn(`[link] ${args[1]}: ${String(error).slice(0, 300)}`);
+    return linkSections(
+      sections.map((s) => s.title),
+      outline,
+    );
+  }
+}

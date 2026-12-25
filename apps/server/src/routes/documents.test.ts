@@ -1,18 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type {
-  DocumentDetail,
-  DocumentSummary,
-  ModuleDetail,
-  SearchHit,
-  SectionLinkStatus,
-} from "@sokra/shared";
+import type { DocumentDetail, DocumentSummary, ModuleDetail, SearchHit } from "@sokra/shared";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.ts";
 import { IngestQueue } from "../ingest/queue.ts";
+import { SectionLinker } from "../ingest/relink.ts";
 import { ensureSearchIndex } from "../ingest/search.ts";
 import { testContext } from "../test/context.ts";
+import { moduleRoutes } from "./modules.ts";
 
 const fixture = (name: string) => readFileSync(join(import.meta.dirname, "../test/fixtures", name));
 
@@ -293,13 +289,6 @@ describe("linking by content", () => {
     const detail = await json<DocumentDetail>(await app.request(`/api/documents/${id}`));
     return { detail, topic: detail.sections.find((s) => s.title === "Reflexion und Brechung") };
   };
-  const finished = (id: string) =>
-    vi.waitFor(async () => {
-      const status = await json<SectionLinkStatus>(await app.request(`/api/modules/${id}/section-links`));
-      expect(status.state).not.toBe("running");
-      return status;
-    });
-
   let original: typeof ctx.model;
   beforeAll(() => {
     original = ctx.model;
@@ -323,34 +312,55 @@ describe("linking by content", () => {
     expect(detail.sections.filter((s) => s.role === "frame").every((s) => !s.outlineNodeId)).toBe(true);
   });
 
-  it("links earlier material once an outline is pasted in, and keeps links that exist", async () => {
+  it("links earlier material once chapters are added, and keeps links that exist", async () => {
     ctx.model = model("1");
+    const linker = new SectionLinker(ctx, 0);
+    const routes = moduleRoutes(ctx, undefined, linker);
+    const send = (path: string, body: object) =>
+      routes.request(path, { method: "POST", body: JSON.stringify(body) });
     const module = await newModule();
     const id = await deckIn(module.id);
     expect((await topicOf(id)).topic?.outlineNodeId).toBeNull();
 
-    const pasted = await json<ModuleDetail>(
-      await post(`/api/modules/${module.id}/outline/import`, { text: "1 Light transport\n2 Color" }),
-    );
-    expect(await finished(module.id)).toMatchObject({ state: "done", linked: 1, documentsDone: 1 });
-    expect((await topicOf(id)).topic?.outlineNodeId).toBe(pasted.outline[0]?.id);
+    const added = await json<ModuleDetail>(await send(`/${module.id}/outline`, { title: "Light transport" }));
+    await vi.waitFor(async () => expect((await topicOf(id)).topic?.outlineNodeId).toBe(added.outline[0]?.id));
 
     ctx.model = model("2");
-    expect((await post(`/api/modules/${module.id}/section-links`)).status).toBe(202);
-    expect(await finished(module.id)).toMatchObject({ state: "done", linked: 0 });
-    expect((await topicOf(id)).topic?.outlineNodeId).toBe(pasted.outline[0]?.id);
+    await send(`/${module.id}/outline/import`, { text: "Color" });
+    await linker.link(module.id);
+    expect((await topicOf(id)).topic?.outlineNodeId).toBe(added.outline[0]?.id);
   });
 
-  it("reports a failed run and leaves the sections unlinked", async () => {
-    ctx.model = model(null);
-    const module = await newModule("1 Color");
+  it("links earlier material when an outline is pasted in", async () => {
+    ctx.model = model("2");
+    const routes = moduleRoutes(ctx, undefined, new SectionLinker(ctx, 0));
+    const module = await newModule();
     const id = await deckIn(module.id);
-    ctx.model = original; // answers "OK", not JSON
-    await post(`/api/modules/${module.id}/section-links`);
-    expect((await finished(module.id)).state).toBe("failed");
-    const { detail, topic } = await topicOf(id);
+    const pasted = await json<ModuleDetail>(
+      await routes.request(`/${module.id}/outline/import`, {
+        method: "POST",
+        body: JSON.stringify({ text: "1 Color\n2 Light transport" }),
+      }),
+    );
+    await vi.waitFor(async () =>
+      expect((await topicOf(id)).topic?.outlineNodeId).toBe(pasted.outline[1]?.id),
+    );
+  });
+
+  it("indexes the document even when the model's links are unusable", async () => {
+    const usable = model(null)();
+    ctx.model = () =>
+      new MockLanguageModelV4({
+        doGenerate: async (options) => {
+          if (JSON.stringify(options.prompt).includes("sort the sections")) throw new Error("offline");
+          return usable.doGenerate(options);
+        },
+      });
+    const module = await newModule("1 Reflexion und Brechung");
+    const { detail, topic } = await topicOf(await deckIn(module.id));
     expect(detail.status).toBe("ready");
-    expect(topic?.outlineNodeId).toBeNull();
+    // Titles decide instead.
+    expect(topic?.outlineNodeId).toBe(module.outline[0]?.id);
   });
 });
 

@@ -7,7 +7,6 @@ import {
   type ModuleDetail,
   type ModuleSummary,
   type OutlineNodeDto,
-  type SectionLinkStatus,
   type TermSource,
 } from "@sokra/shared";
 import { type Context, Hono } from "hono";
@@ -510,26 +509,6 @@ export function moduleRoutes(
           return fail(c, error);
         }
       })
-      .get("/:id/section-links", async (c) => {
-        try {
-          const id = c.req.param("id");
-          await load(id);
-          return c.json<SectionLinkStatus>(linker.get(id));
-        } catch (error) {
-          return fail(c, error);
-        }
-      })
-      .post("/:id/section-links", async (c) => {
-        try {
-          const id = c.req.param("id");
-          await load(id);
-          // A run that is already going does the same work: report it instead of failing.
-          linker.start(id);
-          return c.json<SectionLinkStatus>(linker.get(id), 202);
-        } catch (error) {
-          return fail(c, error);
-        }
-      })
       .patch("/:id", async (c) => {
         try {
           const id = c.req.param("id");
@@ -587,6 +566,7 @@ export function moduleRoutes(
               deviceId,
             },
           });
+          linker.schedule(moduleId);
           return c.json<ModuleDetail>(await loadDetail(moduleId), 201);
         } catch (error) {
           return fail(c, error);
@@ -598,8 +578,7 @@ export function moduleRoutes(
           await load(moduleId);
           const body = importInput.parse(await c.req.json());
           await insertOutline(moduleId, parseOutline(body.text), null);
-          // Material uploaded before the outline finds its chapters now.
-          linker.start(moduleId);
+          linker.schedule(moduleId);
           return c.json<ModuleDetail>(await loadDetail(moduleId));
         } catch (error) {
           return fail(c, error);

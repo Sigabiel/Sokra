@@ -20,7 +20,6 @@ import { ExtractionPanel } from "./ExtractionPanel.tsx";
 import { ModuleGuide } from "./ModuleGuide.tsx";
 import { ModuleSettingsDialog, PasteOutlineDialog } from "./ModuleSettingsDialog.tsx";
 import { type GoalFilter, OutlineEditor } from "./OutlineEditor.tsx";
-import { SectionLinksPanel } from "./SectionLinksPanel.tsx";
 import { GOALS, GoalDot, termCount, useExamFormat } from "./shared.tsx";
 
 function ExamLine({ module }: { module: ModuleDetail }) {
@@ -309,10 +308,7 @@ function ModuleContent({ module, review }: { module: ModuleDetail; review: boole
         {query.trim().length > 1 ? (
           <SearchResults query={query} moduleId={module.id} />
         ) : (
-          <>
-            <SectionLinksPanel module={module} />
-            <MaterialBrowser moduleId={module.id} />
-          </>
+          <MaterialBrowser moduleId={module.id} />
         )}
       </TabsContent>
 
