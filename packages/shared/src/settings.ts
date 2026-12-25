@@ -116,3 +116,20 @@ export interface StreakSettings {
 }
 
 export const DEFAULT_STREAK_SETTINGS: StreakSettings = { dailyGoal: 20, show: true, animations: true };
+
+/** Web research: where pages are searched and read, and which sites are always allowed or blocked. */
+export interface WebSettings {
+  /** Domains always treated as primary sources (e.g. "docs.mycompany.com"). */
+  allow: string[];
+  /** Domains never used as sources. */
+  block: string[];
+}
+
+export const DEFAULT_WEB_SETTINGS: WebSettings = { allow: [], block: [] };
+
+export interface WebStatus extends WebSettings {
+  /** The search backend in use, or null when none is set up (search needs an Ollama Cloud key). */
+  search: "ollama" | null;
+  /** How pages are read: through Ollama's reader with a key, else fetched directly by the server. */
+  reader: "ollama" | "direct";
+}

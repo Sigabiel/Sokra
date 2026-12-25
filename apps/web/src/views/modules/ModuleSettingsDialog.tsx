@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dialog.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Label } from "@/components/ui/label.tsx";
+import { Switch } from "@/components/ui/switch.tsx";
 import { Textarea } from "@/components/ui/textarea.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
@@ -40,6 +41,7 @@ export function ModuleSettingsDialog({ module, onClose }: { module: ModuleDetail
   const [semester, setSemester] = useState(module.semester ?? "");
   const [examDate, setExamDate] = useState(module.examDate ?? "");
   const [lecturer, setLecturer] = useState(module.lecturer ?? "");
+  const [unlocking, setUnlocking] = useState(module.unlocking);
 
   const update = useModuleMutation(module.id, (body: Parameters<typeof api.updateModule>[1]) =>
     api.updateModule(module.id, body),
@@ -56,7 +58,13 @@ export function ModuleSettingsDialog({ module, onClose }: { module: ModuleDetail
   const submit = (event: FormEvent) => {
     event.preventDefault();
     update.mutate(
-      { name, semester: semester || null, examDate: examDate || null, lecturer: lecturer || null },
+      {
+        name,
+        semester: semester || null,
+        examDate: examDate || null,
+        lecturer: lecturer || null,
+        ...(unlocking !== module.unlocking ? { unlocking } : {}),
+      },
       { onSuccess: onClose },
     );
   };
@@ -113,6 +121,18 @@ export function ModuleSettingsDialog({ module, onClose }: { module: ModuleDetail
               value={lecturer}
               onChange={(e) => setLecturer(e.target.value)}
             />
+          </div>
+          <div className="flex items-start gap-3 rounded-md border p-3">
+            <Switch
+              id="settings-unlocking"
+              checked={unlocking}
+              onCheckedChange={setUnlocking}
+              className="mt-0.5"
+            />
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="settings-unlocking">{t("module.settings.unlocking")}</Label>
+              <p className="type-small text-muted-foreground">{t("module.settings.unlockingNote")}</p>
+            </div>
           </div>
           {(update.isError || remove.isError) && (
             <p className="type-small text-rate-again">{t("module.saveError")}</p>

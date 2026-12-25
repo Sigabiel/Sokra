@@ -3,6 +3,8 @@
 export const LEARNING_GOALS = ["long_term", "until_exam", "reference"] as const;
 export type LearningGoal = (typeof LEARNING_GOALS)[number];
 
+export type ModuleKind = "material" | "research";
+
 /** How many terms of a module have which goal; `unassigned` until the learner chooses. */
 export type GoalCounts = Record<LearningGoal | "unassigned", number>;
 
@@ -14,6 +16,8 @@ export interface ModuleSummary {
   /** Calendar date of the exam (YYYY-MM-DD). */
   examDate: string | null;
   archivedAt: string | null;
+  /** From lecture material, or researched from the web. */
+  kind: ModuleKind;
   /** Top-level outline nodes (chapters). */
   chapterCount: number;
   goals: GoalCounts;
@@ -26,7 +30,20 @@ export interface TermSource {
   documentTitle: string;
   title: string;
   page: number;
+  /** Set when the document is a saved web page. */
+  documentUrl: string | null;
+  /** Web pages only. */
+  site: string | null;
+  trust: SourceTrust | null;
+  /** The passage that supports the definition (research modules), highlighted when the source opens. */
+  quote: string | null;
 }
+
+/**
+ * Where a concept of a module stands: not covered yet, in rotation (cards scheduled), or known (in
+ * the module, definition card suspended). Modules without unlocking keep every term in rotation.
+ */
+export type TermState = "not_covered" | "in_rotation" | "known";
 
 export interface ModuleTermDto {
   id: string;
@@ -38,10 +55,17 @@ export interface ModuleTermDto {
   suggested: boolean;
   /** Named in the lecture's learning outcomes. */
   examHint: boolean;
+  state: TermState;
+  /** In rotation and every card of the concept in this module at an interval of 21 days or more. */
+  learned: boolean;
+  /** In rotation, but its cards keep lapsing (3 or more "again" in 14 days): a repeat lecture helps. */
+  lapsing: boolean;
   /** How this module uses the concept, else its general definition. */
   definition: string | null;
   notation: string | null;
   sources: TermSource[];
+  /** Research modules: kept by the learner although its sources did not meet the source rule. */
+  weaklySourced: boolean;
 }
 
 /** Progress of linking a module's indexed material to its outline. */
@@ -70,6 +94,8 @@ export interface ExtractionStatus {
 export interface OutlineNodeDto {
   id: string;
   title: string;
+  /** Research modules: the saved pages the chapter was built from. */
+  sources: TermSource[];
   terms: ModuleTermDto[];
   children: OutlineNodeDto[];
 }
@@ -78,6 +104,34 @@ export interface ModuleDetail extends ModuleSummary {
   outline: OutlineNodeDto[];
   /** Proposals the learner dismissed; extraction does not propose them again unless restored. */
   dismissed: { id: string; label: string; chapter: string }[];
+  /** Concepts join the rotation one by one, through lectures or by hand (see TermState). */
+  unlocking: boolean;
+  progress: ConceptProgress;
+  /** Per chapter (top-level node, with its sections), in outline order. */
+  chapters: ChapterProgress[];
+  /** The chapter the next lecture teaches: the first one with concepts not covered yet. */
+  nextChapterId: string | null;
+  /** The newest lecture on the next chapter that has started, to continue it. */
+  continueLectureId: string | null;
+}
+
+/**
+ * Progress counted per concept (terms kept long term or until the exam, and known ones). Covered in
+ * lectures: in rotation or known. Learned with cards: learned or known.
+ */
+export interface ConceptProgress {
+  total: number;
+  known: number;
+  /** Includes the learned ones. */
+  inRotation: number;
+  learned: number;
+}
+
+export interface ChapterProgress extends ConceptProgress {
+  id: string;
+  /** "3", as numbered in the outline. */
+  number: string;
+  title: string;
 }
 
 export interface ModuleInput {
@@ -95,6 +149,8 @@ export interface ModuleUpdate {
   lecturer?: string | null;
   examDate?: string | null;
   archived?: boolean;
+  /** Switching it on puts concepts without any reviews back to "not covered yet" (cards suspended). */
+  unlocking?: boolean;
 }
 
 export type Move = "up" | "down";
@@ -118,6 +174,8 @@ export interface TermUpdate {
   label?: string;
   goal?: LearningGoal | null;
   move?: Move;
+  /** By hand: in rotation (cards scheduled), not covered (cards suspended), or known. */
+  state?: TermState;
 }
 
 export interface ApiError {
@@ -127,7 +185,14 @@ export interface ApiError {
 // ---------- Documents (raw material) ----------
 
 export type DocumentStatus = "queued" | "processing" | "ready" | "failed";
-export type DocumentKind = "script" | "slides";
+export type DocumentKind = "script" | "slides" | "web";
+
+/**
+ * How far a web source can be trusted. primary: official documentation, standards, specifications,
+ * university courses, papers. reference: established books, encyclopedias, well-known authors.
+ * unrated: neither list knows the site; the learner judges it.
+ */
+export type SourceTrust = "primary" | "reference" | "unrated";
 
 export interface DocumentSummary {
   id: string;
@@ -146,6 +211,11 @@ export interface DocumentSummary {
   /** Sections hung off the module outline. */
   linkedSections: number;
   createdAt: string;
+  /** Web pages only: where the saved copy came from, and when. */
+  url: string | null;
+  site: string | null;
+  trust: SourceTrust | null;
+  fetchedAt: string | null;
 }
 
 /** content: material to learn; frame: title slide, learning outcomes, recap, reading list and the like. */
@@ -183,12 +253,18 @@ export interface SearchHit {
   pageEnd: number;
   /** Excerpt with hits between \u0002 and \u0003. */
   snippet: string;
+  /** Set when the document is a saved web page. */
+  documentUrl: string | null;
 }
 
 // ---------- Sessions ----------
 
+/** A study session, or a lecture that teaches one chapter and unlocks its concepts. */
+export type SessionKind = "study" | "lecture";
+
 export interface SessionSummary {
   id: string;
+  kind: SessionKind;
   title: string;
   moduleId: string | null;
   moduleName: string | null;
@@ -204,8 +280,11 @@ export interface SessionSummary {
 
 export interface SessionInput {
   moduleId: string;
-  /** Chapter to learn; the whole module when omitted. */
+  /** Chapter to learn; the whole module when omitted. Lectures need one. */
   outlineNodeId?: string | null;
+  kind?: SessionKind;
+  /** A short repeat lecture on one concept whose cards keep lapsing. */
+  repeatTermId?: string | null;
 }
 
 /** A page the tutor put in front of the learner, with the passage it points at. */
@@ -215,6 +294,21 @@ export interface SourceView {
   page: number;
   pageCount: number | null;
   quote: string | null;
+  /** Set for a saved web page: its "pages" are parts of the text, shown as text, not as images. */
+  url?: string | null;
+}
+
+/** One part of a saved web page, as the source panel shows it. */
+export interface WebPageText {
+  documentId: string;
+  page: number;
+  pageCount: number;
+  title: string;
+  /** Markdown. */
+  text: string;
+  url: string;
+  site: string;
+  fetchedAt: string;
 }
 
 /**
@@ -237,13 +331,28 @@ export type ToolActivity =
   | { tool: "show_source"; source: SourceView }
   | { tool: "highlight"; source: SourceView }
   /** `visual` is null while it is drawn; `failed` when drawing it did not work. */
-  | { tool: "visualize"; topic: string; visual: SessionVisual | null; failed?: boolean };
+  | { tool: "visualize"; topic: string; visual: SessionVisual | null; failed?: boolean }
+  /** Lectures: the learner showed understanding; adding the concept to the rotation waits for them. */
+  | {
+      tool: "propose_unlock";
+      termId: string;
+      concept: string;
+      /** What the learner said or did that shows it. */
+      evidence: string;
+      /** The definition card improved instead of a new card, as before and after. */
+      definition: { cardId: string; before: string; after: string } | null;
+      status: "open" | "accepted" | "declined";
+    }
+  /** Lectures: a card that adds something the definition card does not, stored as a proposal. */
+  | { tool: "propose_card"; cardId: string; concept: string | null; front: string; back: string };
 
 export interface ChatMessageDto {
   id: string;
   role: "user" | "assistant";
   /** Typed or spoken. */
   channel: "text" | "voice";
+  /** Spoken, transcribed in the browser and sent as text (dictation mode). */
+  dictated?: boolean;
   text: string;
   activity: ToolActivity[];
   createdAt: string;
@@ -287,6 +396,80 @@ export interface ForkInput {
 /** A side question (/btw): the side conversation so far, ending with the new question. Not stored. */
 export interface AsideInput {
   messages: { role: "user" | "assistant"; text: string }[];
+  /** /deepen: go deeper on the current concept (details, other explanations, examples). Default btw. */
+  mode?: "btw" | "deepen";
+}
+
+/** A message from the learner; `dictated` when it was spoken and transcribed. */
+export interface MessageInput {
+  text: string;
+  dictated?: boolean;
+}
+
+// ---------- Lectures ----------
+
+export interface LectureConcept {
+  termId: string;
+  label: string;
+  state: TermState;
+  /** The concept being taught: the first one of the chapter not covered yet. */
+  now: boolean;
+  learned: boolean;
+  /** Active cards of the concept in this module (the definition card counts). */
+  cards: number;
+}
+
+/** Concepts of an earlier chapter that this one builds on and that are not covered yet. */
+export interface LecturePrerequisites {
+  chapterId: string;
+  chapterNumber: string;
+  chapterTitle: string;
+  concepts: string[];
+}
+
+/** One day of the due-cards forecast. */
+export interface ForecastDay {
+  /** YYYY-MM-DD in the learner's time zone. */
+  date: string;
+  without: number;
+  with: number;
+}
+
+/** How many lectures today, and what this one would add to the reviews of the next 14 days. */
+export interface LecturePace {
+  /** Lectures today before this one (the learner's local day). */
+  lecturesToday: number;
+  unlockedToday: number;
+  /** Concepts of this lecture not covered yet. */
+  newConcepts: number;
+  /** Cards this lecture is expected to add: definition cards plus the module's average per concept. */
+  newCards: number;
+  dailyGoal: number;
+  /** none; gentle after two lectures today; serious from the third. */
+  level: "none" | "gentle" | "serious";
+  forecast: ForecastDay[];
+}
+
+export interface LecturePlan {
+  sessionId: string;
+  moduleId: string;
+  moduleName: string;
+  chapterId: string;
+  chapterNumber: string;
+  chapterTitle: string;
+  chapterCount: number;
+  repeat: { termId: string; label: string } | null;
+  concepts: LectureConcept[];
+  prerequisites: LecturePrerequisites | null;
+  pace: LecturePace;
+}
+
+/** The learner's answer to an unlock proposal in a lecture message. */
+export interface UnlockDecision {
+  messageId: string;
+  /** Index of the proposal in the message's activity. */
+  index: number;
+  accept: boolean;
 }
 
 /** A tool the voice model may call, with its parameters as JSON Schema. */
@@ -339,7 +522,8 @@ export interface PageHighlight {
 export const RATINGS = ["again", "hard", "good", "easy"] as const;
 export type Rating = (typeof RATINGS)[number];
 
-export type CardStatus = "proposed" | "active" | "dismissed";
+/** `suspended`: kept but not scheduled (the definition card of a concept the learner already knows). */
+export type CardStatus = "proposed" | "active" | "dismissed" | "suspended";
 
 /** Where a card is in FSRS: never reviewed, still in short learning steps, or spaced out. */
 export type CardPhase = "new" | "learning" | "review" | "relearning";
@@ -500,8 +684,26 @@ export interface ConceptListItem {
 export interface ConceptSource {
   sectionId: string;
   documentId: string;
+  /** Document title. */
   label: string;
   page: number;
+  /** Title of the section. */
+  title: string;
+  /** The start of the section's text. */
+  excerpt: string;
+  /** The passage that supports the definition, when one was cited (research). */
+  quote: string | null;
+  /** Web pages only. */
+  url: string | null;
+  site: string | null;
+  trust: SourceTrust | null;
+}
+
+export interface AddSourceRequest {
+  moduleId: string;
+  /** A section of the module's material, or a web page to fetch and save. */
+  sectionId?: string;
+  url?: string;
 }
 
 /** How a concept appears in one module. */
@@ -517,9 +719,13 @@ export interface ConceptContextDto {
   /** Where the concept sits in the module outline. */
   terms: { id: string; label: string; chapter: string }[];
   sources: ConceptSource[];
+  /** Research modules: kept by the learner although its sources did not meet the source rule. */
+  weaklySourced: boolean;
   cards: number;
   /** Share of recalls in the last 30 days that were not "again"; null without reviews. */
   retention: number | null;
+  /** Modules that unlock concepts one by one: where the concept stands, switchable by hand. */
+  rotation: { termId: string; state: TermState } | null;
 }
 
 export interface ConceptRelationDto {
@@ -655,4 +861,240 @@ export interface StreakDto {
   milestones: { days: number; reachedOn: string | null }[];
   /** Every day from the first review on, oldest first. */
   days: { day: string; state: StreakDayState }[];
+}
+
+// ---------- Research modules ----------
+
+export const RESEARCH_DEPTHS = ["overview", "working", "formal"] as const;
+/** How deep a research module goes: overview, working knowledge, or formal (specs and theory). */
+export type ResearchDepth = (typeof RESEARCH_DEPTHS)[number];
+
+/** What the interview found out; the research run works from it. */
+export interface ResearchBrief {
+  topic: string;
+  /** What the learner wants to be able to do afterwards. */
+  goal: string | null;
+  /** Concept names the learner already knows: they become concepts without cards. */
+  known: string[];
+  depth: ResearchDepth | null;
+  /** Topics this module covers. */
+  inScope: string[];
+  /** Topics left for later modules of their own. */
+  later: string[];
+  /** How much time the learner has, as they said it ("about 5 hours a week"). */
+  timePerWeek: string | null;
+  /** The interview agent's estimate of the module's size. */
+  chapters: { min: number; max: number } | null;
+  /** Spending limit for the research run in US dollars; null takes the default. */
+  budgetUsd: number | null;
+}
+
+export interface ResearchEstimate {
+  chapters: { min: number; max: number } | null;
+  minutes: { min: number; max: number } | null;
+  /** Null when the model's price is unknown. */
+  costUsd: number | null;
+  /** The model the research would run on, or null when none is chosen. */
+  model: string | null;
+}
+
+export type ResearchStatus = "interview" | "queued" | "running" | "done" | "failed" | "stopped";
+export const RESEARCH_PHASES = ["plan", "explore", "outline", "concepts", "hunt", "check"] as const;
+export type ResearchPhase = (typeof RESEARCH_PHASES)[number];
+/** A hunter looks for more sources for the under-sourced concepts of one chapter. */
+export type ResearchRole = "lead" | "researcher" | "writer" | "hunter" | "verifier";
+export type ResearchTaskStatus = "queued" | "running" | "done" | "failed";
+/**
+ * What an agent is doing; the progress view words it (with `activity` as the detail: a query, a page
+ * title, a count). Researchers and hunters: search, read, judge, report, done. Lead: plan, wait, merge,
+ * write, hunt, verify.
+ */
+export type ResearchActivityKind =
+  | "queued"
+  | "search"
+  | "read"
+  | "judge"
+  | "report"
+  | "plan"
+  | "wait"
+  | "merge"
+  | "write"
+  | "hunt"
+  | "verify"
+  | "done"
+  | "failed";
+
+export interface InterviewChoice {
+  label: string;
+  note: string | null;
+  recommended: boolean;
+}
+
+/** One turn of the interview. Assistant turns may carry a scope pushback and choices to click. */
+export interface InterviewMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  pushback: string | null;
+  /** "depth" choices are shown as the three depth levels; others list their options. */
+  choices: { kind: "depth" | "scope" | "other"; options: InterviewChoice[] } | null;
+  createdAt: string;
+}
+
+export interface ResearchTaskDto {
+  id: string;
+  role: ResearchRole;
+  title: string;
+  status: ResearchTaskStatus;
+  activity: string | null;
+  activityKind: ResearchActivityKind | null;
+  activityUrl: string | null;
+  pagesRead: number;
+  pagesKept: number;
+  /** Sites of the pages read, in order, for the trail of small icons. */
+  trail: { site: string; kept: boolean; trust: SourceTrust | null }[];
+}
+
+export interface ResearchPageDto {
+  id: string;
+  /** Title of the researcher's topic. */
+  topic: string;
+  url: string;
+  site: string;
+  title: string;
+  kept: boolean;
+  trust: SourceTrust | null;
+  /** Why a page was rejected (or, for kept pages, why it was kept). */
+  reason: string | null;
+  documentId: string | null;
+  createdAt: string;
+}
+
+export interface ResearchRunSummary {
+  id: string;
+  topic: string;
+  moduleId: string | null;
+  status: ResearchStatus;
+  phase: ResearchPhase | null;
+  /** 0–100. */
+  progress: number;
+  costUsd: number;
+  budgetUsd: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  /** The learner has seen the "ready" notification. */
+  seen: boolean;
+  /** When the reviewed plan was written into the module; null while it waits for review. */
+  appliedAt: string | null;
+  chapters: number;
+  concepts: number;
+  sourcesKept: number;
+  sourcesRejected: number;
+  error: string | null;
+}
+
+export interface ResearchRunDetail extends ResearchRunSummary {
+  brief: ResearchBrief;
+  /** Topic, goal, depth and scope are set: the research can start. */
+  briefComplete: boolean;
+  estimate: ResearchEstimate;
+  messages: InterviewMessage[];
+  tasks: ResearchTaskDto[];
+  /** Newest first, at most 60. */
+  pages: ResearchPageDto[];
+  /** Web search is set up (or faked in dev). */
+  searchReady: boolean;
+}
+
+export interface ResearchInput {
+  topic: string;
+}
+
+export interface InterviewInput {
+  text: string;
+}
+
+export type ResearchBriefUpdate = Partial<Omit<ResearchBrief, "chapters">>;
+
+export interface ResearchSource {
+  sectionId: string;
+  documentId: string;
+  url: string;
+  site: string;
+  title: string;
+  trust: SourceTrust | null;
+  /** The researcher judged the (unrated) page credible: a named author or institution stands behind it. */
+  credible?: boolean;
+  quote: string;
+  /** The part of the saved page the section is (filled in when the plan is served). */
+  page?: number;
+}
+
+export interface ResearchConcept {
+  name: string;
+  shortDefinition: string;
+  definitionInContext: string;
+  /** The learner already knows it: a concept without an active card. */
+  known: boolean;
+  relations: { type: "prerequisite" | "is_a" | "related"; target: string }[];
+  sources: ResearchSource[];
+}
+
+export interface ResearchChapter {
+  title: string;
+  summary: string;
+  concepts: ResearchConcept[];
+}
+
+/**
+ * Why a concept was left out: out of scope by the brief (later modules), merged into another
+ * concept, failed the verifier's check, or too few reliable sources (see the source rule in
+ * docs/architecture.md). The review words the code; `reason` keeps the model's own words as detail.
+ */
+export const RESEARCH_DROP_CODES = ["out_of_scope", "duplicate", "failed_check", "few_sources"] as const;
+export type ResearchDropCode = (typeof RESEARCH_DROP_CODES)[number];
+
+export interface ResearchDropped {
+  name: string;
+  /** Missing in plans written before codes existed; `reason` is then the whole explanation. */
+  code?: ResearchDropCode;
+  /** Free-text detail (often the model's words). */
+  reason?: string | null;
+  /** Only `few_sources`: the written concept and the chapter it belonged to, for "Keep anyway". */
+  chapter?: number;
+  concept?: ResearchConcept;
+}
+
+/** What a finished run proposes; reviewed and turned into the module in the next step. */
+export interface ResearchPlan {
+  chapters: ResearchChapter[];
+  /** Concepts left out, with the reason (out of scope, failed the check, too few reliable sources). */
+  dropped: ResearchDropped[];
+  /** Known concepts from the brief. */
+  known: string[];
+}
+
+/**
+ * The reviewed plan, sent with "Create module": chapters in the learner's order and names. A concept
+ * points into the stored plan (`ref`, its definition and sources come from there) or, for something
+ * the learner said they know that no chapter covers, has no ref.
+ */
+export interface ResearchModuleInput {
+  chapters: {
+    title: string;
+    concepts: { ref: ResearchConceptRef | null; name: string; known: boolean }[];
+  }[];
+}
+
+/**
+ * A concept of the stored plan: in a chapter, or among the dropped ones the learner keeps anyway
+ * (only those dropped for too few sources; they are marked weakly sourced in the module).
+ */
+export type ResearchConceptRef = { chapter: number; concept: number } | { dropped: number };
+
+export interface ResearchModuleResult {
+  moduleId: string;
+  chapters: number;
+  concepts: number;
+  known: number;
 }

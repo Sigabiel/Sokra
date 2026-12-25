@@ -10,6 +10,7 @@ import {
   type ProviderStatus,
   type StreakSettings,
   type UsageSummary,
+  type WebStatus,
 } from "@sokra/shared";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
@@ -24,6 +25,8 @@ import {
 } from "../ai/providers.ts";
 import { type AiContext, testModel } from "../ai/run.ts";
 import { summarizeUsage } from "../ai/usage.ts";
+import { ollamaKey } from "../web/ollama.ts";
+import { cleanDomains } from "../web/trust.ts";
 
 const providerUpdate = z.object({
   apiKey: z.string().trim().min(1).max(500).nullable().optional(),
@@ -36,6 +39,11 @@ const providerUpdate = z.object({
 const modelUpdate = z.object({
   purpose: z.enum(MODEL_PURPOSES),
   spec: z.string().min(3).max(200).nullable(),
+});
+
+const webUpdate = z.object({
+  allow: z.array(z.string().max(300)).max(200).optional(),
+  block: z.array(z.string().max(300)).max(200).optional(),
 });
 
 const locale = z.string().regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/);
@@ -152,6 +160,19 @@ export function settingsRoutes(ctx: AiContext) {
         return fail(c, error);
       }
     })
+    .get("/web", (c) => c.json<WebStatus>(webStatus(ctx)))
+    .put("/web", async (c) => {
+      try {
+        const change = webUpdate.parse(await c.req.json());
+        settings.update((s) => {
+          if (change.allow) s.web.allow = cleanDomains(change.allow);
+          if (change.block) s.web.block = cleanDomains(change.block);
+        });
+        return c.json<WebStatus>(webStatus(ctx));
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
     .get("/budget", (c) => c.json<Budget>(settings.get().budget))
     .put("/budget", async (c) => {
       try {
@@ -171,4 +192,9 @@ export function usageRoutes(ctx: AiContext) {
     const fetched = ctx.prices.fetchedAt();
     return c.json<UsageSummary>(fetched ? { ...summary, pricesChecked: fetched.slice(0, 10) } : summary);
   });
+}
+
+function webStatus(ctx: AiContext): WebStatus {
+  const key = Boolean(ollamaKey(ctx));
+  return { ...ctx.settings.get().web, search: key ? "ollama" : null, reader: key ? "ollama" : "direct" };
 }

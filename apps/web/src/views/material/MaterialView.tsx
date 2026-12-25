@@ -8,7 +8,14 @@ import { Input } from "@/components/ui/input.tsx";
 import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
-import { DocumentPanel, DocumentsTable, PageDialog, UploadZone, useDocuments } from "./documents.tsx";
+import {
+  DocumentPanel,
+  DocumentsTable,
+  PageDialog,
+  UploadZone,
+  useDocuments,
+  WebPageForm,
+} from "./documents.tsx";
 
 const HIT_START = "\u0002";
 const HIT_END = "\u0003";
@@ -86,7 +93,7 @@ export function SearchResults({ query, moduleId }: { query: string; moduleId?: s
       </ul>
       {open && (
         <PageDialog
-          doc={{ id: open.documentId, title: open.documentTitle }}
+          doc={{ id: open.documentId, title: open.documentTitle, url: open.documentUrl }}
           page={open.pageStart}
           onClose={() => setOpen(null)}
         />
@@ -138,6 +145,7 @@ export function MaterialBrowser({ moduleId }: { moduleId?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <UploadZone moduleId={moduleId} />
+      <WebPageForm moduleId={moduleId} />
       {documents.data?.length === 0 ? (
         <Placeholder>{t("material.empty")}</Placeholder>
       ) : (

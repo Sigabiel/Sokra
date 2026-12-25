@@ -3,10 +3,12 @@ import { join } from "node:path";
 import {
   type Budget,
   DEFAULT_STREAK_SETTINGS,
+  DEFAULT_WEB_SETTINGS,
   type LanguageSettings,
   type ModelChoices,
   type ProviderId,
   type StreakSettings,
+  type WebSettings,
 } from "@sokra/shared";
 
 /**
@@ -26,6 +28,8 @@ export interface DeviceSettings {
   /** Daily reminder notifications; which devices get them is in push.json. */
   reminders: { time: string };
   streak: StreakSettings;
+  /** Sites always allowed or blocked as sources. */
+  web: WebSettings;
 }
 
 type Secrets = Partial<Record<ProviderId, string>>;
@@ -38,6 +42,7 @@ const DEFAULT_SETTINGS: DeviceSettings = {
   semantic: { enabled: false },
   reminders: { time: "18:00" },
   streak: DEFAULT_STREAK_SETTINGS,
+  web: DEFAULT_WEB_SETTINGS,
 };
 
 /**
@@ -88,6 +93,7 @@ export class SettingsStore {
       semantic: { ...DEFAULT_SETTINGS.semantic, ...stored.semantic },
       reminders: { ...DEFAULT_SETTINGS.reminders, ...stored.reminders },
       streak: { ...DEFAULT_SETTINGS.streak, ...stored.streak },
+      web: { ...DEFAULT_SETTINGS.web, ...stored.web },
     };
   }
 

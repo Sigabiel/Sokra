@@ -29,6 +29,14 @@ model Module {
   lecturer  String?
   examDate  DateTime?
   archivedAt DateTime?
+  /// How the module was made: from lecture material, or researched from the web (see ResearchRun).
+  kind      ModuleKind @default(material)
+  /// Research modules: what the learner wants to be able to do, and how deep it goes.
+  goal      String?
+  depth     ResearchDepth?
+  /// Concepts join the review rotation one by one, once a lecture covered them (see ModuleTerm.state).
+  /// On for research modules; material modules can switch it on in the module settings.
+  unlocking Boolean @default(false)
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -40,6 +48,19 @@ model Module {
   documents Document[]
   cards     Card[]
   sessions  Session[]
+  research  ResearchRun[]
+}
+
+enum ModuleKind {
+  material
+  research
+}
+
+/// How deep a research module goes: overview, working knowledge, or formal (specs and theory).
+enum ResearchDepth {
+  overview
+  working
+  formal
 }
 
 /// One chapter or section of a module's outline, as the professor structures it. Tree via parentId.
@@ -50,6 +71,8 @@ model ModuleOutlineNode {
   /// Order among siblings. Fractional, so a node can move between two others without renumbering.
   position Float
   title    String
+  /// Section IDs of the sources a researched chapter was built from: string[] (empty for material modules).
+  sourceSectionIds Json @default("[]")
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -64,6 +87,17 @@ model ModuleOutlineNode {
   sessions Session[]
 
   @@index([moduleId, parentId, position])
+}
+
+/**
+ * Where a concept of a module stands: not covered yet (cards locked until a lecture unlocks it), in
+ * rotation (its cards are scheduled), or known (in the module, its definition card suspended).
+ * Modules without unlocking keep every term in rotation.
+ */
+enum TermState {
+  not_covered
+  in_rotation
+  known
 }
 
 enum LearningGoal {
@@ -84,6 +118,9 @@ model ModuleTerm {
   suggested     Boolean       @default(false)
   /// Concept extraction found it in the lecture's learning outcomes, a hint that the exam asks for it.
   examHint      Boolean       @default(false)
+  state         TermState     @default(in_rotation)
+  /// When the concept last joined the rotation (unlocked in a lecture or by hand); for the daily pace.
+  unlockedAt    DateTime?
   position      Float
 
   createdAt DateTime  @default(now())
@@ -181,6 +218,10 @@ model ConceptContext {
   examples            Json    @default("[]")
   /// Section IDs this context was taken from: string[].
   sourceSectionIds    Json    @default("[]")
+  /// The passages of sources that support the definition: { sectionId, quote }[].
+  sourceQuotes        Json    @default("[]")
+  /// Research modules: kept by the learner although its sources did not meet the source rule.
+  weaklySourced       Boolean @default(false)
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -237,10 +278,19 @@ enum DocumentStatus {
   failed
 }
 
-/// How a document is read: scripts by their text layer, slides page by page through the vision model.
+/// How a document is read: scripts by their text layer, slides page by page through the vision model,
+/// web pages as a saved copy of their readable text.
 enum DocumentKind {
   script
   slides
+  web
+}
+
+/// How far a web source can be trusted (see SourceTrust in packages/shared).
+enum SourceTrust {
+  primary
+  reference
+  unrated
 }
 
 model Document {
@@ -257,6 +307,11 @@ model Document {
   /// Derived: pages done so far while indexing.
   progress  Int            @default(0)
   error     String?
+  /// Web pages: the address the copy was saved from (source data; the blob holds the copy as Markdown).
+  url       String?
+  site      String?
+  fetchedAt DateTime?
+  trust     SourceTrust?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -339,6 +394,14 @@ model SectionMention {
 
 // ---------- Sessions ----------
 
+/// A tutoring session on a module, or the interview that comes before a research run.
+enum SessionKind {
+  study
+  interview
+  /// Teaches one chapter (outlineNodeId) and unlocks its concepts; see docs/architecture.md, Lectures.
+  lecture
+}
+
 model Session {
   id            String    @id @default(uuid(7))
   moduleId      String?
@@ -349,6 +412,9 @@ model Session {
   endedAt       DateTime?
   /// The session this one was copied from with /fork, if any.
   forkedFromId  String?
+  kind          SessionKind @default(study)
+  /// Lectures only: a short repeat lecture on this term, whose cards keep lapsing.
+  repeatTermId  String?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -359,6 +425,7 @@ model Session {
   outlineNode ModuleOutlineNode? @relation(fields: [outlineNodeId], references: [id])
   messages    Message[]
   cards       Card[]
+  research    ResearchRun[]
 
   @@index([moduleId])
 }
@@ -402,13 +469,13 @@ enum CardStatus {
   active
   /// A proposal the learner discarded. Kept so it is not proposed again.
   dismissed
+  /// Kept but not scheduled: the definition card of a concept the learner already knows.
+  suspended
 }
 
+/// A definition card is made once per concept and module from the concept's definition; other cards are questions.
 enum CardKind {
-  /// Written by the learner or proposed after a session.
   question
-  /// Made automatically for a concept the learner chose to learn: its name on the front, its
-  /// definition on the back. One per concept and module; a deleted one is not made again.
   definition
 }
 
@@ -482,6 +549,8 @@ enum UsagePurpose {
   visual
   ingestion
   cards
+  /// Research interviews and runs.
+  research
 }
 
 model UsageLog {
@@ -529,4 +598,141 @@ model StreakDay {
 
   createdAt DateTime @default(now())
   deviceId  String
+}
+
+// ---------- Research modules (see architecture, "Research modules") ----------
+
+enum ResearchStatus {
+  /// The interview is still going; the brief can change.
+  interview
+  /// Started, waiting for the runner (also after a restart).
+  queued
+  running
+  done
+  failed
+  /// Stopped by the learner or by the budget; can be resumed.
+  stopped
+}
+
+enum ResearchPhase {
+  plan
+  explore
+  outline
+  concepts
+  hunt
+  check
+}
+
+/**
+ * One research run: the interview's brief, then the background job that researches it. The module
+ * is created when the research starts, so kept pages can be saved as its material. Derived from the
+ * learner's brief but expensive to redo, so it is kept like source data (no sync columns needed yet:
+ * a run happens on one device).
+ */
+model ResearchRun {
+  id          String         @id @default(uuid(7))
+  /// The interview transcript (a Session of kind interview).
+  sessionId   String
+  /// Set once the research starts.
+  moduleId    String?
+  status      ResearchStatus @default(interview)
+  phase       ResearchPhase?
+  /// ResearchBrief (packages/shared), filled by the interview and the learner.
+  brief       Json
+  /// ResearchPlan (packages/shared): chapters and concepts with their sources, once the run is done.
+  plan        Json?
+  /// Spending limit of this run in US dollars.
+  budgetUsd   Float
+  costUsd     Float          @default(0)
+  inputTokens  Int           @default(0)
+  outputTokens Int           @default(0)
+  error       String?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  /// When the learner saw the "ready" notification.
+  seenAt      DateTime?
+  /// When the reviewed plan was written into the module. Afterwards the plan never changes the module again.
+  appliedAt   DateTime?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  deviceId  String
+
+  session Session        @relation(fields: [sessionId], references: [id])
+  module  Module?        @relation(fields: [moduleId], references: [id])
+  tasks   ResearchTask[]
+  pages   ResearchPage[]
+
+  @@index([status])
+}
+
+enum ResearchRole {
+  lead
+  researcher
+  writer
+  hunter
+  verifier
+}
+
+enum ResearchTaskStatus {
+  queued
+  running
+  done
+  failed
+}
+
+/// One agent of a run: the lead, a researcher per topic, a writer per chapter, the verifier.
+model ResearchTask {
+  id        String             @id @default(uuid(7))
+  runId     String
+  role      ResearchRole
+  position  Int
+  title     String
+  status    ResearchTaskStatus @default(queued)
+  /// What the agent does right now, for the progress view ("Reading …").
+  activity  String?
+  /// search | read | judge | write | verify | think
+  activityKind String?
+  activityUrl  String?
+  /// The task as the lead wrote it (questions, out of scope) for researchers; the chapter for writers.
+  input     Json?
+  /// The agent's structured result.
+  result    Json?
+  pagesRead Int                @default(0)
+  pagesKept Int                @default(0)
+  costUsd   Float              @default(0)
+  startedAt  DateTime?
+  finishedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  run   ResearchRun    @relation(fields: [runId], references: [id])
+  pages ResearchPage[]
+
+  @@index([runId, role, position])
+}
+
+/// A page a researcher read: kept (saved as a web document of the module) or rejected with a reason.
+model ResearchPage {
+  id         String       @id @default(uuid(7))
+  runId      String
+  taskId     String
+  url        String
+  site       String
+  title      String
+  kept       Boolean
+  trust      SourceTrust?
+  reason     String?
+  /// The researcher judged an unrated page credible (named author, institution); counts towards the source rule.
+  credible   Boolean      @default(false)
+  /// Who stands behind the page, as the researcher judged it ("philosophy department of …").
+  credibility String?
+  documentId String?
+  createdAt  DateTime     @default(now())
+
+  run  ResearchRun  @relation(fields: [runId], references: [id])
+  task ResearchTask @relation(fields: [taskId], references: [id])
+
+  @@index([runId, createdAt])
 }

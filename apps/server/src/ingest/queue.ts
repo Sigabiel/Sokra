@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import type { AiContext } from "../ai/run.ts";
 import { generateFor } from "../ai/run.ts";
 import { agentLanguage } from "../settings/store.ts";
+import { indexWebDocument } from "../web/save.ts";
 import { pageImagePath, readBlob } from "./blobs.ts";
 import { linkByContent } from "./content-link.ts";
 import { linkSections, type OutlineEntry } from "./link.ts";
@@ -84,6 +85,11 @@ export class IngestQueue {
   private async index(documentId: string) {
     const { db, dataDir } = this.ctx;
     const doc = await db.document.findUniqueOrThrow({ where: { id: documentId } });
+    if (doc.kind === "web") {
+      await this.clearDerived(documentId);
+      await indexWebDocument(this.ctx, documentId);
+      return;
+    }
     await db.document.update({
       where: { id: documentId },
       data: { status: "processing", progress: 0, error: null },

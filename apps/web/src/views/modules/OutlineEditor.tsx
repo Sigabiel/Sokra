@@ -50,7 +50,9 @@ import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
+import { RotationSwitch, useStartLecture } from "@/views/lectures/parts.tsx";
 import { PageDialog } from "@/views/material/documents.tsx";
+import { SourceChip } from "@/views/research/parts.tsx";
 import { useStartSession } from "@/views/sessions/SessionsView.tsx";
 import { InlineInput } from "./InlineInput.tsx";
 import { GOALS, useModuleMutation } from "./shared.tsx";
@@ -125,7 +127,7 @@ type Collapse = ReturnType<typeof useCollapsed>;
 const nodeIds = (nodes: OutlineNodeDto[]): string[] =>
   nodes.flatMap((n) => (n.children.length || n.terms.length ? [n.id, ...nodeIds(n.children)] : []));
 
-function RowMenu({
+export function RowMenu({
   label,
   onRename,
   onMove,
@@ -337,10 +339,25 @@ function SourceLinks({
   onOpen: (source: ModuleTermDto["sources"][number]) => void;
 }) {
   const t = useT();
+  const web = sources.filter((src) => src.documentUrl);
   const byDocument = new Map<string, ModuleTermDto["sources"]>();
-  for (const src of sources) byDocument.set(src.documentId, [...(byDocument.get(src.documentId) ?? []), src]);
+  for (const src of sources)
+    if (!src.documentUrl) byDocument.set(src.documentId, [...(byDocument.get(src.documentId) ?? []), src]);
   return (
-    <span className="flex flex-col type-small">
+    <span className="flex flex-col gap-1 type-small">
+      {web.length > 0 && (
+        <span className="flex flex-wrap gap-1.5">
+          {web.map((src) => (
+            <SourceChip
+              key={src.sectionId}
+              site={src.site ?? src.documentTitle}
+              trust={src.trust}
+              title={src.documentTitle}
+              onOpen={() => onOpen(src)}
+            />
+          ))}
+        </span>
+      )}
       {[...byDocument.values()].map((group) => (
         <span key={group[0]?.documentId} className="flex min-w-0 items-baseline gap-1.5">
           <span className="truncate text-muted-foreground">{group[0]?.documentTitle}</span>
@@ -373,11 +390,15 @@ function TermRow({
   actions,
   first,
   last,
+  moduleId,
+  unlocking,
 }: {
   term: ModuleTermDto;
   actions: Actions;
   first: boolean;
   last: boolean;
+  moduleId: string;
+  unlocking: boolean;
 }) {
   const t = useT();
   const [renaming, setRenaming] = useState(false);
@@ -417,9 +438,24 @@ function TermRow({
           <span className="flex flex-wrap items-center gap-2">
             {term.label}
             {term.suggested && <Badge variant="secondary">{t("outline.suggested")}</Badge>}
+            {unlocking && term.learned && (
+              <Badge variant="secondary" className="bg-diff-add" title={t("outline.learnedNote")}>
+                {t("outline.learned")}
+              </Badge>
+            )}
+            {term.state === "known" && (
+              <Badge variant="secondary" title={t("outline.knownNote")}>
+                {t("outline.known")}
+              </Badge>
+            )}
             {term.examHint && (
               <Badge variant="outline" title={t("outline.examHintNote")}>
                 {t("outline.examHint")}
+              </Badge>
+            )}
+            {term.weaklySourced && (
+              <Badge variant="outline" title={t("module.term.weakHint")} data-testid="weak-badge">
+                {t("module.term.weak")}
               </Badge>
             )}
           </span>
@@ -431,10 +467,15 @@ function TermRow({
       )}
       {source && (
         <PageDialog
-          doc={{ id: source.documentId, title: source.documentTitle }}
+          doc={{ id: source.documentId, title: source.documentTitle, url: source.documentUrl }}
           page={source.page}
+          quote={source.quote}
           onClose={() => setSource(null)}
         />
+      )}
+      {unlocking && term.lapsing && <RepeatButton moduleId={moduleId} term={term} />}
+      {unlocking && term.goal !== "reference" && term.goal !== null && (
+        <RotationSwitch moduleId={moduleId} termId={term.id} label={term.label} state={term.state} />
       )}
       <GoalPicker
         term={term.label}
@@ -475,8 +516,29 @@ function TermRow({
   );
 }
 
+/** Cards of this concept keep lapsing: a short repeat lecture on it. */
+function RepeatButton({ moduleId, term }: { moduleId: string; term: ModuleTermDto }) {
+  const t = useT();
+  const start = useStartLecture(moduleId);
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="h-7 shrink-0 border-rate-again/40 px-2 text-rate-again"
+      title={t("outline.repeatFor", { term: term.label })}
+      aria-label={t("outline.repeatFor", { term: term.label })}
+      disabled={start.isPending}
+      onClick={() => start.mutate({ repeatTermId: term.id })}
+      data-testid="repeat-lecture"
+    >
+      {t("outline.repeat")}
+    </Button>
+  );
+}
+
 function NodeBlock({
   moduleId,
+  unlocking,
   node,
   number,
   depth,
@@ -487,6 +549,7 @@ function NodeBlock({
   last,
 }: {
   moduleId: string;
+  unlocking: boolean;
   node: OutlineNodeDto;
   number: string;
   depth: number;
@@ -498,6 +561,7 @@ function NodeBlock({
 }) {
   const t = useT();
   const [mode, setMode] = useState<"idle" | "rename" | "addTerm" | "addSection">("idle");
+  const [source, setSource] = useState<OutlineNodeDto["sources"][number] | null>(null);
   const start = useStartSession();
   const terms = node.terms.filter((term) => matches(term, filter));
   const children = node.children.filter((child) => hasMatch(child, filter));
@@ -599,6 +663,34 @@ function NodeBlock({
         />
       </header>
 
+      {chapter && node.sources.length > 0 && !folded && (
+        <div
+          className="flex flex-wrap items-center gap-1.5 border-t px-4 py-2 pl-12"
+          data-testid="chapter-sources"
+        >
+          <span className="mr-1 type-label tracking-[.02em] text-muted-foreground uppercase">
+            {t("outline.chapterSources")}
+          </span>
+          {node.sources
+            .filter((src, i, all) => all.findIndex((x) => x.documentId === src.documentId) === i)
+            .map((src) => (
+              <SourceChip
+                key={src.sectionId}
+                site={src.site ?? src.documentTitle}
+                trust={src.trust}
+                title={src.documentTitle}
+                onOpen={() => setSource(src)}
+              />
+            ))}
+        </div>
+      )}
+      {source && (
+        <PageDialog
+          doc={{ id: source.documentId, title: source.documentTitle, url: source.documentUrl }}
+          page={source.page}
+          onClose={() => setSource(null)}
+        />
+      )}
       {!folded && terms.length > 0 && (
         <ul>
           {visibleTerms.map(({ term, i }) => (
@@ -608,6 +700,8 @@ function NodeBlock({
               actions={actions}
               first={i === 0}
               last={i === node.terms.length - 1}
+              moduleId={moduleId}
+              unlocking={unlocking}
             />
           ))}
         </ul>
@@ -630,6 +724,7 @@ function NodeBlock({
         return (
           <NodeBlock
             moduleId={moduleId}
+            unlocking={unlocking}
             key={child.id}
             node={child}
             number={`${number}.${index + 1}`}
@@ -707,6 +802,7 @@ export function OutlineEditor({
         return (
           <NodeBlock
             moduleId={module.id}
+            unlocking={module.unlocking}
             key={node.id}
             node={node}
             number={String(index + 1)}

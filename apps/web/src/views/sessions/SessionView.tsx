@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { BackButton } from "@/components/BackButton.tsx";
 import { MathText } from "@/components/MathText.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
+import { WebPageView } from "@/components/sources.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx";
@@ -15,6 +16,7 @@ import { ApiError, api } from "@/lib/api.ts";
 import { staggerIndex } from "@/lib/motion.ts";
 import { cn } from "@/lib/utils.ts";
 import { proposeErrorText, useProposeCards } from "../flashcards/shared.tsx";
+import { LecturePlanPanel, useLecturePlan } from "../lectures/parts.tsx";
 import { ChatPanel, OpenVisual } from "./ChatPanel.tsx";
 import { VisualPanel } from "./VisualPanel.tsx";
 
@@ -128,10 +130,11 @@ function PageFlip({ source, rects }: { source: SourceView; rects: Rect[] }) {
 function SourcePanel({ source, onPage }: { source: SourceView | null; onPage: (page: number) => void }) {
   const t = useT();
   const quote = source?.quote ?? null;
+  const web = Boolean(source?.url);
   const highlight = useQuery({
     queryKey: ["highlight", source?.documentId, source?.page, quote],
     queryFn: () => api.pageHighlight(source?.documentId ?? "", source?.page ?? 1, quote ?? ""),
-    enabled: Boolean(source && quote),
+    enabled: Boolean(source && quote && !web),
     staleTime: Number.POSITIVE_INFINITY,
   });
   if (!source) {
@@ -150,7 +153,13 @@ function SourcePanel({ source, onPage }: { source: SourceView | null; onPage: (p
     >
       <header className="flex items-center gap-2">
         <span className="type-label text-muted-foreground uppercase">
-          {t("session.source.title", { document: source.documentTitle, page: source.page })}
+          {web
+            ? t("session.source.webTitle", {
+                document: source.documentTitle,
+                page: source.page,
+                count: source.pageCount ?? 1,
+              })
+            : t("session.source.title", { document: source.documentTitle, page: source.page })}
         </span>
         <span className="flex-1" />
         <Button
@@ -174,18 +183,28 @@ function SourcePanel({ source, onPage }: { source: SourceView | null; onPage: (p
           <ChevronRight />
         </Button>
         <a
-          href={`${api.documentFileUrl(source.documentId)}#page=${source.page}`}
+          href={source.url ?? `${api.documentFileUrl(source.documentId)}#page=${source.page}`}
           target="_blank"
           rel="noreferrer"
           className="type-small text-primary underline-offset-4 hover:underline"
         >
-          {t("session.source.open")}
+          {web ? t("sources.openSite") : t("session.source.open")}
         </a>
       </header>
       <div className="min-h-0 flex-1 overflow-auto overflow-x-hidden">
-        <PageFlip source={source} rects={rects} />
+        {web ? (
+          <WebPageView
+            key={`${source.documentId}:${source.page}`}
+            documentId={source.documentId}
+            page={source.page}
+            quote={quote}
+            className="mx-auto max-w-3xl"
+          />
+        ) : (
+          <PageFlip source={source} rects={rects} />
+        )}
       </div>
-      {quote && highlight.isSuccess && rects.length === 0 && (
+      {!web && quote && highlight.isSuccess && rects.length === 0 && (
         <p className="animate-fade-up rounded-md border-l-4 border-primary bg-card px-3 py-2 type-small">
           <span className="text-muted-foreground">{t("session.source.quote")} </span>
           <MathText text={quote} />
@@ -234,7 +253,7 @@ function CardsButton({ session, compact = false }: { session: SessionDetail; com
   );
 }
 
-type Pane = "chat" | "visual" | "source";
+type Pane = "chat" | "visual" | "source" | "plan";
 
 /**
  * A session on a phone (docs/mockups/Mobile.html): no tab bar, a switch between chat, visual and
@@ -248,7 +267,9 @@ function MobileSession({
   drawing,
   content,
   chat,
+  lecture,
 }: {
+  lecture: boolean;
   session: SessionDetail;
   pane: Pane;
   onPane: (pane: Pane) => void;
@@ -272,6 +293,7 @@ function MobileSession({
       <Tabs value={pane} onValueChange={(v) => onPane(v as Pane)} className="shrink-0 px-4 pb-2">
         <TabsList className="h-10 w-full">
           <TabsTrigger value="chat">{t("session.chat")}</TabsTrigger>
+          {lecture && <TabsTrigger value="plan">{t("lecture.tab.plan")}</TabsTrigger>}
           <TabsTrigger value="visual" className="gap-1.5">
             {t("session.view.visual")}
             {drawing && <LoaderCircle aria-hidden className="size-3.5 animate-spin text-primary" />}
@@ -290,8 +312,10 @@ function MobileSession({
 
 function SessionContent({ session }: { session: SessionDetail }) {
   const t = useT();
+  const lecture = session.kind === "lecture";
+  const plan = useLecturePlan(session);
   const [source, setSource] = useState<SourceView | null>(session.source);
-  const [view, setView] = useState<"source" | "visual">("source");
+  const [view, setView] = useState<"source" | "visual" | "plan">(lecture ? "plan" : "source");
   const [live, setLive] = useState<SessionVisual[]>([]);
   const [shownId, setShownId] = useState<string | null>(null);
   const [drawing, setDrawing] = useState<string | null>(null);
@@ -328,8 +352,11 @@ function SessionContent({ session }: { session: SessionDetail }) {
         onPane={setPane}
         visualCount={visuals.length}
         drawing={Boolean(drawing)}
+        lecture={lecture}
         content={
-          pane === "source" ? (
+          pane === "plan" && plan.data ? (
+            <LecturePlanPanel plan={plan.data} started={session.messages.length > 0} />
+          ) : pane === "source" ? (
             <SourcePanel
               source={source}
               onPage={(page) => source && setSource({ ...source, page, quote: null })}
@@ -401,10 +428,11 @@ function SessionContent({ session }: { session: SessionDetail }) {
         <h1 className="sr-only">{session.chapterLabel ?? session.title}</h1>
         <Tabs
           value={view}
-          onValueChange={(v) => setView(v === "visual" ? "visual" : "source")}
+          onValueChange={(v) => setView(v === "visual" ? "visual" : v === "plan" ? "plan" : "source")}
           className="min-h-0 flex-1"
         >
           <TabsList>
+            {lecture && <TabsTrigger value="plan">{t("lecture.tab.plan")}</TabsTrigger>}
             <TabsTrigger value="source">{t("session.view.source")}</TabsTrigger>
             <TabsTrigger value="visual" className="gap-1.5">
               {t("session.view.visual")}
@@ -419,6 +447,11 @@ function SessionContent({ session }: { session: SessionDetail }) {
               )}
             </TabsTrigger>
           </TabsList>
+          {lecture && (
+            <TabsContent value="plan" className="flex min-h-0 animate-fade-in flex-col">
+              {plan.data && <LecturePlanPanel plan={plan.data} started={session.messages.length > 0} />}
+            </TabsContent>
+          )}
           <TabsContent value="source" className="flex min-h-0 animate-fade-in flex-col">
             <SourcePanel
               source={source}

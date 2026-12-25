@@ -13,7 +13,9 @@ import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { ApiError, api } from "@/lib/api.ts";
+import { ModuleLectures } from "@/views/lectures/ModuleLectures.tsx";
 import { MaterialBrowser, SearchField, SearchResults } from "@/views/material/MaterialView.tsx";
+import { useResearchRuns } from "@/views/research/parts.tsx";
 import { ExtractionPanel } from "./ExtractionPanel.tsx";
 import { ModuleGuide } from "./ModuleGuide.tsx";
 import { ModuleSettingsDialog, PasteOutlineDialog } from "./ModuleSettingsDialog.tsx";
@@ -47,6 +49,56 @@ function useShortExamLine(module: ModuleDetail) {
     parts.push(days >= 0 ? t("module.examIn", { days }) : t("module.examPassed"));
   }
   return parts.join(" · ");
+}
+
+const useResearchRun = (moduleId: string) => useResearchRuns().data?.find((r) => r.moduleId === moduleId);
+
+/** Research modules: where their research run is, and a link to it. */
+function ResearchLine({ moduleId }: { moduleId: string }) {
+  const t = useT();
+  const run = useResearchRun(moduleId);
+  if (!run) return <p className="text-muted-foreground">{t("module.research")}</p>;
+  return (
+    <p className="text-muted-foreground">
+      {t("module.research")} ·{" "}
+      {run.appliedAt && <>{t("module.research.sources", { count: run.sourcesKept })} · </>}
+      <Link
+        to="/research/$runId"
+        params={{ runId: run.id }}
+        className="text-primary underline-offset-4 hover:underline"
+        data-testid="module-research-link"
+      >
+        {run.status !== "done"
+          ? t("module.research.progress", { value: run.progress })
+          : run.appliedAt
+            ? t("module.research.plan")
+            : t("module.research.review")}
+      </Link>
+    </p>
+  );
+}
+
+/** In place of concept extraction: the module was built by research, and the plan stays as accepted. */
+function ResearchPanel({ moduleId }: { moduleId: string }) {
+  const t = useT();
+  const run = useResearchRun(moduleId);
+  return (
+    <aside className="flex flex-col gap-2 rounded-lg border bg-card p-4" data-testid="research-panel">
+      <h2 className="type-heading">{t("module.research.panel.title")}</h2>
+      <p className="type-small text-muted-foreground">
+        {t("module.research.panel.text", { count: run?.sourcesKept ?? 0 })}
+      </p>
+      {run && (
+        <Link
+          to="/research/$runId"
+          params={{ runId: run.id }}
+          className="type-small text-primary underline-offset-4 hover:underline"
+        >
+          {t("module.research.panel.link")}
+        </Link>
+      )}
+    </aside>
+  );
 }
 
 /** "What you keep": counts per learning goal and what each one means for this module. */
@@ -131,7 +183,8 @@ function ModuleContent({ module, review }: { module: ModuleDetail; review: boole
   const [query, setQuery] = useState("");
   const empty = module.outline.length === 0;
   const isMobile = useIsMobile();
-  const subtitle = useShortExamLine(module);
+  const examLine = useShortExamLine(module);
+  const subtitle = module.kind === "research" ? t("module.research") : examLine;
 
   const tabs = (
     <TabsList
@@ -193,26 +246,34 @@ function ModuleContent({ module, review }: { module: ModuleDetail; review: boole
               {module.name}
               {module.archivedAt && <Badge variant="secondary">{t("module.archivedBadge")}</Badge>}
             </h1>
-            <ExamLine module={module} />
+            {module.kind === "research" ? (
+              <ResearchLine moduleId={module.id} />
+            ) : (
+              <ExamLine module={module} />
+            )}
           </div>
           <Button variant="outline" onClick={() => setSettings(true)}>
             {t("module.settings.open")}
           </Button>
         </header>
       )}
-      <ModuleGuide
-        module={module}
-        onPaste={() => {
-          setTab("structure");
-          setPasting(true);
-        }}
-        onShowMaterial={() => setTab("material")}
-        onShowProposals={() => {
-          setTab("structure");
-          setFilter(module.goals.unassigned > 0 ? "unassigned" : "all");
-          document.getElementById("module-outline")?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }}
-      />
+      {module.unlocking && !empty && <ModuleLectures module={module} />}
+      {/* The guide walks through material and concept extraction; research did both already. */}
+      {module.kind !== "research" && (
+        <ModuleGuide
+          module={module}
+          onPaste={() => {
+            setTab("structure");
+            setPasting(true);
+          }}
+          onShowMaterial={() => setTab("material")}
+          onShowProposals={() => {
+            setTab("structure");
+            setFilter(module.goals.unassigned > 0 ? "unassigned" : "all");
+            document.getElementById("module-outline")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+        />
+      )}
       {!isMobile && tabs}
       <TabsContent value="structure" id="module-outline" className="scroll-mt-4">
         {empty ? (
@@ -223,13 +284,19 @@ function ModuleContent({ module, review }: { module: ModuleDetail; review: boole
         ) : (
           <div className="grid items-start gap-6 lg:grid-cols-[1fr_18rem]">
             <div className="flex min-w-0 flex-col gap-4">
-              <p className="max-w-prose text-muted-foreground max-md:hidden">{t("outline.intro")}</p>
+              <p className="max-w-prose text-muted-foreground max-md:hidden">
+                {t(module.kind === "research" ? "outline.introResearch" : "outline.intro")}
+              </p>
               <GoalFilterBar module={module} value={filter} onChange={setFilter} />
               <OutlineEditor module={module} filter={filter} onPaste={() => setPasting(true)} />
             </div>
             <div className="flex flex-col gap-4">
               <KeepPanel module={module} />
-              <ExtractionPanel module={module} />
+              {module.kind === "research" ? (
+                <ResearchPanel moduleId={module.id} />
+              ) : (
+                <ExtractionPanel module={module} />
+              )}
             </div>
           </div>
         )}

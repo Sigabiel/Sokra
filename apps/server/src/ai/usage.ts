@@ -37,6 +37,7 @@ const GROUP: Record<UsagePurpose, UsageGroup> = {
   agent: "text",
   cards: "text",
   visual: "text",
+  research: "text",
 };
 
 /** Local calendar day, YYYY-MM-DD. */

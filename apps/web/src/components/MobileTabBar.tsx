@@ -24,7 +24,7 @@ interface Tab {
 
 const TABS: Tab[] = [
   { to: "/", label: "nav.tab.hub", icon: BookOpenText, exact: true },
-  { to: "/modules", label: "nav.modules", icon: Layers },
+  { to: "/modules", label: "nav.modules", icon: Layers, also: ["/research/$runId"] },
   { to: "/sessions", label: "nav.sessions", icon: MessageSquareText },
   { to: "/flashcards", label: "nav.tab.flashcards", icon: SquareStack },
   { to: "/more", label: "nav.more", icon: Ellipsis, also: ["/concepts", "/material", "/settings"] },

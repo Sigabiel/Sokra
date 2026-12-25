@@ -11,6 +11,7 @@ import { outputLanguage } from "../ai/language.ts";
 import { type AiContext, chosenModel } from "../ai/run.ts";
 import { recordUsage } from "../ai/usage.ts";
 import { HIT_END, HIT_START } from "../ingest/search.ts";
+import { type LectureContext, lectureContext, lecturePrompt, lectureTools } from "../lectures/lecture.ts";
 import { hybridSearch } from "../semantic/hybrid.ts";
 import { agentLanguage } from "../settings/store.ts";
 import { generateVisual, visualPurpose } from "./visuals.ts";
@@ -78,6 +79,7 @@ How you teach:
 - Use search_material to find where something is explained and read_section to read it before you rely on details. Never invent page numbers.
 - Keep answers short: a few sentences or a short list, formulas as LaTeX ($…$ inline, $$…$$ on their own line; never \\(…\\) or \\[…\\]).
 - When a picture would make an idea click (a plot to play with, a geometric setup, a process step by step), call visualize once with a precise description of what to draw. It is drawn next to the chat while you keep explaining; refer to it, but do not describe it in full. At most one visual per answer, and none for things the material already shows well.
+- The learner's screen: pages you open and visuals appear in a panel beside the chat (on a computer to the left of the chat, on a phone in a tab of their own). Refer to them as "the source" or "the visual", never as "on the right" or "above".
 - Look-up-only terms need no drilling; terms kept long term or until the exam deserve practice questions.`;
 
 interface TutorContext {
@@ -87,6 +89,8 @@ interface TutorContext {
   chapterId: string | null;
   terms: { label: string; goal: LearningGoal | null; definition: string | null }[];
   sections: { id: string; title: string; documentTitle: string; page: number }[];
+  /** Set for lectures: the concepts to teach and unlock. */
+  lecture?: LectureContext | null;
 }
 
 export function tutorSystemPrompt(c: TutorContext, language: { code: string; name: string } | null): string {
@@ -116,13 +120,20 @@ export function tutorSystemPrompt(c: TutorContext, language: { code: string; nam
     `Course outline:\n${outline || "(empty)"}`,
     `Terms of this chapter:\n${terms}`,
     `Material of this chapter, as [section id] title (document, page):\n${sections}`,
+    ...(c.lecture ? [lecturePrompt(c.lecture)] : []),
   ].join("\n\n");
 }
 
 /** Loads what the prompt needs for a session. */
 export async function tutorContext(
   ctx: AiContext,
-  session: { moduleId: string; outlineNodeId: string | null },
+  session: {
+    moduleId: string;
+    outlineNodeId: string | null;
+    id?: string;
+    kind?: string;
+    repeatTermId?: string | null;
+  },
 ) {
   const { db } = ctx;
   const module = await db.module.findFirstOrThrow({ where: { id: session.moduleId } });
@@ -162,6 +173,14 @@ export async function tutorContext(
       documentTitle: s.document.title,
       page: s.pageStart,
     })),
+    lecture:
+      session.kind === "lecture" && session.id
+        ? await lectureContext(
+            ctx,
+            { id: session.id, moduleId: module.id, repeatTermId: session.repeatTermId ?? null },
+            nodeIds,
+          )
+        : null,
   };
   return context;
 }
@@ -195,6 +214,8 @@ export function createTutorTools(
     /** The last lines of the conversation, for the visual model. */
     recent: string[];
     abortSignal?: AbortSignal;
+    /** Lectures: whether the newest learner message answers the tutor (unlocking needs that). */
+    learnerAnswered?: boolean;
   },
   emit: (event: ChatStreamEvent) => void,
 ) {
@@ -232,7 +253,14 @@ export function createTutorTools(
     });
     if (!doc) return null;
     const clamped = Math.min(Math.max(1, Math.round(page)), doc.pageCount ?? page);
-    return { documentId: doc.id, documentTitle: doc.title, page: clamped, pageCount: doc.pageCount, quote };
+    return {
+      documentId: doc.id,
+      documentTitle: doc.title,
+      page: clamped,
+      pageCount: doc.pageCount,
+      quote,
+      ...(doc.url ? { url: doc.url } : {}),
+    };
   };
 
   const allTools = {
@@ -373,7 +401,10 @@ export function createTutorTools(
     },
   });
   const { show_source, highlight, ...readTools } = allTools;
-  const tools = canDraw ? { ...allTools, visualize } : allTools;
+  const lecture = input.context.lecture
+    ? lectureTools(ctx, input.context.lecture, input.learnerAnswered ?? false, note)
+    : {};
+  const tools = canDraw ? { ...allTools, ...lecture, visualize } : { ...allTools, ...lecture };
   return { tools, readTools, activity, drawing };
 }
 
@@ -397,7 +428,8 @@ export async function runTutorTurn(
     current: SourceView | null;
     abortSignal?: AbortSignal;
     /** A side question (/btw): no tools that change the shown page, plus the main conversation as context. */
-    aside?: { transcript: { role: string; text: string }[] };
+    aside?: { transcript: { role: string; text: string }[]; mode?: "btw" | "deepen" };
+    learnerAnswered?: boolean;
   },
   emit: (event: ChatStreamEvent) => void,
 ): Promise<{ text: string; activity: ToolActivity[]; messages: ModelMessage[] }> {
@@ -414,6 +446,7 @@ export async function runTutorTurn(
       current: input.current,
       recent: recentLines(input.history),
       abortSignal: input.abortSignal,
+      learnerAnswered: input.learnerAnswered,
     },
     emit,
   );
@@ -422,7 +455,7 @@ export async function runTutorTurn(
   const system = tutorSystemPrompt(input.context, language);
   const result = streamText({
     model: ctx.model(spec),
-    system: input.aside ? `${system}\n\n${asidePrompt(input.aside.transcript)}` : system,
+    system: input.aside ? `${system}\n\n${asidePrompt(input.aside.transcript, input.aside.mode)}` : system,
     messages: input.history,
     tools,
     stopWhen: stepCountIs(MAX_STEPS),
@@ -460,8 +493,13 @@ export async function runTutorTurn(
 
 export const ASIDE_PROMPT = `This is a side question (/btw) asked in the middle of the session. Answer it briefly and directly, then stop: no follow-up questions, no exercises. You cannot open or highlight pages here; mention document and page in the text instead. The main conversation continues afterwards without this exchange.`;
 
+export const DEEPEN_PROMPT = `This is /deepen, a side panel next to the session: the learner wants to go deeper on the concept being taught or discussed. Go beyond the module's depth: the details and the mechanism underneath, other explanations, an analogy, a contrast with a related idea, and many concrete examples (commands, numbers, code where it fits). Use short headed parts. You cannot open or highlight pages here; mention document and page in the text instead. Nothing here changes the lecture or the session: never propose unlocking or cards. The main conversation continues afterwards without this exchange.`;
+
 /** The side-question rules plus the main conversation so far (text only, the last turns). */
-export function asidePrompt(transcript: { role: string; text: string }[]): string {
+export function asidePrompt(
+  transcript: { role: string; text: string }[],
+  mode: "btw" | "deepen" = "btw",
+): string {
   const lines = transcript
     .slice(-ASIDE_HISTORY)
     .filter((m) => m.text)
@@ -469,7 +507,7 @@ export function asidePrompt(transcript: { role: string; text: string }[]): strin
       (m) =>
         `${m.role === "user" ? "Learner" : "Tutor"}: ${m.text.length > 1500 ? `${m.text.slice(0, 1500)} …` : m.text}`,
     );
-  return `${ASIDE_PROMPT}\n\nMain conversation so far:\n${lines.join("\n\n") || "(nothing yet)"}`;
+  return `${mode === "deepen" ? DEEPEN_PROMPT : ASIDE_PROMPT}\n\nMain conversation so far:\n${lines.join("\n\n") || "(nothing yet)"}`;
 }
 
 /** Steps may repeat messages of earlier steps; keep each once, in order. */
@@ -491,11 +529,13 @@ export function messageDto(m: {
   parts: unknown;
   createdAt: Date;
 }): ChatMessageDto {
-  const activity = (m.parts as { activity?: ToolActivity[] } | null)?.activity;
+  const parts = m.parts as { activity?: ToolActivity[]; dictated?: boolean } | null;
+  const activity = parts?.activity;
   return {
     id: m.id,
     role: m.role === "user" ? "user" : "assistant",
     channel: m.channel === "voice" ? "voice" : "text",
+    ...(parts?.dictated ? { dictated: true } : {}),
     text: m.text,
     activity: Array.isArray(activity) ? activity : [],
     createdAt: m.createdAt.toISOString(),

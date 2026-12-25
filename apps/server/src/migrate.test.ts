@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import Database from "better-sqlite3";
@@ -79,6 +79,47 @@ describe("applyMigrations", () => {
 
     add("3_c", "INSERT INTO child VALUES ('d', 'missing');");
     expect(() => applyMigrations(file, dir)).toThrow(/broken references/);
+  });
+
+  it("keeps outline, session, card and section links through the research module rebuilds", () => {
+    // Applies every migration up to the research modules, adds linked rows, then the rest: the rebuilds of
+    // Module, Session, ModuleOutlineNode, ModuleTerm and ConceptContext must not clear what points at them.
+    const dir = mkdtempSync(join(tmpdir(), "sokra-migrations-"));
+    const before = join(dir, "before");
+    mkdirSync(before);
+    for (const name of readdirSync(MIGRATIONS).filter((n) => /^\d/.test(n) && n < "20261218"))
+      cpSync(join(MIGRATIONS, name), join(before, name), { recursive: true });
+    const file = join(dir, "test.db");
+    applyMigrations(file, before);
+    const db = new Database(file);
+    const now = Date.now();
+    db.exec(`
+      INSERT INTO "Module" (id, name, updatedAt, deviceId) VALUES ('m', 'M', ${now}, 'd');
+      INSERT INTO "ModuleOutlineNode" (id, moduleId, position, title, updatedAt, deviceId) VALUES ('p', 'm', 1, 'P', ${now}, 'd');
+      INSERT INTO "ModuleOutlineNode" (id, moduleId, parentId, position, title, updatedAt, deviceId) VALUES ('c', 'm', 'p', 1, 'C', ${now}, 'd');
+      INSERT INTO "Session" (id, moduleId, outlineNodeId, title, updatedAt, deviceId) VALUES ('se', 'm', 'c', 'T', ${now}, 'd');
+      INSERT INTO "Message" (id, sessionId, role, text, updatedAt, deviceId) VALUES ('msg', 'se', 'user', 'hi', ${now}, 'd');
+      INSERT INTO "Concept" (id, name, lang, updatedAt, deviceId) VALUES ('co', 'X', 'en', ${now}, 'd');
+      INSERT INTO "ConceptContext" (id, conceptId, moduleId, definitionInContext, updatedAt, deviceId) VALUES ('cc', 'co', 'm', 'x', ${now}, 'd');
+      INSERT INTO "Card" (id, moduleId, sessionId, conceptContextId, front, back, lang, updatedAt, deviceId) VALUES ('card', 'm', 'se', 'cc', 'f', 'b', 'en', ${now}, 'd');
+    `);
+    db.close();
+    applyMigrations(file, MIGRATIONS);
+    const after = new Database(file, { readonly: true });
+    expect(after.prepare("SELECT parentId FROM ModuleOutlineNode WHERE id = 'c'").get()).toEqual({
+      parentId: "p",
+    });
+    expect(after.prepare("SELECT moduleId, outlineNodeId FROM Session").get()).toEqual({
+      moduleId: "m",
+      outlineNodeId: "c",
+    });
+    expect(after.prepare("SELECT moduleId, sessionId, conceptContextId FROM Card").get()).toEqual({
+      moduleId: "m",
+      sessionId: "se",
+      conceptContextId: "cc",
+    });
+    expect(after.prepare("SELECT COUNT(*) AS n FROM Message").get()).toEqual({ n: 1 });
+    after.close();
   });
 
   it("restores module links that an earlier table rebuild cleared", () => {

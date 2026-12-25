@@ -2,6 +2,8 @@ import type { ChatMessageDto, SessionDetail, SessionVisual, SourceView, ToolActi
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
+  ArrowDownToLine,
+  AudioLines,
   BookOpen,
   FileSearch,
   GitBranch,
@@ -15,6 +17,8 @@ import {
   SendHorizontal,
   Shapes,
   Square,
+  SquareStack,
+  Type as TypeIcon,
   Undo2,
   X,
 } from "lucide-react";
@@ -44,17 +48,25 @@ import {
 } from "@/components/ui/alert-dialog.tsx";
 import { Badge } from "@/components/ui/badge.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { useT } from "@/i18n/LocaleProvider.tsx";
+import { useAgentLocale, useAgentT, useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
 import { staggerIndex } from "@/lib/motion.ts";
 import { cn } from "@/lib/utils.ts";
+import { LectureStart, lectureKey, UnlockProposal, useLecturePlan } from "@/views/lectures/parts.tsx";
+import { useDictation } from "@/voice/useDictation.ts";
 import { useVoice, type VoiceStatus } from "@/voice/useVoice.ts";
 
 /** Lets an activity line open its visual in the main panel. */
 export const OpenVisual = createContext<(visual: SessionVisual) => void>(() => {});
 
+/** Answers the tutor's unlock proposals: message, index of the proposal in its activity, yes or no. */
+const DecideProposal = createContext<{
+  decide: ((messageId: string, index: number, accept: boolean) => void) | null;
+  busy: boolean;
+}>({ decide: null, busy: false });
+
 /** Chat commands, typed as the first word of a message. */
-export const COMMANDS = ["btw", "fork"] as const;
+export const COMMANDS = ["btw", "deepen", "fork"] as const;
 type Command = (typeof COMMANDS)[number];
 
 /** Reads "/btw question" as the command and its text; null when the draft is no known command. */
@@ -132,7 +144,7 @@ function VisualLine({
   activity: Extract<ToolActivity, { tool: "visualize" }>;
   appear: boolean;
 }) {
-  const t = useT();
+  const t = useAgentT();
   const open = useContext(OpenVisual);
   const { visual } = activity;
   return (
@@ -172,9 +184,43 @@ function VisualLine({
   );
 }
 
-function ActivityLine({ activity, appear }: { activity: ToolActivity; appear: boolean }) {
-  const t = useT();
+function ActivityLine({
+  activity,
+  appear,
+  messageId,
+  index,
+}: {
+  activity: ToolActivity;
+  appear: boolean;
+  messageId: string | null;
+  index: number;
+}) {
+  const t = useAgentT();
+  const { decide, busy } = useContext(DecideProposal);
   if (activity.tool === "visualize") return <VisualLine activity={activity} appear={appear} />;
+  if (activity.tool === "propose_unlock")
+    return (
+      <UnlockProposal
+        activity={activity}
+        busy={busy}
+        onDecide={decide && messageId ? (accept) => decide(messageId, index, accept) : null}
+      />
+    );
+  if (activity.tool === "propose_card")
+    return (
+      <li
+        className={cn("flex items-start gap-2 type-small text-muted-foreground", appear && "animate-fade-up")}
+        data-testid="activity"
+      >
+        <SquareStack aria-hidden className="mt-0.5 size-3.5 shrink-0 text-primary" />
+        <span className="min-w-0">
+          <MathText text={t("session.activity.card", { front: activity.front })} className="line-clamp-2" />{" "}
+          <Link to="/flashcards/edit" className="text-primary underline-offset-4 hover:underline">
+            {t("session.activity.cardReview")}
+          </Link>
+        </span>
+      </li>
+    );
   const [icon, text] =
     activity.tool === "search_material"
       ? [Search, t("session.activity.search", { query: activity.query, hits: activity.hits })]
@@ -202,13 +248,27 @@ function ActivityLine({ activity, appear }: { activity: ToolActivity; appear: bo
 }
 
 /** `appear`: lines fade in as they arrive, while an answer streams; stored answers just stand there. */
-function Activity({ activity, appear = false }: { activity: ToolActivity[]; appear?: boolean }) {
-  if (activity.length === 0) return null;
+function Activity({
+  activity,
+  appear = false,
+  messageId = null,
+  part = "all",
+}: {
+  activity: ToolActivity[];
+  appear?: boolean;
+  /** The stored message, so proposals in it can be answered. */
+  messageId?: string | null;
+  /** Tool lines go above the text, unlock proposals below it (they follow from the answer). */
+  part?: "lines" | "proposals" | "all";
+}) {
+  const shown = activity
+    .map((a, i) => [a, i] as const)
+    .filter(([a]) => part === "all" || (a.tool === "propose_unlock") === (part === "proposals"));
+  if (shown.length === 0) return null;
   return (
     <ul className="flex flex-col gap-1 py-0.5">
-      {activity.map((a, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: activity of one message never reorders
-        <ActivityLine key={i} activity={a} appear={appear} />
+      {shown.map(([a, i]) => (
+        <ActivityLine key={i} activity={a} appear={appear} messageId={messageId} index={i} />
       ))}
     </ul>
   );
@@ -294,6 +354,13 @@ const Message = memo(function Message({
                 className="size-3.5 shrink-0 text-muted-foreground"
               />
             )}
+            {message.dictated && (
+              <MicIcon
+                aria-label={t("session.dictated")}
+                data-testid="dictated"
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
+            )}
             <UserBubble text={message.text} className="min-w-0" />
           </div>
         ) : (
@@ -343,8 +410,9 @@ const Message = memo(function Message({
           <MicIcon aria-label={t("session.voice.spoken")} className="size-3.5 text-muted-foreground" />
         )}
       </span>
-      <Activity activity={message.activity} />
+      <Activity activity={message.activity} messageId={message.id} part="lines" />
       {message.text && <Markdown text={message.text} />}
+      <Activity activity={message.activity} messageId={message.id} part="proposals" />
       {actions && (
         <div className="-mt-1 -ml-1.5 flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
           <ActionButton label={t("session.action.rewind")} onClick={() => actions.onRewind(message)}>
@@ -401,10 +469,15 @@ function AsidePanel({
   turns,
   pending,
   onClose,
+  mode = "btw",
+  concept = null,
 }: {
   turns: AsideTurn[];
   pending: Pending | null;
   onClose: () => void;
+  /** /deepen: going deeper on the current concept, else a /btw side question. */
+  mode?: "btw" | "deepen";
+  concept?: string | null;
 }) {
   const t = useT();
   const panel = useRef<HTMLElement>(null);
@@ -430,8 +503,9 @@ function AsidePanel({
       ref={panel}
       className="absolute right-3 bottom-3 left-3 z-20 flex min-h-0 animate-rise flex-col rounded-lg border border-primary/30 bg-card shadow-xl"
       style={height ? { height, maxHeight: "calc(100% - 1rem)" } : { maxHeight: "60%" }}
-      aria-label={t("session.btw.title")}
+      aria-label={mode === "deepen" ? t("session.deepen.title") : t("session.btw.title")}
       data-testid="aside-panel"
+      data-mode={mode}
     >
       {/* biome-ignore lint/a11y/useSemanticElements: a focusable splitter has no native element */}
       <div
@@ -463,16 +537,28 @@ function AsidePanel({
         <span className="mt-1 h-1 w-10 rounded-full bg-border transition-colors group-hover:bg-primary group-focus-visible:bg-primary" />
       </div>
       <header className="flex items-start gap-2 border-b px-3 py-2">
-        <MessageCircleQuestion aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+        {mode === "deepen" ? (
+          <ArrowDownToLine aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+        ) : (
+          <MessageCircleQuestion aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+        )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <h3 className="type-label">{t("session.btw.title")}</h3>
-          <p className="type-small text-muted-foreground">{t("session.btw.note")}</p>
+          <h3 className="type-label">
+            {mode === "deepen"
+              ? concept
+                ? t("session.deepen.titleConcept", { concept })
+                : t("session.deepen.title")
+              : t("session.btw.title")}
+          </h3>
+          <p className="type-small text-muted-foreground">
+            {mode === "deepen" ? t("session.deepen.note") : t("session.btw.note")}
+          </p>
         </div>
         <Button
           variant="ghost"
           size="icon"
           className="size-7"
-          aria-label={t("session.btw.close")}
+          aria-label={mode === "deepen" ? t("session.deepen.close") : t("session.btw.close")}
           onClick={onClose}
         >
           <X />
@@ -527,11 +613,13 @@ function VoiceButton({
   connecting,
   disabled,
   onStart,
+  className,
 }: {
   available: boolean;
   connecting: boolean;
   disabled: boolean;
   onStart: () => void;
+  className?: string;
 }) {
   const t = useT();
   const [hint, setHint] = useState(false);
@@ -540,7 +628,7 @@ function VoiceButton({
       {hint && (
         <p
           role="status"
-          className="absolute right-0 bottom-full mb-2 w-64 rounded-lg border bg-popover p-3 type-small shadow-md"
+          className="absolute bottom-full left-0 z-10 mb-2 w-64 rounded-lg border bg-popover p-3 type-small shadow-md"
         >
           {t("session.voice.noModel")}{" "}
           <Link to="/settings" className="text-primary underline-offset-4 hover:underline">
@@ -548,16 +636,21 @@ function VoiceButton({
           </Link>
         </p>
       )}
-      <Button
-        size="icon"
-        variant="outline"
+      <button
+        type="button"
+        className={className}
         aria-label={t("session.voice.start")}
         title={t("session.voice.start")}
         disabled={disabled || connecting}
         onClick={() => (available ? onStart() : setHint((h) => !h))}
       >
-        {connecting ? <LoaderCircle className="animate-spin" /> : <MicIcon />}
-      </Button>
+        {connecting ? (
+          <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
+        ) : (
+          <AudioLines aria-hidden className="size-3.5" />
+        )}
+        {t("session.mode.voice")}
+      </button>
     </div>
   );
 }
@@ -618,6 +711,96 @@ function VoiceBar({
   );
 }
 
+/**
+ * How the learner talks to the tutor: typing, dictation (speech transcribed in the browser and sent
+ * as text to the text model) or realtime voice (the voice model).
+ */
+function InputModes({
+  mode,
+  dictation,
+  voiceAvailable,
+  voiceConnecting,
+  disabled,
+  onMode,
+  onVoice,
+}: {
+  mode: "type" | "dictate";
+  dictation: ReturnType<typeof useDictation>;
+  voiceAvailable: boolean;
+  voiceConnecting: boolean;
+  disabled: boolean;
+  onMode: (mode: "type" | "dictate") => void;
+  onVoice: () => void;
+}) {
+  const t = useT();
+  const listening = mode === "dictate" && dictation.listening;
+  const segment =
+    "inline-flex h-7 items-center gap-1.5 px-2.5 type-small text-muted-foreground transition-colors aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-primary disabled:opacity-50";
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      {/* biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a fieldset of a form */}
+      <div
+        role="group"
+        aria-label={t("session.mode.label")}
+        className="inline-flex shrink-0 rounded-md border [&>*:first-child]:rounded-l-md [&>*:last-child_button]:rounded-r-md"
+      >
+        <button
+          type="button"
+          className={segment}
+          aria-pressed={mode === "type"}
+          onClick={() => onMode("type")}
+        >
+          <TypeIcon aria-hidden className="size-3.5" />
+          {t("session.mode.type")}
+        </button>
+        {dictation.supported && (
+          <button
+            type="button"
+            className={cn(segment, "border-l")}
+            aria-pressed={mode === "dictate"}
+            disabled={disabled}
+            onClick={() => (listening ? dictation.stop() : onMode("dictate"))}
+            data-testid="mode-dictate"
+          >
+            <MicIcon aria-hidden className="size-3.5" />
+            {t("session.mode.dictate")}
+          </button>
+        )}
+        <VoiceButton
+          available={voiceAvailable}
+          connecting={voiceConnecting}
+          disabled={disabled}
+          onStart={onVoice}
+          className={cn(segment, "border-l")}
+        />
+      </div>
+      <span
+        className="flex min-w-0 flex-1 items-center gap-1.5 truncate type-small text-muted-foreground"
+        role="status"
+      >
+        {listening && (
+          <span className="flex h-3.5 items-center gap-0.5" aria-hidden>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <i
+                key={i}
+                className="w-0.5 animate-pulse rounded-[1px] bg-live"
+                style={{ height: `${5 + ((i * 5) % 9)}px`, animationDelay: `${i * 90}ms` }}
+              />
+            ))}
+          </span>
+        )}
+        {mode === "dictate" &&
+          (dictation.error
+            ? t(dictation.error === "not-allowed" ? "research.dictate.denied" : "research.dictate.failed")
+            : dictation.interim ||
+              (listening
+                ? t("session.dictate.listening", { seconds: dictation.seconds })
+                : t("session.dictate.sentAsText")))}
+      </span>
+    </div>
+  );
+}
+
 export function ChatPanel({
   session,
   source,
@@ -640,6 +823,7 @@ export function ChatPanel({
   onVisual: (topic: string, visual: SessionVisual | null, failed: boolean) => void;
 }) {
   const t = useT();
+  const at = useAgentT();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [width, setWidth] = useChatWidth();
@@ -668,7 +852,38 @@ export function ChatPanel({
   }, [ask, navigate, session.id]);
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [aside, setAside] = useState<{ turns: AsideTurn[]; pending: Pending | null } | null>(null);
+  const [aside, setAside] = useState<{
+    turns: AsideTurn[];
+    pending: Pending | null;
+    mode: "btw" | "deepen";
+  } | null>(null);
+  const lecture = session.kind === "lecture";
+  const plan = useLecturePlan(session);
+  const currentConcept = plan.data?.concepts.find((c) => c.now)?.label ?? null;
+  const locale = useAgentLocale();
+  const [mode, setMode] = useState<"type" | "dictate">("type");
+  // Set while the draft holds dictated text, so the message is stored as dictated.
+  const [dictated, setDictated] = useState(false);
+  const dictation = useDictation({
+    lang: locale === "de" ? "de-DE" : "en-US",
+    onText: (text) => {
+      setDictated(true);
+      setDraft((d: string) => (d.trim() ? `${d.trimEnd()} ${text}` : text));
+    },
+  });
+  const [deciding, setDeciding] = useState(false);
+  const decide = async (messageId: string, index: number, accept: boolean) => {
+    setDeciding(true);
+    try {
+      setDetail(await api.decideProposal(session.id, { messageId, index, accept }));
+      queryClient.invalidateQueries({ queryKey: lectureKey(session.id) });
+      if (session.moduleId) queryClient.invalidateQueries({ queryKey: ["module", session.moduleId] });
+    } catch (e) {
+      showError(e);
+    } finally {
+      setDeciding(false);
+    }
+  };
   const [rewindTo, setRewindTo] = useState<ChatMessageDto | null>(null);
   const [selected, setSelected] = useState(0);
   const abort = useRef<AbortController | null>(null);
@@ -688,7 +903,7 @@ export function ChatPanel({
   };
   const setDetail = (detail: SessionDetail) => queryClient.setQueryData(["session", detail.id], detail);
 
-  const sendMain = async (text: string) => {
+  const sendMain = async (text: string, spoken = false) => {
     setError(null);
     setPending({ user: null, text: "", activity: [] });
     const controller = new AbortController();
@@ -715,18 +930,20 @@ export function ChatPanel({
           } else if (event.type === "error") setError(event.error);
         },
         controller.signal,
+        spoken,
       );
     } catch (e) {
       showError(e, controller.signal);
     } finally {
       abort.current = null;
+      if (lecture) queryClient.invalidateQueries({ queryKey: lectureKey(session.id) });
       await queryClient.invalidateQueries({ queryKey: ["session", session.id] });
       queryClient.invalidateQueries({ queryKey: ["sessions"] });
       setPending(null);
     }
   };
 
-  const sendAside = async (turns: AsideTurn[], text: string) => {
+  const sendAside = async (turns: AsideTurn[], text: string, asideMode: "btw" | "deepen") => {
     setError(null);
     const question: AsideTurn = { role: "user", text };
     const user: ChatMessageDto = {
@@ -737,14 +954,14 @@ export function ChatPanel({
       activity: [],
       createdAt: "",
     };
-    setAside({ turns, pending: { user, text: "", activity: [] } });
+    setAside({ turns, pending: { user, text: "", activity: [] }, mode: asideMode });
     const controller = new AbortController();
     abort.current = controller;
     let answer = "";
     try {
       await api.askAside(
         session.id,
-        { messages: [...turns, question] },
+        { messages: [...turns, question], mode: asideMode },
         (event) => {
           if (event.type === "text") {
             answer += event.text;
@@ -769,6 +986,7 @@ export function ChatPanel({
       setAside((a) =>
         a
           ? {
+              ...a,
               turns: answer ? [...turns, question, { role: "assistant", text: answer }] : turns,
               pending: null,
             }
@@ -830,20 +1048,29 @@ export function ChatPanel({
     if (!text || busy) return;
     if (aside) {
       setDraft("");
-      void sendAside(aside.turns, text);
+      void sendAside(aside.turns, text, aside.mode);
       return;
     }
     const command = parseCommand(text);
+    const spoken = dictated;
     setDraft("");
+    setDictated(false);
+    dictation.stop();
     if (!command && talking) {
       voice.sendText(text);
       return;
     }
     if (command?.command === "btw") {
-      if (command.rest) void sendAside([], command.rest);
-      else setAside({ turns: [], pending: null });
+      if (command.rest) void sendAside([], command.rest, "btw");
+      else setAside({ turns: [], pending: null, mode: "btw" });
+    } else if (command?.command === "deepen") {
+      // Going deeper on the concept being taught; with no question, on the concept as a whole.
+      const question =
+        command.rest || (currentConcept ? t("session.deepen.default", { concept: currentConcept }) : "");
+      if (question) void sendAside([], question, "deepen");
+      else setAside({ turns: [], pending: null, mode: "deepen" });
     } else if (command?.command === "fork") void fork();
-    else void sendMain(text);
+    else void sendMain(text, spoken);
   };
 
   const onKey = (e: globalThis.KeyboardEvent) => {
@@ -888,7 +1115,33 @@ export function ChatPanel({
     >
       {!fullWidth && <ResizeHandle width={width} onWidth={setWidth} />}
       <header className={cn("flex items-center gap-2 border-b p-5", fullWidth && "hidden")}>
-        <h2 className="min-w-0 flex-1 truncate type-heading">{session.chapterLabel ?? session.title}</h2>
+        {lecture ? (
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h2 className="truncate type-heading">
+              {plan.data?.repeat
+                ? t("lecture.repeatTitle", { concept: plan.data.repeat.label })
+                : t("lecture.title", { chapter: session.title })}
+            </h2>
+            {plan.data && (
+              <span className="truncate type-small text-muted-foreground">
+                {t("lecture.subtitle", {
+                  module: plan.data.moduleName,
+                  number: plan.data.chapterNumber,
+                  count: plan.data.chapterCount,
+                })}
+              </span>
+            )}
+          </div>
+        ) : (
+          <h2 className="min-w-0 flex-1 truncate type-heading">{session.chapterLabel ?? session.title}</h2>
+        )}
+        {lecture && session.moduleId && session.messages.length > 0 && (
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/modules/$moduleId" params={{ moduleId: session.moduleId }}>
+              {t("lecture.pause")}
+            </Link>
+          </Button>
+        )}
         {session.forkedFromId && (
           <Link
             to="/sessions/$sessionId"
@@ -905,13 +1158,22 @@ export function ChatPanel({
       </header>
       <div className={cn("relative min-h-0 flex-1", listHidden && "hidden")}>
         <div ref={scroller} className="relative h-full overflow-y-auto px-4 py-4 md:px-5">
-          {session.messages.length === 0 && !pending && (
+          {session.messages.length === 0 && !pending && !lecture && (
             <p className="text-muted-foreground">{t("session.start", { topic: session.title })}</p>
           )}
+          {session.messages.length === 0 && !pending && lecture && plan.data && (
+            <LectureStart
+              plan={plan.data}
+              disabled={!session.available || busy}
+              onBegin={() => void sendMain(at("lecture.begin"))}
+            />
+          )}
           <ol className="flex flex-col gap-5">
-            {session.messages.map((m) => (
-              <Message key={m.id} message={m} actions={actions} />
-            ))}
+            <DecideProposal.Provider value={{ decide: canAct ? decide : null, busy: deciding }}>
+              {session.messages.map((m) => (
+                <Message key={m.id} message={m} actions={actions} />
+              ))}
+            </DecideProposal.Provider>
             {pending?.user && <Message message={pending.user} actions={null} appear />}
             {pending && <PendingAnswer pending={pending} />}
             {voice.turns.map((turn, i) => (
@@ -938,6 +1200,8 @@ export function ChatPanel({
         </div>
         {aside && (
           <AsidePanel
+            mode={aside.mode}
+            concept={currentConcept}
             turns={aside.turns}
             pending={aside.pending}
             onClose={() => {
@@ -1005,24 +1269,22 @@ export function ChatPanel({
             onKeyDown={onKey}
             placeholder={
               aside
-                ? t("session.btw.placeholder")
+                ? aside.mode === "deepen"
+                  ? t("session.deepen.placeholder")
+                  : t("session.btw.placeholder")
                 : talking
                   ? t("session.voice.placeholder")
-                  : t("session.placeholder")
+                  : mode === "dictate"
+                    ? t("session.dictate.placeholder")
+                    : lecture
+                      ? t("lecture.placeholder")
+                      : t("session.placeholder")
             }
             label={t("session.message")}
             disabled={!session.available && !talking}
             reading={false}
             className={cn("max-h-48 min-h-11 min-w-0 flex-1", aside && "border-primary/50")}
           />
-          {!talking && (
-            <VoiceButton
-              available={session.voiceAvailable}
-              connecting={voice.status === "connecting"}
-              disabled={busy}
-              onStart={() => void voice.start()}
-            />
-          )}
           {busy ? (
             <Button
               size="icon"
@@ -1045,6 +1307,26 @@ export function ChatPanel({
             </Button>
           )}
         </div>
+        {!talking && (
+          <InputModes
+            mode={mode}
+            dictation={dictation}
+            voiceAvailable={session.voiceAvailable}
+            voiceConnecting={voice.status === "connecting"}
+            disabled={busy || !session.available}
+            onMode={(next) => {
+              setMode(next);
+              if (next === "dictate") dictation.start();
+              else dictation.stop();
+              input.current?.focus();
+            }}
+            onVoice={() => {
+              dictation.stop();
+              setMode("type");
+              void voice.start();
+            }}
+          />
+        )}
       </footer>
       <AlertDialog open={rewindTo !== null} onOpenChange={(open) => !open && setRewindTo(null)}>
         <AlertDialogContent>
