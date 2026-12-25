@@ -68,6 +68,7 @@ Motion explains where something came from; it never decorates. Tokens: `duration
 - Things arrive with `ease-out`: a short fade with a few pixels of travel (messages, sources, panel content). Nothing bounces, nothing loops except progress indicators.
 - Side panels slide in from the edge they belong to with `ease-panel` and `duration-slow`, and slide out the same way with their content still in place.
 - Something that replaces something else in place (a new page of the source, the next visual) crossfades; paging moves in the direction of the step.
+- A table row unfolds and folds up in place with `duration-base` (`Expander`); the clicked row stays where it is on the screen, even when another row closes above it.
 - Highlights in the source are drawn like a marker, left to right, once the page is visible.
 - Groups that appear together are staggered by `stagger`, capped so the last item waits at most about 300 ms.
 - **Streak moments are the one exception.** Reaching the daily goal, earning or using a streak freeze, and milestones may overshoot slightly and use particles (sparks, embers, ice shards, glints, snow, rings; `apps/web/src/lib/particles.ts`). Particles appear only at real success moments: never during a session, while reading, or in voice mode, and nothing at all for “Again”. Accepting proposals flies the cards into Flashcards in the sidebar, without particles. All of it is off when the learner turns off “Streak animations” in Settings.

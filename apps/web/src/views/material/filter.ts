@@ -23,6 +23,8 @@ export interface MaterialFilters {
   dir?: SortDirection;
   /** The open document. */
   doc?: string;
+  /** Page of the table, from 1. Without one, the page of the open document. */
+  page?: number;
 }
 
 /** The filters that narrow the list, as opposed to its order and the open row. */
@@ -88,6 +90,17 @@ export function sortDocuments(
   };
   const sign = dir === "asc" ? 1 : -1;
   return [...documents].sort((a, b) => sign * compare[sort](a, b) || text(a.title, b.title));
+}
+
+/** Documents per page of the table. */
+export const PAGE_SIZE = 25;
+
+/** The page to show: the requested one if it exists, else the one with the open document. */
+export function pageOf(documents: DocumentSummary[], { page, doc }: MaterialFilters): number {
+  const last = Math.max(1, Math.ceil(documents.length / PAGE_SIZE));
+  if (page) return Math.min(page, last);
+  const index = doc ? documents.findIndex((d) => d.id === doc) : -1;
+  return index < 0 ? 1 : Math.floor(index / PAGE_SIZE) + 1;
 }
 
 /** Sites of the web pages with how many pages each has, the most used first. */

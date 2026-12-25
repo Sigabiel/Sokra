@@ -1,6 +1,6 @@
 import type { DocumentSummary } from "@sokra/shared";
 import { describe, expect, it } from "vitest";
-import { filterDocuments, siteCounts, sortDocuments, UNRATED } from "./filter.ts";
+import { filterDocuments, PAGE_SIZE, pageOf, siteCounts, sortDocuments, UNRATED } from "./filter.ts";
 
 const doc = (title: string, patch: Partial<DocumentSummary> = {}): DocumentSummary => ({
   id: title,
@@ -74,5 +74,22 @@ describe("sorting documents", () => {
       "Problem set 10",
       "Übungsblatt Schrödinger",
     ]);
+  });
+});
+
+describe("paging documents", () => {
+  const many = Array.from({ length: PAGE_SIZE * 2 + 1 }, (_, i) => doc(`Sheet ${i}`));
+
+  it("stays within the pages there are", () => {
+    expect(pageOf(many, {})).toBe(1);
+    expect(pageOf(many, { page: 2 })).toBe(2);
+    expect(pageOf(many, { page: 9 })).toBe(3);
+    expect(pageOf([], { page: 2 })).toBe(1);
+  });
+
+  it("shows the page of the open document unless one is asked for", () => {
+    expect(pageOf(many, { doc: `Sheet ${PAGE_SIZE}` })).toBe(2);
+    expect(pageOf(many, { doc: `Sheet ${PAGE_SIZE}`, page: 1 })).toBe(1);
+    expect(pageOf(many, { doc: "gone" })).toBe(1);
   });
 });

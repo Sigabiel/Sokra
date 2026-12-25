@@ -142,6 +142,7 @@ const routeTree = rootRoute.addChildren([
       sort: oneOf(DOCUMENT_SORTS, s.sort),
       dir: oneOf(SORT_DIRECTIONS, s.dir),
       doc: optional(s.doc),
+      page: Number.isInteger(s.page) && Number(s.page) > 1 ? Number(s.page) : undefined,
     }),
   }),
   createRoute({ ...parent, path: "/settings", component: SettingsView }),
@@ -149,7 +150,11 @@ const routeTree = rootRoute.addChildren([
   createRoute({ ...parent, path: "/more", component: MoreView }),
 ]);
 
-export const router = createRouter({ routeTree });
+export const router = createRouter({
+  routeTree,
+  // Back returns to where a list was scrolled to; any other navigation starts at the top.
+  scrollRestoration: true,
+});
 
 declare module "@tanstack/react-router" {
   interface Register {

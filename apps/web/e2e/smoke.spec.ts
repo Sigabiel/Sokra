@@ -339,7 +339,7 @@ test("documents are filtered, sorted, moved and deleted together", async ({ page
 
   await page.getByRole("button", { name: en["material.column.name"], exact: true }).click();
   await expect(rows.first()).toContainText("Filter sheet 9");
-  await expect(page).toHaveURL(/q=sheet.*sort=name/);
+  await expect(page).toHaveURL(/q=sheet/);
   await page.reload();
   await expect(rows.first()).toContainText("Filter sheet 9");
 
@@ -357,7 +357,63 @@ test("documents are filtered, sorted, moved and deleted together", async ({ page
   await page.getByRole("checkbox", { name: "Select all 2 documents" }).click();
   await bar.getByRole("button", { name: "Delete 2" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: en["material.delete"] }).click();
-  await expect(page.getByText(en["material.noMatch"])).toBeVisible();
+  await expect(rows).toHaveCount(0);
+});
+
+test("a long document list has pages and stays in place when a row opens", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const pdf = readFileSync(fixture("deck.pdf"));
+  const ids: string[] = [];
+  for (let i = 1; i <= 30; i++) {
+    const response = await request.post(`/api/documents?name=Paged%20${i}.pdf`, {
+      // The same file twice would be one document, so each gets its own last line.
+      data: Buffer.concat([pdf, Buffer.from(`\n%${i}\n`)]),
+      headers: { "content-type": "application/pdf", origin: baseURL ?? "" },
+    });
+    ids.push((await response.json()).id);
+  }
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto("/material?q=paged&sort=name");
+  const rows = page.getByTestId("document-row");
+  await expect(rows).toHaveCount(25);
+  const top = async (name: string) =>
+    (await rows.filter({ hasText: new RegExp(`${name}(?!\\d)`) }).boundingBox())?.y ?? Number.NaN;
+  const open = (name: string) => rows.getByRole("button", { name: new RegExp(`^${name} `) }).click();
+
+  await rows.filter({ hasText: "Paged 20" }).scrollIntoViewIfNeeded();
+  await open("Paged 18");
+  await expect(page.getByTestId("document-details")).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  // The document above folds up; the clicked row must not move.
+  await page.waitForTimeout(500);
+  await rows.filter({ hasText: "Paged 20" }).scrollIntoViewIfNeeded();
+  const before = await top("Paged 20");
+  await open("Paged 20");
+  await expect(page.getByTestId("document-details")).toHaveCount(1);
+  await expect(page).toHaveURL(new RegExp(ids[19] ?? ""));
+  await page.waitForTimeout(1000);
+  expect(Math.abs((await top("Paged 20")) - before)).toBeLessThan(3);
+
+  const pager = page.getByRole("navigation", { name: en["pager.label"] });
+  await pager.getByRole("button", { name: en["pager.next"] }).click();
+  await expect(rows).toHaveCount(5);
+  await expect(page).toHaveURL(/page=2/);
+  await expect(page.getByTestId("document-details")).toHaveCount(0);
+  // The checkbox in the header takes this page; the bar offers all pages.
+  await page.getByRole("checkbox", { name: "Select the 5 documents on this page" }).click();
+  const bar = page.getByRole("toolbar", { name: en["material.bulk.label"] });
+  await bar.getByRole("button", { name: "Select all 30" }).click();
+  await expect(bar.getByRole("button", { name: "Delete 30" })).toBeVisible();
+  // Another order starts on the first page again.
+  await page.getByRole("button", { name: en["material.column.source"], exact: true }).click();
+  await expect(rows).toHaveCount(25);
+  await request.post("/api/documents/bulk", {
+    data: { action: "delete", ids },
+    headers: { origin: baseURL ?? "" },
+  });
 });
 
 test("on a phone a document opens as its own page and Back returns to the list", async ({

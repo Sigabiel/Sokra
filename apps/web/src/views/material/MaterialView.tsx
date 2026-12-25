@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   FileText,
   Globe,
   ListFilter,
@@ -25,18 +24,22 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import { useIntl } from "react-intl";
 import { Combobox } from "@/components/Combobox.tsx";
+import { Expander } from "@/components/Expander.tsx";
 import { Page, Placeholder } from "@/components/Page.tsx";
+import { Pager } from "@/components/Pager.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import { Checkbox } from "@/components/ui/checkbox.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet.tsx";
+import { useKeepInPlace } from "@/hooks/use-keep-in-place.ts";
 import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
@@ -53,6 +56,8 @@ import {
   FILTER_KEYS,
   filterDocuments,
   type MaterialFilters,
+  PAGE_SIZE,
+  pageOf,
   siteCounts,
   sortDocuments,
   stateOf,
@@ -123,6 +128,8 @@ export function MaterialView() {
       to: "/material",
       search: (current: MaterialFilters) => ({ ...current, ...patch }),
       replace: !(isMobile && patch.doc),
+      // The table stays where it is; only the page of a document on phones starts at its top.
+      resetScroll: Boolean(isMobile && patch.doc),
     });
 
   const open = documents.data?.find((d) => d.id === filters.doc);
@@ -167,9 +174,22 @@ export function ModuleMaterial({ moduleId }: { moduleId: string }) {
   const [filters, setState] = useState<MaterialFilters>({});
   const setFilters: SetFilters = (patch) => setState((current) => ({ ...current, ...patch }));
 
+  // On phones the document takes the place of the list: it starts at its top, and going back
+  // returns to where the list was.
+  const detail = useRef<HTMLDivElement>(null);
+  const listScroll = useRef<number | null>(null);
+  const shownDoc = isMobile ? filters.doc : undefined;
+  useLayoutEffect(() => {
+    if (shownDoc) detail.current?.scrollIntoView({ block: "start" });
+    else if (listScroll.current !== null) {
+      window.scrollTo(0, listScroll.current);
+      listScroll.current = null;
+    }
+  }, [shownDoc]);
+
   if (isMobile && filters.doc)
     return (
-      <div className="flex flex-col gap-3">
+      <div ref={detail} className="flex scroll-mt-16 flex-col gap-3">
         <Button variant="ghost" className="-ml-3 self-start" onClick={() => setFilters({ doc: undefined })}>
           <ChevronLeft aria-hidden />
           {t("material.backToList")}
@@ -189,7 +209,15 @@ export function ModuleMaterial({ moduleId }: { moduleId: string }) {
         <div className="flex shrink-0 gap-2 max-md:[&>*]:h-11 max-md:[&>*]:flex-1">{add.buttons}</div>
       </div>
       {add.panel}
-      <MaterialTable documents={documents.data} filters={filters} setFilters={setFilters} inModule />
+      <MaterialTable
+        documents={documents.data}
+        filters={filters}
+        setFilters={(patch) => {
+          if (isMobile && patch.doc) listScroll.current = window.scrollY;
+          setFilters(patch);
+        }}
+        inModule
+      />
     </>
   );
 }
@@ -211,7 +239,7 @@ const WIDE: DocumentSort[] = ["module", "pages", "added"];
 function MaterialTable({
   documents,
   filters,
-  setFilters,
+  setFilters: setSearch,
   inModule = false,
 }: {
   documents: DocumentSummary[] | undefined;
@@ -228,6 +256,14 @@ function MaterialTable({
   // The field filters at once; the address follows when the learner pauses.
   const [text, setText] = useState(filters.q ?? "");
   const lastQ = useRef(filters.q ?? "");
+  // Every change takes along what was just typed, so the pause never overwrites a later click.
+  const update: SetFilters = (patch) => {
+    const next = { q: text || undefined, ...patch };
+    lastQ.current = next.q ?? "";
+    setSearch(next);
+  };
+  // Another filter or order starts on the first page, with nothing open.
+  const setFilters: SetFilters = (patch) => update({ page: undefined, doc: undefined, ...patch });
   const setFiltersRef = useRef(setFilters);
   setFiltersRef.current = setFilters;
   useEffect(() => {
@@ -239,8 +275,7 @@ function MaterialTable({
   useEffect(() => {
     const timer = setTimeout(() => {
       if (text === lastQ.current) return;
-      lastQ.current = text;
-      setFiltersRef.current({ q: text || undefined });
+      setFiltersRef.current({});
     }, 250);
     return () => clearTimeout(timer);
   }, [text]);
@@ -254,6 +289,11 @@ function MaterialTable({
     () => sortDocuments(filterDocuments(all, active), active, (d) => sourceLabel(t, d)),
     [all, active, t],
   );
+  const pages = Math.ceil(rows.length / PAGE_SIZE);
+  // While typing, the address still holds the page of the previous list.
+  const page = text === (filters.q ?? "") ? pageOf(rows, filters) : 1;
+  const first = (page - 1) * PAGE_SIZE;
+  const pageRows = rows.slice(first, first + PAGE_SIZE);
   const filtered = FILTER_KEYS.some((key) => active[key] && !(inModule && key === "moduleId"));
 
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -262,6 +302,8 @@ function MaterialTable({
   const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLElement>(null);
+  const keepInPlace = useKeepInPlace();
   const filterKey = JSON.stringify(FILTER_KEYS.map((key) => active[key]));
   // A new filter starts a new selection; what is no longer shown should not be changed by accident.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on filter change only
@@ -285,9 +327,28 @@ function MaterialTable({
   }, []);
 
   const openId = isMobile ? undefined : filters.doc;
-  const setOpen = (id: string | undefined) => setFilters({ doc: id });
+  const setOpen = (id: string | undefined) => {
+    // A document that closes further up would pull the clicked row away.
+    const row = rowRefs.current[pageRows.findIndex((d) => d.id === (id ?? openId))];
+    if (row && !isMobile) keepInPlace(row);
+    update({ doc: id, page: page > 1 ? page : undefined });
+  };
+  const setPage = (to: number) => {
+    setCursor(0);
+    update({ page: to > 1 ? to : undefined, doc: undefined });
+    // The pager is below the list; the next page is read from its top.
+    const list = listRef.current;
+    if (list && list.getBoundingClientRect().top < 0) list.scrollIntoView({ block: "start" });
+  };
   const chosen = rows.filter((d) => selected.has(d.id));
-  const allSelected = rows.length > 0 && chosen.length === rows.length;
+  const chosenHere = pageRows.filter((d) => selected.has(d.id)).length;
+  const pageSelected = pageRows.length > 0 && chosenHere === pageRows.length;
+  const togglePage = () =>
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const { id } of pageRows) pageSelected ? next.delete(id) : next.add(id);
+      return next;
+    });
   const toggle = (id: string) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -306,7 +367,7 @@ function MaterialTable({
   });
 
   function focusRow(index: number) {
-    const i = Math.max(0, Math.min(rows.length - 1, index));
+    const i = Math.max(0, Math.min(pageRows.length - 1, index));
     setCursor(i);
     rowRefs.current[i]?.focus();
   }
@@ -341,7 +402,6 @@ function MaterialTable({
   if (all.length === 0) return <Placeholder>{t("material.empty")}</Placeholder>;
 
   const reset = () => {
-    lastQ.current = "";
     setText("");
     setFilters({
       q: undefined,
@@ -385,6 +445,8 @@ function MaterialTable({
       {chosen.length > 0 && (
         <BulkBar
           count={chosen.length}
+          total={rows.length}
+          onSelectAll={() => setSelected(new Set(rows.map((d) => d.id)))}
           busy={bulk.isPending}
           onMove={(to) => bulk.mutate({ action: "moveModule", ids: chosen.map((d) => d.id), moduleId: to })}
           onReindex={() => bulk.mutate({ action: "reindex", ids: chosen.map((d) => d.id) })}
@@ -399,15 +461,18 @@ function MaterialTable({
       )}
 
       <section
+        ref={listRef}
         aria-label={t("material.list")}
-        className="bleed! overflow-clip rounded-lg border bg-card max-md:bg-transparent"
+        className="scroll-mt-4 bleed! max-md:scroll-mt-16 overflow-clip rounded-lg border bg-card max-md:bg-transparent"
       >
         {!showPassages && (
           <div className={cn(columns, "sticky top-0 z-10 h-9 border-b bg-muted max-md:hidden")}>
             <Checkbox
-              checked={allSelected ? true : chosen.length > 0 ? "indeterminate" : false}
-              onCheckedChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((d) => d.id)))}
-              aria-label={t("material.selectAll", { count: rows.length })}
+              checked={pageSelected ? true : chosenHere > 0 ? "indeterminate" : false}
+              onCheckedChange={togglePage}
+              aria-label={t(pages > 1 ? "material.selectPage" : "material.selectAll", {
+                count: pageRows.length,
+              })}
               disabled={rows.length === 0}
             />
             {(["name", "module", "source", "pages", "added", "status"] as const).map((column) =>
@@ -443,7 +508,7 @@ function MaterialTable({
             </Button>
           </div>
         ) : (
-          rows.map((doc, i) => (
+          pageRows.map((doc, i) => (
             <div key={doc.id} className="contents">
               {isMobile ? (
                 <MobileRow
@@ -466,7 +531,7 @@ function MaterialTable({
                   }}
                   open={openId === doc.id}
                   selected={selected.has(doc.id)}
-                  focusable={i === Math.min(cursor, rows.length - 1)}
+                  focusable={i === Math.min(cursor, pageRows.length - 1)}
                   onToggleOpen={() => {
                     setCursor(i);
                     setOpen(openId === doc.id ? undefined : doc.id);
@@ -475,23 +540,37 @@ function MaterialTable({
                   onKeyDown={(e) => onRowKey(e, doc, i)}
                 />
               )}
-              {openId === doc.id && (
-                <div className="border-b px-4 pt-4 pb-3 md:pl-12">
-                  <DocumentDetails id={doc.id} onDeleted={() => setOpen(undefined)} />
-                </div>
+              {!isMobile && (
+                <Expander open={openId === doc.id}>
+                  <div className="border-b px-4 pt-4 pb-3 md:pl-12">
+                    <DocumentDetails id={doc.id} onDeleted={() => setOpen(undefined)} />
+                  </div>
+                </Expander>
               )}
             </div>
           ))
         )}
         {!showPassages && rows.length > 0 && (
-          <div className="flex min-h-11 items-center gap-3 px-4 type-small text-muted-foreground">
-            <span>{t("material.matching", { count: rows.length, all: all.length })}</span>
+          <div className="flex min-h-11 flex-wrap items-center gap-x-3 px-4 py-1 type-small text-muted-foreground">
+            <span>
+              {pages > 1
+                ? t("material.range", { from: first + 1, to: first + pageRows.length, count: rows.length })
+                : t("material.matching", { count: rows.length, all: all.length })}
+            </span>
             {filtered && (
               <Button variant="ghost" size="sm" className="text-primary hover:text-primary" onClick={reset}>
                 {t("material.clearFilters")}
               </Button>
             )}
             <span className="ml-auto max-lg:hidden">{t("material.keys")}</span>
+            {pages > 1 && (
+              <Pager
+                page={page}
+                pages={pages}
+                onPage={setPage}
+                className="-mr-2 max-lg:ml-auto max-md:mx-auto max-md:w-full max-md:justify-between"
+              />
+            )}
           </div>
         )}
       </section>
@@ -635,7 +714,6 @@ function Row({
 }) {
   const t = useT();
   const day = useDayFormat();
-  const Chevron = open ? ChevronUp : ChevronDown;
   return (
     <div
       data-testid="document-row"
@@ -677,7 +755,13 @@ function Row({
           {day(doc.createdAt)}
         </span>
         <Status doc={doc} />
-        <Chevron aria-hidden className="size-4 text-muted-foreground" />
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            "size-4 text-muted-foreground transition-transform duration-(--duration-base)",
+            open && "rotate-180",
+          )}
+        />
       </button>
     </div>
   );
@@ -1031,6 +1115,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 /** What can be done with several documents at once. */
 function BulkBar({
   count,
+  total,
+  onSelectAll,
   busy,
   onMove,
   onReindex,
@@ -1038,6 +1124,9 @@ function BulkBar({
   onClear,
 }: {
   count: number;
+  /** Documents that pass the filters, on all pages. */
+  total: number;
+  onSelectAll: () => void;
   busy: boolean;
   onMove: (moduleId: string | null) => void;
   onReindex: () => void;
@@ -1055,6 +1144,11 @@ function BulkBar({
       className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-lg bg-foreground px-4 py-2 text-background shadow-md max-md:top-16"
     >
       <span className="mr-2 font-medium">{t("material.bulk.selected", { count })}</span>
+      {count < total && (
+        <Button size="sm" variant="outline" className={dark} disabled={busy} onClick={onSelectAll}>
+          {t("material.bulk.selectAll", { count: total })}
+        </Button>
+      )}
       <Combobox
         value={null}
         placeholder={t("material.bulk.move")}
