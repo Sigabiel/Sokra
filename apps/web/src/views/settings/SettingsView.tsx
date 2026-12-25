@@ -3,6 +3,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import {
   ChartColumn,
   ChevronRight,
+  Earth,
   Flame,
   Globe,
   KeyRound,
@@ -11,6 +12,7 @@ import {
   RefreshCw,
   Repeat,
   Search,
+  Smartphone,
   User,
   Users,
 } from "lucide-react";
@@ -28,6 +30,7 @@ import { cn } from "@/lib/utils.ts";
 import { useAuthState } from "@/views/auth/AuthGate.tsx";
 import { RowGroup } from "@/views/more/MoreView.tsx";
 import { AccountSection } from "./AccountSection.tsx";
+import { AppSection } from "./AppSection.tsx";
 import { ModelsTable } from "./ModelsSection.tsx";
 import { ProvidersSection } from "./ProvidersSection.tsx";
 import { Section } from "./Section.tsx";
@@ -36,6 +39,7 @@ import { SignInSection } from "./SignInSection.tsx";
 import { StreakSection } from "./StreakSection.tsx";
 import { UsageSection } from "./UsageSection.tsx";
 import { UsersSection } from "./UsersSection.tsx";
+import { WebSection } from "./WebSection.tsx";
 
 /** Section nav as in docs/mockups/Settings.html; sections marked later have no content yet. */
 const NAV: {
@@ -53,9 +57,11 @@ const NAV: {
   { id: "providers", label: "settings.providers.title", icon: Plug, group: 1 },
   { id: "usage", label: "settings.usage.title", icon: ChartColumn, group: 1 },
   { id: "semantic", label: "settings.semantic.title", icon: Search, group: 1 },
+  { id: "web", label: "settings.web.title", icon: Earth, group: 1 },
   { id: "streak", label: "settings.streak.title", icon: Flame, group: 2 },
   { id: "srs", label: "settings.srs.title", icon: Repeat, group: 2, later: true },
   { id: "language", label: "settings.language.title", icon: Globe, group: 2 },
+  { id: "app", label: "settings.app.title", icon: Smartphone, group: 2 },
   { id: "sync", label: "settings.sync.title", icon: RefreshCw, group: 2, later: true },
 ];
 
@@ -159,6 +165,7 @@ export function SettingsView() {
     ),
     usage: <UsageSection />,
     semantic: <SemanticSection />,
+    web: <WebSection />,
     streak: <StreakSection />,
     srs: (
       <Section id="srs" title={t("settings.srs.title")} description={t("settings.srs.description")}>
@@ -166,6 +173,7 @@ export function SettingsView() {
       </Section>
     ),
     language: <LanguageSection />,
+    app: <AppSection />,
   };
 
   // Phones: an index of the sections; each one opens as its own page (docs/mockups/Mobile.html).

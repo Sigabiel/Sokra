@@ -3,6 +3,8 @@
  * exam") gets one card per module with the concept's name on the front and its definition on the back.
  * They are made without asking, since choosing the goal already was the decision. A definition card
  * the learner deleted is not made again; one they edited is no longer kept in step with the concept.
+ * A concept that is not in the review rotation (no term of it in the module is "in rotation": it is
+ * known, or not covered by a lecture yet) gets its card suspended: kept, but not scheduled.
  */
 import type { DataContext } from "../db.ts";
 import type { Prisma } from "../generated/prisma/client.ts";
@@ -19,9 +21,12 @@ export function definitionBack(shortDefinition: string, inContext: string | null
 
 /**
  * Makes the missing definition cards (for one module, or all). Returns how many were made.
- * Concepts without any definition get none until one is written.
+ * Concepts without any definition get none until one is written. Accepts a transaction client.
  */
-export async function syncDefinitionCards(ctx: DataContext, moduleId?: string): Promise<number> {
+export async function syncDefinitionCards(
+  ctx: { db: Db; deviceId: string },
+  moduleId?: string,
+): Promise<number> {
   const { db, deviceId } = ctx;
   const terms = await db.moduleTerm.findMany({
     where: {
@@ -31,14 +36,16 @@ export async function syncDefinitionCards(ctx: DataContext, moduleId?: string): 
       concept: LIVE,
       outlineNode: { ...LIVE, module: LIVE, ...(moduleId ? { moduleId } : {}) },
     },
-    select: { conceptId: true, outlineNode: { select: { moduleId: true } } },
+    select: { conceptId: true, state: true, outlineNode: { select: { moduleId: true } } },
   });
-  const wanted = new Map<string, { moduleId: string; conceptId: string }>();
+  const wanted = new Map<string, { moduleId: string; conceptId: string; locked: boolean }>();
   for (const t of terms) {
     if (!t.conceptId) continue;
-    wanted.set(`${t.outlineNode.moduleId}:${t.conceptId}`, {
+    const key = `${t.outlineNode.moduleId}:${t.conceptId}`;
+    wanted.set(key, {
       moduleId: t.outlineNode.moduleId,
       conceptId: t.conceptId,
+      locked: (wanted.get(key)?.locked ?? true) && t.state !== "in_rotation",
     });
   }
   if (wanted.size === 0) return 0;
@@ -61,24 +68,29 @@ export async function syncDefinitionCards(ctx: DataContext, moduleId?: string): 
       name: true,
       shortDefinition: true,
       lang: true,
-      contexts: { where: LIVE, select: { id: true, moduleId: true, definitionInContext: true } },
+      contexts: {
+        where: LIVE,
+        select: { id: true, moduleId: true, definitionInContext: true, sourceSectionIds: true },
+      },
     },
   });
   const byId = new Map(concepts.map((c) => [c.id, c]));
   let made = 0;
-  for (const { moduleId: module, conceptId } of wanted.values()) {
+  for (const { moduleId: module, conceptId, locked } of wanted.values()) {
     const concept = byId.get(conceptId);
     if (!concept) continue;
     const context = concept.contexts.find((c) => c.moduleId === module);
     const back = definitionBack(concept.shortDefinition, context?.definitionInContext);
     if (!back) continue;
+    const sources = Array.isArray(context?.sourceSectionIds) ? context.sourceSectionIds : [];
     await db.card.create({
       data: {
-        status: "active",
+        status: locked ? "suspended" : "active",
         kind: "definition",
         moduleId: module,
         conceptId,
         conceptContextId: context?.id ?? null,
+        sourceSectionId: typeof sources[0] === "string" ? sources[0] : null,
         front: concept.name,
         back,
         lang: concept.lang,

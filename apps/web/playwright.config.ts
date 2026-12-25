@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
@@ -8,7 +9,13 @@ const env = {
   SOKRA_DATA_DIR: join(tmpdir(), "sokra-e2e"),
   SOKRA_PORT: "8788",
   SOKRA_WEB_PORT: String(webPort),
+  // Scripted model and web pages, so the research flow runs without keys (see architecture, Fake mode).
+  SOKRA_FAKE_AI: "1",
+  SOKRA_FAKE_DELAY_MS: "400",
 };
+
+// Start from an empty data folder: lectures and reviews from an earlier run would change what is due.
+if (!process.env.TEST_WORKER_INDEX) rmSync(env.SOKRA_DATA_DIR, { recursive: true, force: true });
 
 export default defineConfig({
   testDir: "e2e",
@@ -16,7 +23,18 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL: `http://localhost:${webPort}`, trace: "off" },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
+    {
+      name: "chromium",
+      testIgnore: /lecture\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+    // Lectures unlock concepts, which puts cards due; the other tests count due cards, so this runs after them.
+    {
+      name: "lectures",
+      testMatch: /lecture\.spec\.ts/,
+      dependencies: ["chromium"],
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
   ],
   webServer: {
     // Migrate and seed the e2e database, then start web app and API server as `pnpm dev` does.

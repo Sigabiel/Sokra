@@ -31,6 +31,18 @@ export function stringList(value: unknown): string[] {
     : [];
 }
 
+/** A context's cited passages (`sourceQuotes`, { sectionId, quote }[]) by section ID. */
+export function sourceQuotes(value: unknown): Map<string, string> {
+  const result = new Map<string, string>();
+  if (!Array.isArray(value)) return result;
+  for (const entry of value) {
+    const { sectionId, quote } = (entry ?? {}) as { sectionId?: unknown; quote?: unknown };
+    if (typeof sectionId === "string" && typeof quote === "string" && quote.trim())
+      result.set(sectionId, quote);
+  }
+  return result;
+}
+
 /** Lowercase, without accents and punctuation: how names and aliases are compared. */
 export function nameKey(value: string): string {
   return value
@@ -84,7 +96,9 @@ async function sourcesFor(ctx: DataContext, sectionIds: string[]): Promise<Map<s
       id: true,
       documentId: true,
       pageStart: true,
-      document: { select: { title: true, deletedAt: true } },
+      title: true,
+      text: true,
+      document: { select: { title: true, deletedAt: true, url: true, site: true, trust: true } },
     },
   });
   return new Map(
@@ -92,9 +106,34 @@ async function sourcesFor(ctx: DataContext, sectionIds: string[]): Promise<Map<s
       .filter((s) => !s.document.deletedAt)
       .map((s) => [
         s.id,
-        { sectionId: s.id, documentId: s.documentId, label: s.document.title, page: s.pageStart },
+        {
+          sectionId: s.id,
+          documentId: s.documentId,
+          label: s.document.title,
+          page: s.pageStart,
+          title: s.title,
+          excerpt: excerptOf(s.text),
+          url: s.document.url,
+          site: s.document.site,
+          trust: s.document.trust,
+          quote: null,
+        },
       ]),
   );
+}
+
+/** The first sentences of a section, without Markdown marks, for a source's quote. */
+export function excerptOf(text: string, max = 220): string {
+  const plain = text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/^#+\s+/gm, "")
+    .replace(/[*_`>|]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (plain.length <= max) return plain;
+  const cut = plain.slice(0, max);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "));
+  return end > max / 2 ? cut.slice(0, end + 1) : `${cut.replace(/\s+\S*$/, "")} …`;
 }
 
 /** Top-level chapter title of an outline node, for "where the concept sits". */
@@ -113,7 +152,10 @@ export async function conceptDetail(ctx: DataContext, id: string, now = new Date
   const concept = await ctx.db.concept.findFirst({
     where: { id, ...LIVE },
     include: {
-      contexts: { where: { ...LIVE, module: LIVE }, include: { module: { select: { name: true } } } },
+      contexts: {
+        where: { ...LIVE, module: LIVE },
+        include: { module: { select: { name: true, unlocking: true } } },
+      },
       terms: {
         where: { ...LIVE, outlineNode: { ...LIVE, module: LIVE } },
         include: { outlineNode: { select: { id: true, moduleId: true } } },
@@ -159,11 +201,22 @@ export async function conceptDetail(ctx: DataContext, id: string, now = new Date
         })),
         sources: stringList(c.sourceSectionIds)
           .map((s) => sources.get(s))
-          .filter((s): s is ConceptSource => Boolean(s)),
+          .filter((s): s is ConceptSource => Boolean(s))
+          .map((s) => ({ ...s, quote: sourceQuotes(c.sourceQuotes).get(s.sectionId) ?? null })),
+        weaklySourced: c.weaklySourced,
         cards: moduleCards.length,
         retention: retention(
           moduleCards.flatMap((card) => card.replayed.recalls.filter((r) => r.at >= monthAgo)),
         ),
+        rotation:
+          c.module.unlocking && terms[0]
+            ? {
+                termId: terms[0].id,
+                state: terms.some((t) => t.state === "in_rotation")
+                  ? ("in_rotation" as const)
+                  : terms[0].state,
+              }
+            : null,
       };
     })
     .sort((a, b) => a.moduleName.localeCompare(b.moduleName));
@@ -335,6 +388,9 @@ export async function mergeConcepts(
         where: { id: target.id },
         data: {
           sourceSectionIds: sources,
+          sourceQuotes: [
+            ...new Map([...sourceQuotes(context.sourceQuotes), ...sourceQuotes(target.sourceQuotes)]),
+          ].map(([sectionId, quote]) => ({ sectionId, quote })),
           notation: target.notation ?? context.notation,
           definitionInContext: target.definitionInContext || context.definitionInContext,
           deviceId,

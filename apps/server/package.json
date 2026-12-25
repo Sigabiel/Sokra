@@ -1,6 +1,7 @@
 {
   "name": "@sokra/server",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "postinstall": "prisma generate",
@@ -31,18 +32,21 @@
     "better-auth": "^1.7.30",
     "better-sqlite3": "^12.11.1",
     "hono": "^5.0.0",
+    "intl-messageformat": "^12.2.1",
     "pdfjs-dist": "^6.5.438",
     "prisma": "7.10.1",
     "sqlite-vec": "^0.1.9",
     "ts-fsrs": "^6.0.1",
     "tsx": "^4.23.15",
     "uuidv7": "^1.2.1",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@ai-sdk/provider": "4.0.40",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.0.0",
+    "@types/web-push": "^3.6.4",
     "esbuild": "~0.28.0"
   }
 }

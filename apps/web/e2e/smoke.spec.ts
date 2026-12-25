@@ -4,6 +4,11 @@ import en from "../src/i18n/locales/en.json" with { type: "json" };
 
 /** ID of the example module from apps/server/src/seed.ts, seeded into the e2e database. */
 const EXAMPLE_MODULE_ID = "019b0000-0000-7000-8000-000000000001";
+/** The example research interview from the same seed. */
+const EXAMPLE_RESEARCH_ID = "019b0000-0000-7000-8000-000000000002";
+/** The example research module that unlocks concepts, and its lecture on chapter 2 (same seed). */
+const EXAMPLE_LECTURE_MODULE_ID = "019b0000-0000-7000-8000-000000000003";
+const EXAMPLE_LECTURE_ID = "019b0000-0000-7000-8000-000000000004";
 
 /**
  * The hub's title with the seeded definition card due: the "one" branch. The example module's
@@ -17,6 +22,9 @@ const VIEWS: { path: string; title: keyof typeof en | { text: string } | ((m: ty
   { path: "/", title: oneDue },
   { path: "/modules", title: "view.modules.title" },
   { path: `/modules/${EXAMPLE_MODULE_ID}`, title: { text: "Analysis II" } },
+  { path: `/research/${EXAMPLE_RESEARCH_ID}`, title: { text: "DevOps" } },
+  { path: `/modules/${EXAMPLE_LECTURE_MODULE_ID}`, title: { text: "DevOps foundations" } },
+  { path: `/sessions/${EXAMPLE_LECTURE_ID}`, title: { text: "2 Containers" } },
   { path: "/sessions", title: "view.session.title" },
   { path: "/flashcards", title: "view.flashcards.title" },
   { path: "/flashcards/edit", title: "view.editCards.title" },
@@ -69,8 +77,9 @@ test.describe("on a phone", () => {
             : view.title.text,
       );
       const tabs = page.getByRole("navigation", { name: en["nav.tabs"] });
-      // Review is a focus view: no tab bar.
-      await expect(tabs).toHaveCount(view.path === "/flashcards/review" ? 0 : 1);
+      // Review and a session are focus views: no tab bar.
+      const focus = view.path === "/flashcards/review" || view.path.startsWith("/sessions/");
+      await expect(tabs).toHaveCount(focus ? 0 : 1);
       // Nothing scrolls sideways.
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     });
@@ -166,6 +175,58 @@ test("a newer release shows an update notice in the sidebar", async ({ page }) =
   await expect(notice).toContainText("0.2.0");
   await expect(notice).toContainText("sokra update");
   await expect(notice.getByRole("link")).toHaveAttribute("href", /releases\/tag\/v0\.2\.0$/);
+});
+
+test("the app is installable: manifest, icons and service worker", async ({ page, request }) => {
+  const manifest = await (await request.get("/manifest.webmanifest")).json();
+  expect(manifest).toMatchObject({ name: "Sokra", start_url: "/", display: "standalone" });
+  for (const icon of manifest.icons as { src: string }[]) {
+    expect((await request.get(icon.src)).headers()["content-type"]).toBe("image/png");
+  }
+  await page.goto("/");
+  const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+  expect(new URL(scope).pathname).toBe("/");
+});
+
+test("the browser's install offer appears in the sidebar and opens its dialog", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("app-notice")).toHaveCount(0);
+  // Chrome fires beforeinstallprompt only when its install criteria and heuristics are met.
+  await page.evaluate(() => {
+    const event = Object.assign(new Event("beforeinstallprompt"), {
+      prompt: async () => {
+        (window as Window & { prompted?: boolean }).prompted = true;
+      },
+      userChoice: Promise.resolve({ outcome: "dismissed" }),
+    });
+    window.dispatchEvent(event);
+  });
+  const notice = page.getByTestId("app-notice");
+  await expect(notice).toContainText(en["appNotice.install"]);
+  await notice.getByRole("button", { name: en["appNotice.installButton"] }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as Window & { prompted?: boolean }).prompted))
+    .toBe(true);
+});
+
+test("the installed app offers reminders in the sidebar and shows its state in Settings", async ({
+  page,
+}) => {
+  // Headless Chromium opens installed apps as tabs and denies notifications: report display-mode
+  // standalone as the app window does, and permission not yet asked.
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, "permission", { get: () => "default" });
+    const matchMedia = window.matchMedia.bind(window);
+    window.matchMedia = (query) => {
+      const list = matchMedia(query);
+      if (query.includes("display-mode: standalone")) Object.defineProperty(list, "matches", { value: true });
+      return list;
+    };
+  });
+  await page.goto("/");
+  await expect(page.getByTestId("app-notice")).toContainText(en["appNotice.reminders"]);
+  await page.goto("/settings#app");
+  await expect(page.getByTestId("install-state")).toHaveText(en["settings.app.installed"]);
 });
 
 test("an unknown module shows a not-found message", async ({ page }) => {
@@ -265,8 +326,8 @@ test("a chapter opens a text session with its breadcrumb", async ({ page }) => {
     .click();
   await expect(page).toHaveURL(/\/sessions\/[\w-]+$/);
   await expect(page.getByRole("navigation", { name: en["module.breadcrumb"] })).toContainText("Analysis II");
-  await expect(page.getByText(en["session.noModel"])).toBeVisible();
-  await expect(page.getByLabel(en["session.message"], { exact: true })).toBeDisabled();
+  // E2E runs in fake mode: the scripted model stands in for the chat model.
+  await expect(page.getByLabel(en["session.message"], { exact: true })).toBeEnabled();
   // Without a voice model the microphone button says where to choose one.
   await page.getByRole("button", { name: en["session.voice.start"] }).click();
   await expect(page.getByText(en["session.voice.noModel"])).toBeVisible();
@@ -319,7 +380,8 @@ test("a card is written by hand, reviewed with FSRS and deleted", async ({ page 
 });
 
 test("concepts: list with relations, graph with side panel, aliases edited", async ({ page }) => {
-  await page.goto("/concepts");
+  // Filtered to the example module: research runs in research.spec.ts add concepts of their own.
+  await page.goto(`/concepts?moduleId=${EXAMPLE_MODULE_ID}`);
   await expect(page.getByTestId("concept-name")).toHaveText("Gradient");
   await expect(page.getByText(en["concepts.noRelations"])).toBeVisible();
   await page.getByRole("button", { name: en["concepts.alias"], exact: true }).click();

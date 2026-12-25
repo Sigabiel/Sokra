@@ -1,5 +1,6 @@
 import {
   type ApiError,
+  type ChapterProgress,
   type ExtractionStatus,
   type GoalCounts,
   LEARNING_GOALS,
@@ -12,8 +13,20 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { AiContext } from "../ai/run.ts";
 import { syncDefinitionCards } from "../cards/definitions.ts";
+import { loadCards } from "../cards/store.ts";
 import { ConceptExtractor } from "../concepts/extract.ts";
-import type { LearningGoal } from "../generated/prisma/enums.ts";
+import { sourceQuotes } from "../concepts/store.ts";
+import type { LearningGoal, TermState } from "../generated/prisma/enums.ts";
+import { SectionLinker } from "../ingest/relink.ts";
+import {
+  type ConceptCards,
+  cardsByConcept,
+  counts,
+  isLapsing,
+  isLearned,
+  progressOf,
+} from "../lectures/progress.ts";
+import { initialTermState, setTermState, setUnlocking } from "../lectures/states.ts";
 import { type ParsedNode, parseOutline } from "../modules/outline-text.ts";
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
@@ -50,17 +63,29 @@ const moduleUpdate = z.object({
   lecturer: optionalText(120),
   examDate: day,
   archived: z.boolean().optional(),
+  unlocking: z.boolean().optional(),
 });
 const nodeInput = z.object({ title: text(200), parentId: z.string().nullish() });
 const nodeUpdate = z.object({ title: text(200).optional(), move });
 const termInput = z.object({ label: text(200) });
-const termUpdate = z.object({ label: text(200).optional(), goal: z.enum(LEARNING_GOALS).nullish(), move });
+const termUpdate = z.object({
+  label: text(200).optional(),
+  goal: z.enum(LEARNING_GOALS).nullish(),
+  move,
+  state: z.enum(["not_covered", "in_rotation", "known"]).optional(),
+});
 const extractionInput = z.object({ nodeId: z.string().nullish() });
 const importInput = z.object({ text: z.string().min(1).max(50_000) });
 
 class NotFound extends Error {}
 
-type Row = { id: string; parentId: string | null; position: number; title: string };
+type Row = {
+  id: string;
+  parentId: string | null;
+  position: number;
+  title: string;
+  sourceSectionIds: unknown;
+};
 type TermRow = {
   id: string;
   outlineNodeId: string;
@@ -69,6 +94,7 @@ type TermRow = {
   goal: LearningGoal | null;
   suggested: boolean;
   examHint: boolean;
+  state: TermState;
   concept: {
     shortDefinition: string;
     contexts: {
@@ -76,16 +102,18 @@ type TermRow = {
       definitionInContext: string;
       notation: string | null;
       sourceSectionIds: unknown;
+      sourceQuotes: unknown;
+      weaklySourced: boolean;
     }[];
   } | null;
 };
 
 const contextOf = (term: TermRow, moduleId: string) =>
   term.concept?.contexts.find((c) => c.moduleId === moduleId);
-const sourceIds = (term: TermRow, moduleId: string): string[] => {
-  const ids = contextOf(term, moduleId)?.sourceSectionIds;
-  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
-};
+const idList = (ids: unknown): string[] =>
+  Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+const sourceIds = (term: TermRow, moduleId: string): string[] =>
+  idList(contextOf(term, moduleId)?.sourceSectionIds);
 
 /** Builds the outline tree from flat rows, ordered by position. */
 function buildOutline(
@@ -93,12 +121,27 @@ function buildOutline(
   nodes: Row[],
   terms: TermRow[],
   sources: Map<string, TermSource>,
+  cards: Map<string, ConceptCards>,
+  now: Date,
 ): OutlineNodeDto[] {
   const byId = new Map<string, OutlineNodeDto>();
   const sorted = [...nodes].sort((a, b) => a.position - b.position);
-  for (const node of sorted) byId.set(node.id, { id: node.id, title: node.title, terms: [], children: [] });
+  const pick = (ids: string[], quotes = new Map<string, string>()) =>
+    ids
+      .map((id) => sources.get(id))
+      .filter((s): s is TermSource => Boolean(s))
+      .map((s) => ({ ...s, quote: quotes.get(s.sectionId) ?? null }));
+  for (const node of sorted)
+    byId.set(node.id, {
+      id: node.id,
+      title: node.title,
+      sources: pick(idList(node.sourceSectionIds)),
+      terms: [],
+      children: [],
+    });
   for (const term of terms) {
     const context = contextOf(term, moduleId);
+    const conceptCards = term.conceptId ? cards.get(term.conceptId) : undefined;
     byId.get(term.outlineNodeId)?.terms.push({
       id: term.id,
       label: term.label,
@@ -106,11 +149,13 @@ function buildOutline(
       goal: term.goal,
       suggested: term.suggested,
       examHint: term.examHint,
+      state: term.state,
+      learned: isLearned(term.state, conceptCards),
+      lapsing: isLapsing(term.state, conceptCards, now),
       definition: context?.definitionInContext || term.concept?.shortDefinition || null,
       notation: context?.notation ?? null,
-      sources: sourceIds(term, moduleId)
-        .map((id) => sources.get(id))
-        .filter((s): s is TermSource => Boolean(s)),
+      sources: pick(sourceIds(term, moduleId), sourceQuotes(context?.sourceQuotes)),
+      weaklySourced: context?.weaklySourced ?? false,
     });
   }
   const roots: OutlineNodeDto[] = [];
@@ -143,7 +188,14 @@ const moduleInclude = {
               shortDefinition: true,
               contexts: {
                 where: LIVE,
-                select: { moduleId: true, definitionInContext: true, notation: true, sourceSectionIds: true },
+                select: {
+                  moduleId: true,
+                  definitionInContext: true,
+                  notation: true,
+                  sourceSectionIds: true,
+                  sourceQuotes: true,
+                  weaklySourced: true,
+                },
               },
             },
           },
@@ -160,6 +212,8 @@ type ModuleRow = {
   lecturer: string | null;
   examDate: Date | null;
   archivedAt: Date | null;
+  kind: "material" | "research";
+  unlocking: boolean;
   outline: (Row & { terms: TermRow[] })[];
 };
 
@@ -171,25 +225,59 @@ function summary(m: ModuleRow): ModuleSummary {
     lecturer: m.lecturer,
     examDate: toDay(m.examDate),
     archivedAt: iso(m.archivedAt),
+    kind: m.kind,
     chapterCount: m.outline.filter((n) => !n.parentId).length,
     goals: countGoals(m.outline.flatMap((n) => n.terms)),
   };
+}
+
+/** Progress per chapter (a top-level node with everything below it), in outline order. */
+export function chapterProgress(outline: OutlineNodeDto[]): ChapterProgress[] {
+  const termsOf = (node: OutlineNodeDto): OutlineNodeDto["terms"] => [
+    ...node.terms,
+    ...node.children.flatMap(termsOf),
+  ];
+  return outline.map((node, i) => ({
+    id: node.id,
+    number: String(i + 1),
+    title: node.title,
+    ...progressOf(termsOf(node).filter(counts)),
+  }));
 }
 
 function detail(
   m: ModuleRow,
   sources: Map<string, TermSource>,
   dismissed: ModuleDetail["dismissed"],
+  cards: Map<string, ConceptCards>,
+  continueLecture: (chapterId: string) => string | null,
+  now: Date,
 ): ModuleDetail {
+  const outline = buildOutline(
+    m.id,
+    m.outline,
+    m.outline.flatMap((n) => n.terms),
+    sources,
+    cards,
+    now,
+  );
+  const chapters = chapterProgress(outline);
+  const next = chapters.find((c) => c.total > c.known + c.inRotation) ?? null;
   return {
     ...summary(m),
     dismissed,
-    outline: buildOutline(
-      m.id,
-      m.outline,
-      m.outline.flatMap((n) => n.terms),
-      sources,
+    outline,
+    unlocking: m.unlocking,
+    progress: progressOf(
+      outline
+        .flatMap(function all(n): OutlineNodeDto["terms"] {
+          return [...n.terms, ...n.children.flatMap(all)];
+        })
+        .filter(counts),
     ),
+    chapters,
+    nextChapterId: next?.id ?? null,
+    continueLectureId: next ? continueLecture(next.id) : null,
   };
 }
 
@@ -199,7 +287,11 @@ function fail(c: Context, error: unknown) {
   throw error;
 }
 
-export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ctx)) {
+export function moduleRoutes(
+  ctx: AiContext,
+  extractor = new ConceptExtractor(ctx),
+  linker = new SectionLinker(ctx),
+) {
   const { db, deviceId } = ctx;
   async function load(id: string) {
     const module = await db.module.findFirst({ where: { id, ...LIVE }, include: moduleInclude });
@@ -208,7 +300,10 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
   }
   const loadDetail = async (id: string) => {
     const module = await load(id);
-    const ids = module.outline.flatMap((n) => n.terms.flatMap((t) => sourceIds(t, module.id)));
+    const ids = module.outline.flatMap((n) => [
+      ...idList(n.sourceSectionIds),
+      ...n.terms.flatMap((t) => sourceIds(t, module.id)),
+    ]);
     const sections = ids.length
       ? await db.section.findMany({
           where: { id: { in: ids }, document: LIVE },
@@ -217,12 +312,12 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
             title: true,
             pageStart: true,
             documentId: true,
-            document: { select: { title: true } },
+            document: { select: { title: true, url: true, site: true, trust: true } },
           },
         })
       : [];
     const sources = new Map(
-      sections.map((s) => [
+      sections.map((s): [string, TermSource] => [
         s.id,
         {
           sectionId: s.id,
@@ -230,6 +325,10 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
           documentTitle: s.document.title,
           title: s.title,
           page: s.pageStart,
+          documentUrl: s.document.url,
+          site: s.document.site,
+          trust: s.document.trust,
+          quote: null,
         },
       ]),
     );
@@ -238,10 +337,20 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
       orderBy: { label: "asc" },
       select: { id: true, label: true, outlineNode: { select: { title: true } } },
     });
+    const cards = cardsByConcept(await loadCards(ctx, { moduleId: module.id, status: "active" }));
+    // The newest lecture on a chapter that has started: "Continue lecture" opens it.
+    const lectures = await db.session.findMany({
+      where: { ...LIVE, moduleId: module.id, kind: "lecture", repeatTermId: null, messages: { some: LIVE } },
+      orderBy: { updatedAt: "desc" },
+      select: { id: true, outlineNodeId: true },
+    });
     return detail(
       module,
       sources,
       dismissed.map((d) => ({ id: d.id, label: d.label, chapter: d.outlineNode.title })),
+      cards,
+      (chapterId) => lectures.find((l) => l.outlineNodeId === chapterId)?.id ?? null,
+      new Date(),
     );
   };
   const extraction = async (moduleId: string): Promise<ExtractionStatus> => ({
@@ -421,6 +530,8 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
               deviceId,
             },
           });
+          if (body.unlocking !== undefined && body.unlocking !== current.unlocking)
+            await setUnlocking(ctx, id, body.unlocking);
           return c.json<ModuleDetail>(await loadDetail(id));
         } catch (error) {
           return fail(c, error);
@@ -455,6 +566,7 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
               deviceId,
             },
           });
+          linker.schedule(moduleId);
           return c.json<ModuleDetail>(await loadDetail(moduleId), 201);
         } catch (error) {
           return fail(c, error);
@@ -466,6 +578,7 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
           await load(moduleId);
           const body = importInput.parse(await c.req.json());
           await insertOutline(moduleId, parseOutline(body.text), null);
+          linker.schedule(moduleId);
           return c.json<ModuleDetail>(await loadDetail(moduleId));
         } catch (error) {
           return fail(c, error);
@@ -511,6 +624,7 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
               outlineNodeId: node.id,
               label: body.label,
               position: await nextPosition({ outlineNodeId: node.id }),
+              state: await initialTermState(db, node.moduleId),
               deviceId,
             },
           });
@@ -532,6 +646,9 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
             // Choosing to learn a concept gives it a definition card.
             if (body.goal) await syncDefinitionCards(ctx, term.outlineNode.moduleId);
           }
+          // By hand: into the rotation, out of it, or known. Cards follow the state.
+          if (body.state !== undefined && body.state !== term.state)
+            await setTermState(ctx, term.id, body.state);
           if (body.move) {
             const siblings = await db.moduleTerm.findMany({
               where: { outlineNodeId: term.outlineNodeId, ...LIVE },

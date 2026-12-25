@@ -17,6 +17,7 @@
   <img src="https://img.shields.io/badge/node-%E2%89%A5%2022-0B6E69?style=flat-square" alt="Node 22 or newer">
   <img src="https://img.shields.io/badge/scheduler-FSRS-8A5A00?style=flat-square" alt="FSRS scheduler">
   <img src="https://img.shields.io/badge/i18n-en%20%C2%B7%20de-5E6259?style=flat-square" alt="English and German">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-5E6259?style=flat-square" alt="License: AGPL-3.0"></a>
 </p>
 
 Sokra is a learning harness for university courses. Finally a tool, that gives you the pace of AI with the depth of real learning. You can insert your learning materials and Sokra will destill the important concepts and cutting all the boilerplate. 
@@ -79,6 +80,14 @@ Connect Anthropic, Google Gemini, OpenAI, Ollama (local or cloud) or any OpenAI-
 
 <img src=".github/readme/costs.png" alt="Usage and costs per day, per provider and model" width="100%">
 
+### An app on your desktop and phone, with reminders
+
+Sokra is a Progressive Web App. Chrome and Edge offer to install it, on Safari you add it to the Dock or Home Screen, and it then opens in its own window with its own icon. Turn on a daily reminder per device: at the time you choose, Sokra tells you how many cards are due, or how many more keep your streak. Notifications come from your Sokra server through the browser's push service, encrypted end to end. If the server is not running, the app still opens and says so.
+
+On a phone, install Sokra from its [public HTTPS address](docs/deployment.md#public-address-and-https); iPhone and iPad show notifications only for the installed app.
+
+<img src=".github/readme/app.png" alt="Settings: Sokra installed as an app, daily reminder at 18:00 with a test button" width="100%">
+
 ### Coming next
 
 - **Local semantic search** with on-device embeddings, for concepts and material (in review).
@@ -134,3 +143,7 @@ pnpm format     # fix formatting
 - [`docs/mockups/`](docs/mockups/): one static HTML file per view; [`flow.html`](docs/mockups/flow.html) shows which view leads to which. Open `docs/index.html`, or run `python3 -m http.server -d docs 8000`.
 
 Code, docs and mockups are written in English. The app is internationalized: English is the source locale, German the first translation. How we work in this repo is described in [`CLAUDE.md`](CLAUDE.md).
+
+## License
+
+Copyright (C) 2026 [Sigabiel](https://github.com/Sigabiel). Sokra is free software under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). You may use, change and share it. If you distribute a changed version, or let others use it over a network, you must offer them its source code under the same license.
