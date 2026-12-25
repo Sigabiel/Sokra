@@ -10,6 +10,7 @@ import type { OutlineEntry } from "./link.ts";
 import { moduleOutline } from "./outline.ts";
 import { bookmarks, openPdf, pageText, renderPage } from "./pdf.ts";
 import { dropFromIndex, indexSections } from "./search.ts";
+import { SectionIds } from "./section-ids.ts";
 import { applyPlan, type BuiltSection, buildSections, markFrame } from "./sections.ts";
 import {
   heuristicPlan,
@@ -85,9 +86,10 @@ export class IngestQueue {
   private async index(documentId: string) {
     const { db, dataDir } = this.ctx;
     const doc = await db.document.findUniqueOrThrow({ where: { id: documentId } });
+    const ids = await SectionIds.of(db, documentId);
     if (doc.kind === "web") {
       await this.clearDerived(documentId);
-      await indexWebDocument(this.ctx, documentId);
+      await indexWebDocument(this.ctx, documentId, "content", ids);
       return;
     }
     await db.document.update({
@@ -152,7 +154,9 @@ export class IngestQueue {
 
       // Sections, linked to the module's outline, and the search index.
       const marks = await bookmarks(pdf);
-      const outline = doc.moduleId ? await moduleOutline(this.ctx, doc.moduleId) : [];
+      // The learner may have moved it to another module while the pages were read.
+      const { moduleId } = await db.document.findUniqueOrThrow({ where: { id: documentId } });
+      const outline = moduleId ? await moduleOutline(this.ctx, moduleId) : [];
       let built = buildSections(pages, { bookmarks: marks, kind, title: doc.title });
       if (kind === "slides" && marks.length === 0) {
         const slides = built.map((s) => ({ page: s.pageStart, title: s.title, text: s.text }));
@@ -166,13 +170,15 @@ export class IngestQueue {
       let position = 0;
       const save = async (s: BuiltSection, parentId: string | null, link: string | null) => {
         const frame = s.role === "frame";
+        const title = s.title.slice(0, 300);
         const row = await db.section.create({
           data: {
+            ...ids.take(title, s.pageStart, parentId !== null),
             documentId,
             parentId,
             position: ++position,
             role: frame ? "frame" : "content",
-            title: s.title.slice(0, 300),
+            title,
             text: s.text,
             pageStart: s.pageStart,
             pageEnd: s.pageEnd,
@@ -185,6 +191,10 @@ export class IngestQueue {
       };
       for (const [i, s] of built.entries()) await save(s, null, links[i] ?? null);
       await indexSections(db, documentId, created);
+      // Moved while the sections were being linked: those links lead into the old module.
+      const now = await db.document.findUniqueOrThrow({ where: { id: documentId } });
+      if (now.moduleId !== moduleId)
+        await db.section.updateMany({ where: { documentId }, data: { outlineNodeId: null } });
       await db.document.update({ where: { id: documentId }, data: { status: "ready" } });
       this.ctx.semantic?.schedule();
     } finally {

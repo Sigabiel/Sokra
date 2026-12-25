@@ -1,12 +1,13 @@
 import type {
   ConceptDetail,
   DocumentDetail,
+  DocumentSummary,
   ModuleDetail,
   SearchHit,
   WebPageText,
   WebStatus,
 } from "@sokra/shared";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.ts";
 import { IngestQueue } from "../ingest/queue.ts";
 import { ensureSearchIndex } from "../ingest/search.ts";
@@ -193,6 +194,20 @@ describe("web pages as material and concept sources", () => {
       (await send("POST", "/documents/web", { moduleId: mod.id, url: "http://93.184.216.34/storage" }))
         .status,
     ).toBe(200);
+  });
+
+  it("fetches a saved page again and keeps the IDs of parts that stay", async () => {
+    const [doc] = await json<DocumentSummary[]>(await send("GET", `/documents?moduleId=${mod.id}`));
+    const before = await json<DocumentDetail>(await send("GET", `/documents/${doc?.id}`));
+    requests.length = 0;
+    expect((await send("POST", `/documents/${doc?.id}/refetch`)).status).toBe(204);
+    expect(requests).toEqual(["GET http://93.184.216.34/storage"]);
+    await vi.waitFor(async () => {
+      const after = await json<DocumentDetail>(await send("GET", `/documents/${doc?.id}`));
+      expect(after.status).toBe("ready");
+      expect(after.sections.map((s) => s.id)).toEqual(before.sections.map((s) => s.id));
+      expect(Date.parse(after.fetchedAt ?? "")).toBeGreaterThan(Date.parse(before.fetchedAt ?? ""));
+    });
   });
 
   it("refuses local addresses and blocked sites", async () => {

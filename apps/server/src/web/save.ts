@@ -4,6 +4,7 @@ import { linkWhileIndexing } from "../ingest/content-link.ts";
 import { linkSections } from "../ingest/link.ts";
 import { moduleOutline } from "../ingest/outline.ts";
 import { indexSections } from "../ingest/search.ts";
+import type { SectionIds } from "../ingest/section-ids.ts";
 import { WebError } from "./ollama.ts";
 import { type ReadPage, readPage } from "./reader.ts";
 import { splitMarkdown } from "./split.ts";
@@ -37,7 +38,7 @@ export async function saveWebPage(
   input: { moduleId: string; url: string; page?: ReadPage; links?: "content" | "title" },
   resolve?: Parameters<typeof readPage>[2],
 ) {
-  const { db, deviceId, dataDir } = ctx;
+  const { db, deviceId } = ctx;
   const web = ctx.settings.get().web;
   if (judgeSource(input.url, web) === "blocked")
     throw new WebError("blocked", "This site is blocked in Settings");
@@ -53,13 +54,7 @@ export async function saveWebPage(
   const again = await db.document.findFirst({ where: { moduleId: input.moduleId, url, ...LIVE } });
   if (again) return { document: again, created: false };
 
-  const bytes = new TextEncoder().encode(page.markdown);
-  const hash = writeBlob(dataDir, bytes);
-  await db.blob.upsert({
-    where: { hash },
-    update: {},
-    create: { hash, size: bytes.length, mimeType: "text/markdown" },
-  });
+  const hash = await storeCopy(ctx, page.markdown);
   const document = await db.document.create({
     data: {
       moduleId: input.moduleId,
@@ -79,11 +74,40 @@ export async function saveWebPage(
   return { document: await db.document.findUniqueOrThrow({ where: { id: document.id } }), created: true };
 }
 
+/** Loads a saved page again from its address and puts the new text in place of the old copy. */
+export async function refetchWebPage(ctx: AiContext, documentId: string) {
+  const { db, deviceId } = ctx;
+  const { url } = await db.document.findUniqueOrThrow({ where: { id: documentId } });
+  if (!url) return;
+  if (judgeSource(url, ctx.settings.get().web) === "blocked")
+    throw new WebError("blocked", "This site is blocked in Settings");
+  const page = await readPage(ctx, url);
+  const hash = await storeCopy(ctx, page.markdown);
+  await db.document.update({
+    where: { id: documentId },
+    data: { blobHash: hash, fetchedAt: new Date(), status: "queued", progress: 0, error: null, deviceId },
+  });
+}
+
+/** Stores a page's Markdown as a blob and returns its hash. */
+async function storeCopy({ db, dataDir }: AiContext, markdown: string): Promise<string> {
+  const bytes = new TextEncoder().encode(markdown);
+  const hash = writeBlob(dataDir, bytes);
+  await db.blob.upsert({
+    where: { hash },
+    update: {},
+    create: { hash, size: bytes.length, mimeType: "text/markdown" },
+  });
+  return hash;
+}
+
 /** Builds pages, sections and the search entries of a saved web page from its stored copy. */
 export async function indexWebDocument(
   ctx: AiContext,
   documentId: string,
   linkBy: "content" | "title" = "content",
+  /** IDs of the sections it had before, when it is indexed again. */
+  ids?: SectionIds,
 ) {
   const { db, dataDir } = ctx;
   const doc = await db.document.findUniqueOrThrow({ where: { id: documentId } });
@@ -108,12 +132,14 @@ export async function indexWebDocument(
     await db.documentPage.create({
       data: { documentId, page, text: part.text, method: "text", width: 0, height: 0 },
     });
+    const title = part.title.slice(0, 300);
     const row = await db.section.create({
       data: {
+        ...ids?.take(title, page),
         documentId,
         position: page,
         role: "content",
-        title: part.title.slice(0, 300),
+        title,
         text: part.text,
         pageStart: page,
         pageEnd: page,

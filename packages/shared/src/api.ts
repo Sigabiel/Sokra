@@ -226,6 +226,18 @@ export interface SectionDto {
 
 export interface DocumentDetail extends DocumentSummary {
   sections: SectionDto[];
+  /** Concepts whose definition cites a passage of this document, by name. */
+  citedBy: { id: string; name: string }[];
+}
+
+export type DocumentBulkAction = "moveModule" | "reindex" | "delete";
+
+/** Changes several documents at once. */
+export interface DocumentBulkInput {
+  ids: string[];
+  action: DocumentBulkAction;
+  /** For moveModule; null takes them out of their module. */
+  moduleId?: string | null;
 }
 
 export interface SectionUpdate {

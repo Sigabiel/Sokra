@@ -27,11 +27,11 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
 import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
-import { ApiError, api } from "@/lib/api.ts";
+import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
 import { ConfirmDialog } from "@/views/flashcards/ConfirmDialog.tsx";
 import { RotationSwitch } from "@/views/lectures/parts.tsx";
-import { PageDialog, WEB_ERRORS } from "@/views/material/documents.tsx";
+import { PageDialog, webErrorOf } from "@/views/material/documents.tsx";
 import { useConceptsSearch } from "./ConceptsView.tsx";
 import { EgoGraph, type GraphNodeData } from "./graph.tsx";
 
@@ -327,8 +327,7 @@ function ContextSources({ conceptId, context }: { conceptId: string; context: Co
     mutationFn: (sectionId: string) => api.removeConceptSource(conceptId, sectionId, context.moduleId),
     onSuccess: done,
   });
-  const code = add.error instanceof ApiError ? add.error.code : "failed";
-  const error = add.error ? (WEB_ERRORS.find((e) => e === code) ?? "failed") : null;
+  const error = add.error ? webErrorOf(add.error) : null;
   return (
     <section className="flex flex-col gap-2" aria-label={t("sources.title")} data-testid="concept-sources">
       <div className="flex items-center justify-between gap-2">

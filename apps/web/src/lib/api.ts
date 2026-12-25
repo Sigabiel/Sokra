@@ -26,6 +26,7 @@ import {
   type ConceptMergeInput,
   type ConceptRelationInput,
   type ConceptUpdate,
+  type DocumentBulkInput,
   type DocumentDetail,
   type DocumentSummary,
   type ExtractionStatus,
@@ -250,6 +251,8 @@ export const api = {
     return (await res.json()) as DocumentSummary;
   },
   reindexDocument: (id: string) => request<DocumentDetail>(`/documents/${id}/reindex`, { method: "POST" }),
+  refetchDocument: (id: string) => request<void>(`/documents/${id}/refetch`, { method: "POST" }),
+  bulkDocuments: (body: DocumentBulkInput) => request<void>("/documents/bulk", { method: "POST", body }),
   deleteDocument: (id: string) => request<void>(`/documents/${id}`, { method: "DELETE" }),
   updateSection: (sectionId: string, body: SectionUpdate) =>
     request<{ ok: true }>(`/sections/${sectionId}`, { method: "PATCH", body }),

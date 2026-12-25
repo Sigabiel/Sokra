@@ -1,21 +1,10 @@
-import type { DocumentDetail, DocumentSummary, ModuleDetail, OutlineNodeDto } from "@sokra/shared";
+import type { DocumentDetail, DocumentSummary, OutlineNodeDto } from "@sokra/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  BookOpen,
-  Check,
-  Circle,
-  ExternalLink,
-  FileText,
-  Globe,
-  LoaderCircle,
-  RotateCw,
-  Trash2,
-  TriangleAlert,
-  Upload,
-} from "lucide-react";
-import { type DragEvent, type FormEvent, useRef, useState } from "react";
-import { SiteLabel, TrustBadge, WebPageView } from "@/components/sources.tsx";
-import { Badge } from "@/components/ui/badge.tsx";
+import { Link } from "@tanstack/react-router";
+import { BookOpen, ExternalLink, FileText, LoaderCircle, RotateCw, Trash2 } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { Combobox } from "@/components/Combobox.tsx";
+import { TrustBadge, WebPageView } from "@/components/sources.tsx";
 import { Button } from "@/components/ui/button.tsx";
 import {
   Dialog,
@@ -24,14 +13,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog.tsx";
-import { Input } from "@/components/ui/input.tsx";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
-import { cn } from "@/lib/utils.ts";
+import { ConfirmDialog } from "@/views/flashcards/ConfirmDialog.tsx";
 import { SectionList } from "./SectionList.tsx";
 
-const NO_MODULE = "none";
 const busy = (d: DocumentSummary) => d.status === "queued" || d.status === "processing";
 
 /** Documents of one module or all of them; refreshes itself while something is being indexed. */
@@ -43,327 +29,27 @@ export function useDocuments(moduleId?: string) {
   });
 }
 
-/** Drop zone and file picker. Without a fixed module, the learner picks one first. */
-export function UploadZone({ moduleId: fixedModule }: { moduleId?: string }) {
-  const t = useT();
-  const queryClient = useQueryClient();
-  const input = useRef<HTMLInputElement>(null);
-  const modules = useQuery({ queryKey: ["modules"], queryFn: api.modules, enabled: !fixedModule });
-  const active = modules.data?.filter((m) => !m.archivedAt) ?? [];
-  const [chosen, setChosen] = useState<string | null>(null);
-  const moduleId = fixedModule ?? chosen ?? active[0]?.id ?? NO_MODULE;
-  const [dragging, setDragging] = useState(false);
-  const [rejected, setRejected] = useState<string[]>([]);
-
-  const upload = useMutation({
-    mutationFn: async (files: File[]) => {
-      for (const file of files) await api.uploadDocument(file, moduleId === NO_MODULE ? null : moduleId);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["documents"] }),
-  });
-
-  const take = (list: FileList | null) => {
-    const files = [...(list ?? [])];
-    const pdfs = files.filter((f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"));
-    setRejected(files.filter((f) => !pdfs.includes(f)).map((f) => f.name));
-    if (pdfs.length) upload.mutate(pdfs);
-  };
-  const onDrop = (event: DragEvent) => {
-    event.preventDefault();
-    setDragging(false);
-    take(event.dataTransfer.files);
-  };
-
-  return (
-    <section
-      aria-label={t("material.upload.label")}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={onDrop}
-      className={cn(
-        "flex flex-wrap items-center gap-4 rounded-lg border border-dashed border-line-strong p-4 max-md:gap-x-2 max-md:gap-y-0 max-md:border-0 max-md:p-0 md:p-5",
-        dragging && "border-primary bg-accent",
-      )}
-    >
-      <span className="flex size-10 items-center justify-center rounded-md bg-accent text-primary max-md:hidden">
-        {upload.isPending ? <LoaderCircle aria-hidden className="animate-spin" /> : <Upload aria-hidden />}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col max-md:order-last max-md:basis-full md:min-w-60">
-        <p className="type-body font-medium max-md:hidden">{t("material.upload.title")}</p>
-        <p className="type-small text-muted-foreground max-md:hidden">{t("material.upload.note")}</p>
-        {upload.isError && <p className="type-small text-rate-again">{t("material.upload.error")}</p>}
-        {rejected.length > 0 && (
-          <p className="type-small text-rate-again">
-            {t("material.upload.rejected", { files: rejected.join(", ") })}
-          </p>
-        )}
-      </div>
-      {!fixedModule && (
-        <Select value={moduleId} onValueChange={setChosen}>
-          <SelectTrigger
-            className="w-full max-md:h-11 max-md:w-auto max-md:flex-1 md:w-56"
-            aria-label={t("material.upload.module")}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {active.map((m) => (
-              <SelectItem key={m.id} value={m.id}>
-                {m.name}
-              </SelectItem>
-            ))}
-            <SelectItem value={NO_MODULE}>{t("material.noModule")}</SelectItem>
-          </SelectContent>
-        </Select>
-      )}
-      <input
-        ref={input}
-        type="file"
-        accept="application/pdf,.pdf"
-        multiple
-        hidden
-        data-testid="upload-input"
-        onChange={(e) => {
-          take(e.target.files);
-          e.target.value = "";
-        }}
-      />
-      <Button
-        variant="outline"
-        className="max-md:h-11 max-md:flex-1"
-        onClick={() => input.current?.click()}
-        disabled={upload.isPending}
-      >
-        <Upload aria-hidden className="md:hidden" />
-        {t("material.upload.choose")}
-      </Button>
-    </section>
-  );
-}
-
-/** Saves a web page as material of a module: its text is kept as a copy, searchable and citable. */
-export function WebPageForm({ moduleId: fixedModule }: { moduleId?: string }) {
-  const t = useT();
-  const queryClient = useQueryClient();
-  const modules = useQuery({ queryKey: ["modules"], queryFn: api.modules, enabled: !fixedModule });
-  const active = modules.data?.filter((m) => !m.archivedAt) ?? [];
-  const [chosen, setChosen] = useState<string | null>(null);
-  const moduleId = fixedModule ?? chosen ?? active[0]?.id ?? null;
-  const [url, setUrl] = useState("");
-  const save = useMutation({
-    mutationFn: () => api.addWebPage(url.trim(), moduleId ?? ""),
-    onSuccess: () => {
-      setUrl("");
-      void queryClient.invalidateQueries({ queryKey: ["documents"] });
-    },
-  });
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (url.trim() && moduleId) save.mutate();
-  };
-  const code = save.error instanceof ApiError ? save.error.code : "failed";
-  const error = save.error ? (WEB_ERRORS.find((e) => e === code) ?? "failed") : null;
-  return (
-    <form
-      onSubmit={submit}
-      aria-label={t("material.web.label")}
-      className="flex flex-wrap items-center gap-3 rounded-lg border bg-card px-5 py-4"
-    >
-      <span className="flex size-10 items-center justify-center rounded-md bg-accent text-primary">
-        {save.isPending ? <LoaderCircle aria-hidden className="animate-spin" /> : <Globe aria-hidden />}
-      </span>
-      <div className="flex min-w-60 flex-1 flex-col gap-1">
-        <Input
-          type="url"
-          inputMode="url"
-          placeholder={t("material.web.placeholder")}
-          aria-label={t("material.web.placeholder")}
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          data-testid="web-url"
-        />
-        <p className={cn("type-small", error ? "text-rate-again" : "text-muted-foreground")}>
-          {error ? t(`sources.error.${error}`) : t("material.web.note")}
-        </p>
-      </div>
-      {!fixedModule && active.length > 0 && (
-        <Select value={moduleId ?? undefined} onValueChange={setChosen}>
-          <SelectTrigger className="w-56" aria-label={t("material.upload.module")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {active.map((m) => (
-              <SelectItem key={m.id} value={m.id}>
-                {m.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
-      <Button type="submit" variant="outline" disabled={!url.trim() || !moduleId || save.isPending}>
-        {t("material.web.add")}
-      </Button>
-    </form>
-  );
-}
-
 /** Reasons a web page could not be saved, each with its own message. */
-export const WEB_ERRORS = ["not_allowed", "blocked", "not_readable", "fetch_failed", "failed"] as const;
+const WEB_ERRORS = ["not_allowed", "blocked", "not_readable", "fetch_failed", "failed"] as const;
 
-/** Opens the uploaded PDF itself (or a web page at its address) in a new tab, to page through the original. */
-function OpenOriginal({ doc }: { doc: DocumentSummary }) {
-  const t = useT();
-  const web = doc.kind === "web";
-  if (web && !doc.url) return null;
-  const label = `${t("material.openOriginal")}: ${doc.title}`;
-  return (
-    <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
-      <a
-        href={web && doc.url ? doc.url : api.documentFileUrl(doc.id)}
-        target="_blank"
-        rel="noreferrer"
-        aria-label={label}
-        title={label}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {web ? <ExternalLink aria-hidden /> : <BookOpen aria-hidden />}
-      </a>
-    </Button>
-  );
+/** The reason a web page could not be saved, as the end of its message key (`sources.error.…`). */
+export function webErrorOf(error: Error): (typeof WEB_ERRORS)[number] {
+  const code = error instanceof ApiError ? error.code : "failed";
+  return WEB_ERRORS.find((e) => e === code) ?? "failed";
 }
 
-export function StatusBadge({ doc }: { doc: DocumentSummary }) {
-  const t = useT();
-  if (doc.status === "ready") {
-    return (
-      <Badge variant="secondary" className="text-rate-good">
-        {t("material.status.ready")}
-      </Badge>
-    );
-  }
-  if (doc.status === "failed") {
-    return (
-      <Badge variant="secondary" className="text-rate-again">
-        {t("material.status.failed")}
-      </Badge>
-    );
-  }
-  if (doc.status === "queued") return <Badge variant="outline">{t("material.status.queued")}</Badge>;
-  const percent = doc.pageCount ? Math.round((doc.progress / doc.pageCount) * 100) : 0;
-  return (
-    <Badge variant="secondary" className="bg-accent text-primary">
-      {t("material.status.processing", { percent })}
-    </Badge>
-  );
+/** What a document is, short: the site of a web page, else slides or script. */
+export function sourceLabel(t: ReturnType<typeof useT>, doc: DocumentSummary): string {
+  if (doc.kind === "web") return doc.site ?? "";
+  return doc.kind ? t(`material.source.${doc.kind}`) : t("material.kind.pending");
 }
 
 const methodLabel = (t: ReturnType<typeof useT>, doc: DocumentSummary) =>
-  doc.kind === "web"
-    ? t("material.kind.web", { site: doc.site ?? "" })
+  doc.kind === "script"
+    ? t("material.kind.script")
     : doc.kind === null
       ? t("material.kind.pending")
-      : doc.kind === "slides"
-        ? doc.visionPages > 0
-          ? t("material.kind.slidesVision")
-          : t("material.kind.slides")
-        : t("material.kind.script");
-
-export function DocumentsTable({
-  documents,
-  selected,
-  onSelect,
-  showModule,
-}: {
-  documents: DocumentSummary[];
-  selected: string | null;
-  onSelect: (id: string) => void;
-  showModule: boolean;
-}) {
-  const t = useT();
-  return (
-    <div className="bleed! overflow-hidden rounded-lg border bg-card max-md:bg-transparent">
-      <table className="w-full text-left">
-        <thead className="max-md:hidden">
-          <tr className="border-b type-label text-muted-foreground">
-            <th className="py-3 pl-4 font-normal">{t("material.table.document")}</th>
-            {showModule && <th className="py-3 font-normal max-md:hidden">{t("material.table.module")}</th>}
-            <th className="py-3 font-normal max-md:hidden">{t("material.table.pages")}</th>
-            <th className="py-3 font-normal">{t("material.table.status")}</th>
-            <th className="py-3 pr-4">
-              <span className="sr-only">{t("material.openOriginal")}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {documents.map((doc) => (
-            <tr
-              key={doc.id}
-              className={cn(
-                "cursor-pointer border-b last:border-b-0 hover:bg-muted/60",
-                selected === doc.id && "bg-accent",
-              )}
-              onClick={() => onSelect(doc.id)}
-              data-testid="document-row"
-            >
-              <td className="py-3 pl-4">
-                <button
-                  type="button"
-                  className="flex items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-ring"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelect(doc.id);
-                  }}
-                  aria-pressed={selected === doc.id}
-                >
-                  {doc.kind === "web" ? (
-                    <Globe aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  ) : (
-                    <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  )}
-                  <span className="flex flex-col">
-                    <span className="font-medium">{doc.title}</span>
-                    <span className="type-small text-muted-foreground">{methodLabel(t, doc)}</span>
-                  </span>
-                </button>
-              </td>
-              {showModule && (
-                <td className="py-3 text-muted-foreground max-md:hidden">{doc.moduleName ?? "–"}</td>
-              )}
-              <td className="py-3 type-mono max-md:hidden">{doc.pageCount ?? "–"}</td>
-              <td className="py-3">
-                <StatusBadge doc={doc} />
-              </td>
-              <td className="w-px py-1 pr-2 text-right">
-                <OpenOriginal doc={doc} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function Step({
-  state,
-  children,
-}: {
-  state: "done" | "running" | "todo" | "warn";
-  children: React.ReactNode;
-}) {
-  return (
-    <li className="flex items-center gap-2">
-      {state === "done" && <Check aria-hidden className="size-4 text-rate-good" />}
-      {state === "running" && <LoaderCircle aria-hidden className="size-4 animate-spin text-primary" />}
-      {state === "todo" && <Circle aria-hidden className="size-4 text-muted-foreground" />}
-      {state === "warn" && <TriangleAlert aria-hidden className="size-4 text-rate-hard" />}
-      <span className={cn(state === "todo" && "text-muted-foreground")}>{children}</span>
-    </li>
-  );
-}
+      : t(doc.visionPages > 0 ? "material.kind.slidesVision" : "material.kind.slides");
 
 const flattenOutline = (nodes: OutlineNodeDto[], prefix = ""): { id: string; label: string }[] =>
   nodes.flatMap((node, i) => {
@@ -416,8 +102,15 @@ export function PageDialog({
   );
 }
 
-/** Pipeline steps and sections of one document, with the outline link per section. */
-export function DocumentPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
+const NO_MODULE = "none";
+/** Citing concepts named before the rest is only counted. */
+const CITED_SHOWN = 5;
+
+/**
+ * An open document: its sections with their place in the outline, where it comes from, which concepts
+ * cite it, and what can be done with it. Opens inside the table; on phones it is a page of its own.
+ */
+export function DocumentDetails({ id, onDeleted }: { id: string; onDeleted: () => void }) {
   const t = useT();
   const queryClient = useQueryClient();
   const doc = useQuery({
@@ -431,103 +124,206 @@ export function DocumentPanel({ id, onDeleted }: { id: string; onDeleted: () => 
     queryFn: () => api.module(moduleId ?? ""),
     enabled: Boolean(moduleId),
   });
+  const modules = useQuery({ queryKey: ["modules"], queryFn: api.modules });
   const [page, setPage] = useState<number | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ["documents"] });
-    queryClient.invalidateQueries({ queryKey: ["document", id] });
+    void queryClient.invalidateQueries({ queryKey: ["documents"] });
+    void queryClient.invalidateQueries({ queryKey: ["document", id] });
   };
-  const reindex = useMutation({ mutationFn: () => api.reindexDocument(id), onSuccess: refresh });
+  const again = useMutation({
+    mutationFn: async (web: boolean) => {
+      await (web ? api.refetchDocument(id) : api.reindexDocument(id));
+    },
+    onSuccess: refresh,
+  });
+  const move = useMutation({
+    mutationFn: (to: string | null) => api.bulkDocuments({ action: "moveModule", ids: [id], moduleId: to }),
+    onSuccess: refresh,
+  });
   const remove = useMutation({
     mutationFn: () => api.deleteDocument(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["documents"] });
       onDeleted();
+      void queryClient.invalidateQueries({ queryKey: ["documents"] });
     },
   });
-  if (!doc.data) return null;
+  if (doc.isError) return <p className="p-4 text-muted-foreground">{t("material.notFound")}</p>;
+  if (!doc.data) return <div className="m-4 h-40 rounded-md shimmer" />;
   const d: DocumentDetail = doc.data;
-  const ready = d.status === "ready";
-  const reading = d.status === "processing" && d.pageCount !== null;
-  const outline = module.data ? flattenOutline((module.data as ModuleDetail).outline) : [];
+  const web = d.kind === "web";
+  const outline = module.data ? flattenOutline(module.data.outline) : [];
 
   return (
-    <aside className="flex flex-col gap-4" aria-labelledby="document-title">
-      <section className="flex flex-col gap-3 rounded-lg border bg-card p-4">
-        <h2 id="document-title" className="type-heading">
-          {d.title}
-        </h2>
-        {d.kind === "web" && d.url && (
-          <div className="flex flex-col gap-2 type-small">
-            <div className="flex flex-wrap items-center gap-2">
-              <SiteLabel site={d.site ?? ""} />
-              <TrustBadge trust={d.trust} />
-            </div>
-            <a
-              href={d.url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 break-all text-primary underline-offset-4 hover:underline"
-            >
-              <ExternalLink aria-hidden className="size-3.5 shrink-0" />
-              {d.url}
-            </a>
-          </div>
-        )}
-        {d.kind === "web" ? (
-          <ul className="flex flex-col gap-2 type-small">
-            <Step state={ready ? "done" : d.status === "failed" ? "warn" : "running"}>
-              {t("material.web.saved", {
-                parts: d.pageCount ?? 0,
-                date: Date.parse(d.fetchedAt ?? d.createdAt),
-              })}
-            </Step>
-            <Step state={ready ? "done" : "todo"}>
-              {t("material.step.sections", { count: d.sectionCount, linked: d.linkedSections })}
-            </Step>
-          </ul>
-        ) : (
-          <ul className="flex flex-col gap-2 type-small">
-            <Step state={d.pageCount ? "done" : d.status === "failed" ? "warn" : "running"}>
-              {d.pageCount ? t("material.step.opened", { pages: d.pageCount }) : t("material.step.opening")}
-            </Step>
-            <Step state={ready ? "done" : reading ? "running" : "todo"}>
-              {t("material.step.pages", { done: d.progress, total: d.pageCount ?? 0 })}
-            </Step>
-            <Step state={ready ? "done" : "todo"}>{t("material.step.vision", { count: d.visionPages })}</Step>
-            <Step state={ready ? "done" : "todo"}>
-              {t("material.step.sections", { count: d.sectionCount, linked: d.linkedSections })}
-            </Step>
-            <Step state="todo">{t("material.step.later")}</Step>
-          </ul>
-        )}
+    <div className="grid gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,1fr)_18rem]" data-testid="document-details">
+      <div className="flex min-w-0 flex-col gap-3 max-lg:order-last">
         {d.status === "failed" && (
           <p className="type-small text-rate-again">{t("material.failed", { message: d.error ?? "" })}</p>
         )}
-        <div className="flex flex-wrap gap-2">
-          <Button asChild size="sm">
-            <a href={api.documentFileUrl(d.id)} target="_blank" rel="noreferrer">
-              <BookOpen aria-hidden />
-              {t("material.openOriginal")}
-            </a>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => reindex.mutate()}
-            disabled={busy(d) || reindex.isPending}
-          >
-            <RotateCw aria-hidden />
-            {t("material.reindex")}
-          </Button>
-          <Button variant="ghost" size="sm" className="text-rate-again" onClick={() => remove.mutate()}>
-            <Trash2 aria-hidden />
-            {t("material.delete")}
-          </Button>
-        </div>
-      </section>
+        {busy(d) && (
+          <p className="flex items-center gap-2 type-small text-muted-foreground">
+            <LoaderCircle aria-hidden className="size-4 animate-spin text-primary" />
+            {d.pageCount && !web
+              ? t("material.step.pages", { done: d.progress, total: d.pageCount })
+              : t("material.step.opening")}
+          </p>
+        )}
+        {d.sections.length > 0 && <SectionList doc={d} outline={outline} onPage={setPage} />}
+      </div>
 
-      {d.sections.length > 0 && <SectionList doc={d} outline={outline} onPage={setPage} />}
+      <aside className="flex min-w-0 flex-col gap-2" aria-label={t("material.details")}>
+        <h3 className="type-label text-muted-foreground max-lg:sr-only">{t("material.details")}</h3>
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1.5 type-small">
+          {web ? (
+            <>
+              <Fact label={t("material.fact.address")}>
+                <a
+                  href={d.url ?? undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="break-all text-primary underline-offset-4 hover:underline"
+                >
+                  {d.url?.replace(/^https?:\/\//, "")}
+                </a>
+              </Fact>
+              <Fact label={t("material.fact.rating")}>
+                <TrustBadge trust={d.trust} />
+              </Fact>
+              <Fact label={t("material.fact.saved")}>
+                {t("material.web.saved", {
+                  parts: d.pageCount ?? 0,
+                  date: Date.parse(d.fetchedAt ?? d.createdAt),
+                })}
+              </Fact>
+            </>
+          ) : (
+            <>
+              <Fact label={t("material.fact.readAs")}>{methodLabel(t, d)}</Fact>
+              <Fact label={t("material.column.pages")}>{d.pageCount ?? "–"}</Fact>
+              <Fact label={t("material.fact.uploaded")}>
+                {t("material.fact.date", { date: Date.parse(d.createdAt) })}
+              </Fact>
+            </>
+          )}
+          {d.citedBy.length > 0 && (
+            <Fact label={t("material.fact.citedBy")}>
+              {d.citedBy.slice(0, CITED_SHOWN).map((concept, i) => (
+                <span key={concept.id}>
+                  {i > 0 && ", "}
+                  <Link
+                    to="/concepts"
+                    search={{ id: concept.id }}
+                    className="text-primary underline-offset-4 hover:underline"
+                  >
+                    {concept.name}
+                  </Link>
+                </span>
+              ))}
+              {d.citedBy.length > CITED_SHOWN &&
+                ` ${t("material.fact.citedMore", { count: d.citedBy.length - CITED_SHOWN })}`}
+            </Fact>
+          )}
+          <Fact label={t("material.column.module")}>
+            <Combobox
+              aria-label={t("material.column.module")}
+              value={d.moduleId ?? NO_MODULE}
+              onChange={(v) => v !== (d.moduleId ?? NO_MODULE) && move.mutate(v === NO_MODULE ? null : v)}
+              options={[
+                ...(modules.data ?? [])
+                  .filter((m) => !m.archivedAt || m.id === d.moduleId)
+                  .map((m) => ({ value: m.id, label: m.name })),
+                { value: NO_MODULE, label: t("material.noModule") },
+              ]}
+              className="h-8 w-full max-md:h-11"
+              disabled={move.isPending}
+            />
+          </Fact>
+        </dl>
+      </aside>
+
+      <footer className="flex flex-wrap items-center gap-2 border-t border-dashed pt-3 max-lg:order-first max-lg:border-0 max-lg:pt-0 max-md:[&>*]:h-11 lg:col-span-2">
+        <Button asChild size="sm" className="max-md:flex-1">
+          <a href={(web && d.url) || api.documentFileUrl(d.id)} target="_blank" rel="noreferrer">
+            {web ? <ExternalLink aria-hidden /> : <BookOpen aria-hidden />}
+            {t(web ? "sources.openSite" : "material.openOriginal")}
+          </a>
+        </Button>
+        {web && d.status === "ready" && (
+          <Button variant="outline" size="sm" className="max-md:flex-1" onClick={() => setPage(1)}>
+            <FileText aria-hidden />
+            {t("material.web.showCopy")}
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => again.mutate(web)}
+          disabled={busy(d) || again.isPending}
+        >
+          <RotateCw aria-hidden className={again.isPending ? "animate-spin" : undefined} />
+          {t(web ? "material.web.refetch" : "material.reindex")}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ml-auto text-rate-again hover:text-rate-again"
+          onClick={() => setConfirmDelete(true)}
+          disabled={remove.isPending}
+        >
+          <Trash2 aria-hidden />
+          {t("material.delete")}
+        </Button>
+        {again.isError && (
+          <p role="alert" className="h-auto! basis-full type-small text-rate-again">
+            {t(web ? `sources.error.${webErrorOf(again.error)}` : "material.actionFailed")}
+          </p>
+        )}
+        {(move.isError || remove.isError) && (
+          <p role="alert" className="h-auto! basis-full type-small text-rate-again">
+            {t("material.actionFailed")}
+          </p>
+        )}
+      </footer>
       {page !== null && <PageDialog doc={d} page={page} onClose={() => setPage(null)} />}
-    </aside>
+      <DeleteDialog
+        open={confirmDelete}
+        count={1}
+        onOpenChange={setConfirmDelete}
+        onConfirm={() => remove.mutate()}
+      />
+    </div>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </>
+  );
+}
+
+export function DeleteDialog({
+  open,
+  count,
+  onOpenChange,
+  onConfirm,
+}: {
+  open: boolean;
+  count: number;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+}) {
+  const t = useT();
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("material.deleteTitle", { count })}
+      body={t("material.deleteBody")}
+      action={t("material.delete")}
+      onConfirm={onConfirm}
+    />
   );
 }

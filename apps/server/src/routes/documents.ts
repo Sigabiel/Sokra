@@ -11,19 +11,29 @@ import type {
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { AiContext } from "../ai/run.ts";
+import { stringList } from "../concepts/store.ts";
 import { blobPath, pageImagePath, writeBlob } from "../ingest/blobs.ts";
 import { highlightOnPage } from "../ingest/highlight.ts";
 import type { IngestQueue } from "../ingest/queue.ts";
+import { SectionLinker } from "../ingest/relink.ts";
 import { hybridSearch } from "../semantic/hybrid.ts";
 import { WebError } from "../web/ollama.ts";
-import { saveWebPage } from "../web/save.ts";
+import { refetchWebPage, saveWebPage } from "../web/save.ts";
 
 const MAX_UPLOAD = 300 * 1024 * 1024;
 const LIVE = { deletedAt: null } as const;
 
-const include = {
+const summaryInclude = {
   module: { select: { name: true } },
-  pages: { select: { method: true } },
+  pages: { where: { method: "vision" as const }, select: { page: true } },
+  sections: {
+    where: { parentId: null, role: "content" as const },
+    select: { parentId: true, role: true, outlineNodeId: true },
+  },
+};
+
+const include = {
+  ...summaryInclude,
   sections: {
     select: {
       id: true,
@@ -39,7 +49,7 @@ const include = {
   },
 };
 
-type Row = {
+type SummaryRow = {
   id: string;
   title: string;
   moduleId: string | null;
@@ -54,7 +64,11 @@ type Row = {
   error: string | null;
   createdAt: Date;
   module: { name: string } | null;
-  pages: { method: "text" | "vision" }[];
+  pages: { page: number }[];
+  sections: { parentId: string | null; role: "content" | "frame"; outlineNodeId: string | null }[];
+};
+
+type Row = Omit<SummaryRow, "sections"> & {
   sections: {
     id: string;
     parentId: string | null;
@@ -67,7 +81,7 @@ type Row = {
   }[];
 };
 
-function summary(d: Row): DocumentSummary {
+function summary(d: SummaryRow): DocumentSummary {
   return {
     id: d.id,
     title: d.title,
@@ -78,7 +92,7 @@ function summary(d: Row): DocumentSummary {
     status: d.status,
     progress: d.progress,
     error: d.error,
-    visionPages: d.pages.filter((p) => p.method === "vision").length,
+    visionPages: d.pages.length,
     // Top-level content sections: topics and slides or chapters outside a topic.
     sectionCount: d.sections.filter((s) => !s.parentId && s.role === "content").length,
     linkedSections: d.sections.filter((s) => !s.parentId && s.role === "content" && s.outlineNodeId).length,
@@ -90,9 +104,10 @@ function summary(d: Row): DocumentSummary {
   };
 }
 
-function detail(d: Row): DocumentDetail {
+function detail(d: Row, citedBy: DocumentDetail["citedBy"]): DocumentDetail {
   return {
     ...summary(d),
+    citedBy,
     sections: d.sections.map(
       (s): SectionDto => ({
         id: s.id,
@@ -134,16 +149,47 @@ export function webFailure(c: Context, error: unknown) {
 
 const webInput = z.object({ url: z.string().trim().min(4).max(2000), moduleId: z.string() });
 
-export function documentRoutes(ctx: AiContext, queue: IngestQueue) {
+const ids = z.array(z.string()).min(1).max(5000);
+const bulkInput = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("moveModule"), ids, moduleId: z.string().nullable() }),
+  z.object({ action: z.literal("reindex"), ids }),
+  z.object({ action: z.literal("delete"), ids }),
+]);
+
+export function documentRoutes(ctx: AiContext, queue: IngestQueue, linker = new SectionLinker(ctx)) {
   const { db, deviceId, dataDir } = ctx;
   const find = (id: string) => db.document.findFirst({ where: { id, ...LIVE }, include });
+
+  /** Concepts with a context that was taken from one of the document's sections. */
+  async function citedBy(doc: Row): Promise<DocumentDetail["citedBy"]> {
+    const own = new Set(doc.sections.map((s) => s.id));
+    if (own.size === 0) return [];
+    const contexts = await db.conceptContext.findMany({
+      where: { ...LIVE, concept: { ...LIVE, mergedIntoId: null } },
+      select: { sourceSectionIds: true, concept: { select: { id: true, name: true } } },
+    });
+    const concepts = new Map(
+      contexts
+        .filter((c) => stringList(c.sourceSectionIds).some((id) => own.has(id)))
+        .map((c) => [c.concept.id, c.concept]),
+    );
+    return [...concepts.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async function remove(docIds: string[]) {
+    await db.document.updateMany({
+      where: { id: { in: docIds }, ...LIVE },
+      data: { deletedAt: new Date(), deviceId },
+    });
+    for (const id of docIds) await queue.clearDerived(id);
+  }
 
   return new Hono()
     .get("/", async (c) => {
       const moduleId = c.req.query("moduleId");
       const docs = await db.document.findMany({
         where: { ...LIVE, ...(moduleId ? { moduleId } : {}) },
-        include,
+        include: summaryInclude,
         orderBy: { createdAt: "desc" },
       });
       return c.json<DocumentSummary[]>(docs.map(summary));
@@ -190,9 +236,46 @@ export function documentRoutes(ctx: AiContext, queue: IngestQueue) {
         return webFailure(c, error);
       }
     })
+    .post("/bulk", async (c) => {
+      const parsed = bulkInput.safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json<ApiError>({ error: "invalid_request" }, 400);
+      const body = parsed.data;
+      if (body.action === "delete") {
+        const live = await db.document.findMany({
+          where: { id: { in: body.ids }, ...LIVE },
+          select: { id: true },
+        });
+        await remove(live.map((d) => d.id));
+      } else if (body.action === "reindex") {
+        await db.document.updateMany({
+          // What is being read right now, or waits already, does not start over.
+          where: { id: { in: body.ids }, status: { in: ["ready", "failed"] }, ...LIVE },
+          data: { status: "queued", progress: 0, error: null },
+        });
+        void queue.kick();
+      } else {
+        const { moduleId } = body;
+        if (moduleId && !(await db.module.findFirst({ where: { id: moduleId, ...LIVE } })))
+          return notFound(c, "module_not_found");
+        const chosen = await db.document.findMany({
+          where: { id: { in: body.ids }, ...LIVE },
+          select: { id: true, moduleId: true },
+        });
+        // Not as a condition in the query: SQL's "not equal" leaves out documents without a module.
+        const moving = chosen.filter((d) => d.moduleId !== moduleId);
+        const where = { in: moving.map((d) => d.id) };
+        await db.$transaction([
+          db.document.updateMany({ where: { id: where }, data: { moduleId, deviceId } }),
+          // The links lead into the old module's outline; the linker finds the chapters of the new one.
+          db.section.updateMany({ where: { documentId: where }, data: { outlineNodeId: null } }),
+        ]);
+        if (moduleId && moving.length > 0) linker.schedule(moduleId);
+      }
+      return c.body(null, 204);
+    })
     .get("/:id", async (c) => {
       const doc = await find(c.req.param("id"));
-      return doc ? c.json<DocumentDetail>(detail(doc)) : notFound(c);
+      return doc ? c.json<DocumentDetail>(detail(doc, await citedBy(doc))) : notFound(c);
     })
     .get("/:id/text/:page", async (c) => {
       const page = Number(c.req.param("page"));
@@ -263,13 +346,23 @@ export function documentRoutes(ctx: AiContext, queue: IngestQueue) {
       });
       void queue.kick();
       const updated = await find(doc.id);
-      return updated ? c.json<DocumentDetail>(detail(updated)) : notFound(c);
+      return updated ? c.json<DocumentDetail>(detail(updated, await citedBy(updated))) : notFound(c);
+    })
+    .post("/:id/refetch", async (c) => {
+      const doc = await find(c.req.param("id"));
+      if (doc?.kind !== "web") return notFound(c);
+      try {
+        await refetchWebPage(ctx, doc.id);
+      } catch (error) {
+        return webFailure(c, error);
+      }
+      void queue.kick();
+      return c.body(null, 204);
     })
     .delete("/:id", async (c) => {
       const doc = await find(c.req.param("id"));
       if (!doc) return notFound(c);
-      await db.document.update({ where: { id: doc.id }, data: { deletedAt: new Date(), deviceId } });
-      await queue.clearDerived(doc.id);
+      await remove([doc.id]);
       return c.body(null, 204);
     });
 }
