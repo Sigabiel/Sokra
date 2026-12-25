@@ -13,6 +13,8 @@ import { MaterialView } from "@/views/material/MaterialView.tsx";
 import { ModulesView } from "@/views/modules/ModulesView.tsx";
 import { ModuleView } from "@/views/modules/ModuleView.tsx";
 import { MoreView } from "@/views/more/MoreView.tsx";
+import { ResearchNotifier } from "@/views/research/ResearchNotifier.tsx";
+import { ResearchView } from "@/views/research/ResearchView.tsx";
 import { SessionsView } from "@/views/sessions/SessionsView.tsx";
 import { SessionView } from "@/views/sessions/SessionView.tsx";
 import { SettingsView } from "@/views/settings/SettingsView.tsx";
@@ -26,6 +28,7 @@ const rootRoute = createRootRoute({
           <ViewFade />
         </SidebarInset>
         <MobileTabBar />
+        <ResearchNotifier />
       </SidebarProvider>
     </AuthGate>
   ),
@@ -77,6 +80,7 @@ const routeTree = rootRoute.addChildren([
       review: oneOf(["proposals"] as const, s.review),
     }),
   }),
+  createRoute({ ...parent, path: "/research/$runId", component: ResearchView }),
   createRoute({ ...parent, path: "/sessions", component: SessionsView }),
   createRoute({
     ...parent,

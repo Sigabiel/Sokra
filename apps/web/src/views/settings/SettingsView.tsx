@@ -3,6 +3,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import {
   ChartColumn,
   ChevronRight,
+  Earth,
   Flame,
   Globe,
   KeyRound,
@@ -38,6 +39,7 @@ import { SignInSection } from "./SignInSection.tsx";
 import { StreakSection } from "./StreakSection.tsx";
 import { UsageSection } from "./UsageSection.tsx";
 import { UsersSection } from "./UsersSection.tsx";
+import { WebSection } from "./WebSection.tsx";
 
 /** Section nav as in docs/mockups/Settings.html; sections marked later have no content yet. */
 const NAV: {
@@ -55,6 +57,7 @@ const NAV: {
   { id: "providers", label: "settings.providers.title", icon: Plug, group: 1 },
   { id: "usage", label: "settings.usage.title", icon: ChartColumn, group: 1 },
   { id: "semantic", label: "settings.semantic.title", icon: Search, group: 1 },
+  { id: "web", label: "settings.web.title", icon: Earth, group: 1 },
   { id: "streak", label: "settings.streak.title", icon: Flame, group: 2 },
   { id: "srs", label: "settings.srs.title", icon: Repeat, group: 2, later: true },
   { id: "language", label: "settings.language.title", icon: Globe, group: 2 },
@@ -162,6 +165,7 @@ export function SettingsView() {
     ),
     usage: <UsageSection />,
     semantic: <SemanticSection />,
+    web: <WebSection />,
     streak: <StreakSection />,
     srs: (
       <Section id="srs" title={t("settings.srs.title")} description={t("settings.srs.description")}>

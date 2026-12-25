@@ -13,7 +13,7 @@ import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
 import { useSemesterSuggestions } from "./shared.tsx";
 
-type Structure = "empty" | "paste" | "material";
+type Structure = "empty" | "paste" | "material" | "research";
 
 /** The format help shared by the create panel and the paste dialog. */
 export function OutlineFormatHint() {
@@ -86,8 +86,21 @@ export function NewModulePanel({ onCancel }: { onCancel: () => void }) {
     },
   });
 
+  const research = useMutation({
+    mutationFn: api.createResearch,
+    onSuccess: (run) => {
+      queryClient.setQueryData(["research", run.id], run);
+      navigate({ to: "/research/$runId", params: { runId: run.id } });
+    },
+  });
+  const isResearch = structure === "research";
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (isResearch) {
+      research.mutate(name.trim());
+      return;
+    }
     create.mutate({
       name,
       semester: semester || null,
@@ -113,53 +126,57 @@ export function NewModulePanel({ onCancel }: { onCancel: () => void }) {
       </header>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="module-name">{t("module.field.name")}</Label>
+        <Label htmlFor="module-name">{t(isResearch ? "module.field.topic" : "module.field.name")}</Label>
         <Input
           id="module-name"
           required
           maxLength={120}
           autoFocus
-          placeholder={t("module.field.namePlaceholder")}
+          placeholder={t(isResearch ? "module.field.topicPlaceholder" : "module.field.namePlaceholder")}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="module-semester">{t("module.field.semester")}</Label>
-          <Input
-            id="module-semester"
-            list="semester-suggestions"
-            maxLength={60}
-            value={semester}
-            onChange={(e) => setSemester(e.target.value)}
-          />
-          <datalist id="semester-suggestions">
-            {semesters.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="module-exam">{t("module.field.examDate")}</Label>
-          <DatePicker
-            id="module-exam"
-            value={examDate}
-            onChange={setExamDate}
-            placeholder={t("datePicker.placeholder")}
-          />
-        </div>
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="module-lecturer">{t("module.field.lecturer")}</Label>
-        <Input
-          id="module-lecturer"
-          maxLength={120}
-          placeholder={t("module.field.lecturerPlaceholder")}
-          value={lecturer}
-          onChange={(e) => setLecturer(e.target.value)}
-        />
-      </div>
+      {!isResearch && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="module-semester">{t("module.field.semester")}</Label>
+              <Input
+                id="module-semester"
+                list="semester-suggestions"
+                maxLength={60}
+                value={semester}
+                onChange={(e) => setSemester(e.target.value)}
+              />
+              <datalist id="semester-suggestions">
+                {semesters.map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="module-exam">{t("module.field.examDate")}</Label>
+              <DatePicker
+                id="module-exam"
+                value={examDate}
+                onChange={setExamDate}
+                placeholder={t("datePicker.placeholder")}
+              />
+            </div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="module-lecturer">{t("module.field.lecturer")}</Label>
+            <Input
+              id="module-lecturer"
+              maxLength={120}
+              placeholder={t("module.field.lecturerPlaceholder")}
+              value={lecturer}
+              onChange={(e) => setLecturer(e.target.value)}
+            />
+          </div>
+        </>
+      )}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 type-body font-medium">{t("module.structure.label")}</legend>
@@ -184,6 +201,12 @@ export function NewModulePanel({ onCancel }: { onCancel: () => void }) {
             title={t("module.structure.empty")}
             note={t("module.structure.emptyNote")}
           />
+          <StructureOption
+            value="research"
+            current={structure}
+            title={t("module.structure.research")}
+            note={t("module.structure.researchNote")}
+          />
         </RadioGroup>
       </fieldset>
 
@@ -201,14 +224,16 @@ export function NewModulePanel({ onCancel }: { onCancel: () => void }) {
         </div>
       )}
 
-      {create.isError && <p className="type-small text-rate-again">{t("module.saveError")}</p>}
+      {(create.isError || research.isError) && (
+        <p className="type-small text-rate-again">{t("module.saveError")}</p>
+      )}
       <Button
         type="submit"
         variant="outline"
         className="self-start"
-        disabled={create.isPending || !name.trim()}
+        disabled={create.isPending || research.isPending || !name.trim()}
       >
-        {t("modules.create")}
+        {t(isResearch ? "research.begin" : "modules.create")}
       </Button>
     </form>
   );

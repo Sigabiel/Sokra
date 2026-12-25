@@ -11,6 +11,7 @@ import { outputLanguage } from "../ai/language.ts";
 import { type AiContext, generateFor } from "../ai/run.ts";
 import { syncDefinitionCards } from "../cards/definitions.ts";
 import { parseJsonObject } from "../ingest/structure.ts";
+import { initialTermState } from "../lectures/states.ts";
 import { agentLanguage } from "../settings/store.ts";
 
 /** Characters of section text sent per chapter; longer chapters are cut evenly across sections. */
@@ -266,6 +267,7 @@ export class ConceptExtractor {
       }
       const rejectedKeys = new Set(rejected.map(key));
       let position = Math.max(0, ...live.map((t) => t.position));
+      const initialState = await initialTermState(db, moduleId);
 
       for (const p of parsed.concepts) {
         if (rejectedKeys.has(key(p.name))) continue;
@@ -348,6 +350,7 @@ export class ConceptExtractor {
               goal: null,
               suggested: true,
               examHint: Boolean(p.examRelevant),
+              state: initialState,
               position: ++position,
               deviceId,
             },

@@ -8,11 +8,13 @@ import { type Access, accountRoutes, clientIp, currentUser } from "./auth/access
 import { ConceptExtractor } from "./concepts/extract.ts";
 import type { IngestQueue } from "./ingest/queue.ts";
 import { Reminders } from "./push/reminders.ts";
+import { ResearchRunner } from "./research/runner.ts";
 import { cardRoutes } from "./routes/cards.ts";
 import { conceptRoutes } from "./routes/concepts.ts";
 import { documentRoutes, searchRoutes, sectionRoutes } from "./routes/documents.ts";
 import { moduleRoutes } from "./routes/modules.ts";
 import { pushRoutes } from "./routes/push.ts";
+import { researchRoutes } from "./routes/research.ts";
 import { semanticRoutes } from "./routes/semantic.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
 import { settingsRoutes, usageRoutes } from "./routes/settings.ts";
@@ -37,6 +39,7 @@ export function workspaceApi(
   queue: IngestQueue,
   extractor = new ConceptExtractor(ctx),
   reminders = new Reminders(ctx),
+  research = new ResearchRunner(ctx),
 ) {
   const routes = new Hono()
     // Any change may touch material or concepts: let semantic search catch up (debounced, cheap
@@ -50,6 +53,7 @@ export function workspaceApi(
     .route("/sections", sectionRoutes(ctx))
     .route("/search", searchRoutes(ctx))
     .route("/sessions", sessionRoutes(ctx))
+    .route("/research", researchRoutes(ctx, research))
     .route("/cards", cardRoutes(ctx))
     .route("/concepts", conceptRoutes(ctx))
     .route("/settings", settingsRoutes(ctx))
@@ -118,9 +122,9 @@ export function createApp(
   ctx: AiContext,
   queue: IngestQueue,
   extractor = new ConceptExtractor(ctx),
-  options: ServerOptions & { reminders?: Reminders } = {},
+  options: ServerOptions & { reminders?: Reminders; research?: ResearchRunner } = {},
 ) {
-  const api = workspaceApi(ctx, queue, extractor, options.reminders);
+  const api = workspaceApi(ctx, queue, extractor, options.reminders, options.research);
   const access: Access = {
     service: null,
     publicUrl: null,
