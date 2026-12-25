@@ -2,6 +2,7 @@
   "name": "sokra",
   "version": "0.2.2",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {

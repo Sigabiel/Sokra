@@ -39,6 +39,7 @@ COPY --from=runtime-packages /runtime/node_modules node_modules
 COPY --from=build /app/apps/server/dist/serve.mjs dist/serve.mjs
 COPY --from=build /app/apps/server/prisma/migrations prisma/migrations
 COPY --from=build /app/apps/web/dist web
+COPY LICENSE LICENSE
 # uid 1000 as in the images up to 0.1.0, so existing /data volumes stay writable.
 COPY --from=runtime-packages --chown=1000:1000 /data /data
 
