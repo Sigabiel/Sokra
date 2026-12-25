@@ -6,6 +6,7 @@ import {
   type ModuleDetail,
   type ModuleSummary,
   type OutlineNodeDto,
+  type SectionLinkStatus,
   type TermSource,
 } from "@sokra/shared";
 import { type Context, Hono } from "hono";
@@ -14,6 +15,7 @@ import type { AiContext } from "../ai/run.ts";
 import { syncDefinitionCards } from "../cards/definitions.ts";
 import { ConceptExtractor } from "../concepts/extract.ts";
 import type { LearningGoal } from "../generated/prisma/enums.ts";
+import { SectionLinker } from "../ingest/relink.ts";
 import { type ParsedNode, parseOutline } from "../modules/outline-text.ts";
 
 const iso = (date: Date | null) => date?.toISOString() ?? null;
@@ -199,7 +201,11 @@ function fail(c: Context, error: unknown) {
   throw error;
 }
 
-export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ctx)) {
+export function moduleRoutes(
+  ctx: AiContext,
+  extractor = new ConceptExtractor(ctx),
+  linker = new SectionLinker(ctx),
+) {
   const { db, deviceId } = ctx;
   async function load(id: string) {
     const module = await db.module.findFirst({ where: { id, ...LIVE }, include: moduleInclude });
@@ -400,6 +406,26 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
           return fail(c, error);
         }
       })
+      .get("/:id/section-links", async (c) => {
+        try {
+          const id = c.req.param("id");
+          await load(id);
+          return c.json<SectionLinkStatus>(linker.get(id));
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
+      .post("/:id/section-links", async (c) => {
+        try {
+          const id = c.req.param("id");
+          await load(id);
+          // A run that is already going does the same work: report it instead of failing.
+          linker.start(id);
+          return c.json<SectionLinkStatus>(linker.get(id), 202);
+        } catch (error) {
+          return fail(c, error);
+        }
+      })
       .patch("/:id", async (c) => {
         try {
           const id = c.req.param("id");
@@ -466,6 +492,8 @@ export function moduleRoutes(ctx: AiContext, extractor = new ConceptExtractor(ct
           await load(moduleId);
           const body = importInput.parse(await c.req.json());
           await insertOutline(moduleId, parseOutline(body.text), null);
+          // Material uploaded before the outline finds its chapters now.
+          linker.start(moduleId);
           return c.json<ModuleDetail>(await loadDetail(moduleId));
         } catch (error) {
           return fail(c, error);

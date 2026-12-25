@@ -308,6 +308,32 @@ test("an uploaded PDF is indexed into sections and found by search", async ({ pa
   await expect(page.getByTestId("search-hit").first()).toContainText("steepest");
 });
 
+test("material uploaded before its outline is linked once the chapters exist", async ({ page }) => {
+  const created = await page.request.post("/api/modules", {
+    data: { name: "Linking", outline: "1 Something else" },
+  });
+  const { id } = await created.json();
+  await page.goto(`/modules/${id}`);
+  await page.getByRole("tab", { name: en["module.tab.material"] }).click();
+  await page
+    .getByTestId("upload-input")
+    .setInputFiles(new URL("../../server/src/test/fixtures/notes.pdf", import.meta.url).pathname);
+  const panel = page.getByTestId("section-links");
+  await expect(panel).toContainText("5 sections are not linked", { timeout: 30_000 });
+  await panel.getByRole("button", { name: en["sectionLinks.start"] }).click();
+  await expect(panel).toContainText("No matching chapter found.");
+
+  // Without a text model the titles decide, so matching chapters are found by name.
+  await page.request.post(`/api/modules/${id}/outline/import`, {
+    data: { text: "Metric spaces\nThe gradient\nImplicit functions" },
+  });
+  await page.reload();
+  await page.getByRole("tab", { name: en["module.tab.material"] }).click();
+  await expect(panel).toContainText("3 sections linked.");
+  await expect(panel).toContainText("2 sections are not linked");
+  await page.request.delete(`/api/modules/${id}`);
+});
+
 test("a chapter opens a text session with its breadcrumb", async ({ page }) => {
   await page.goto(`/modules/${EXAMPLE_MODULE_ID}`);
   await page

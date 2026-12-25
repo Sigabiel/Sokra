@@ -1,8 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { DocumentDetail, DocumentSummary, ModuleDetail, SearchHit } from "@sokra/shared";
+import type {
+  DocumentDetail,
+  DocumentSummary,
+  ModuleDetail,
+  SearchHit,
+  SectionLinkStatus,
+} from "@sokra/shared";
 import { MockLanguageModelV4 } from "ai/test";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.ts";
 import { IngestQueue } from "../ingest/queue.ts";
 import { ensureSearchIndex } from "../ingest/search.ts";
@@ -247,6 +253,104 @@ describe("structuring a slide deck", () => {
     } finally {
       ctx.model = original;
     }
+  });
+});
+
+describe("linking by content", () => {
+  /** Answers the structure prompt with one topic and the link prompt with `chapter`. */
+  const model = (chapter: string | null) => () =>
+    new MockLanguageModelV4({
+      doGenerate: async (options) => {
+        const linking = JSON.stringify(options.prompt).includes("sort the sections");
+        const answer = linking
+          ? { links: [{ section: 1, chapter }] }
+          : { topics: [{ title: "Reflexion und Brechung", start: 3, end: 6 }], frame: [1, 2, 7] };
+        return {
+          content: [{ type: "text", text: JSON.stringify(answer) }],
+          finishReason: { unified: "stop", raw: "stop" },
+          usage: {
+            inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 10, text: 10, reasoning: 0 },
+          },
+          warnings: [],
+        };
+      },
+    });
+  const post = (path: string, body: object = {}) =>
+    app.request(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const newModule = async (outline?: string) =>
+    json<ModuleDetail>(await post("/api/modules", { name: "Computer graphics", outline }));
+  const deckIn = async (id: string) => {
+    const doc = await json<DocumentSummary>(await upload("deck.pdf", `moduleId=${id}`));
+    await queue.idle();
+    return doc.id;
+  };
+  const topicOf = async (id: string) => {
+    const detail = await json<DocumentDetail>(await app.request(`/api/documents/${id}`));
+    return { detail, topic: detail.sections.find((s) => s.title === "Reflexion und Brechung") };
+  };
+  const finished = (id: string) =>
+    vi.waitFor(async () => {
+      const status = await json<SectionLinkStatus>(await app.request(`/api/modules/${id}/section-links`));
+      expect(status.state).not.toBe("running");
+      return status;
+    });
+
+  let original: typeof ctx.model;
+  beforeAll(() => {
+    original = ctx.model;
+    ctx.settings.update((s) => {
+      s.models.vision = null;
+      s.models.agent = "anthropic:claude-haiku-5-5";
+    });
+  });
+  afterEach(() => {
+    ctx.model = original;
+  });
+
+  it("links a topic to a chapter that shares no word with it while indexing", async () => {
+    ctx.model = model("2");
+    const module = await newModule("1 Color\n2 Light transport");
+    const { detail, topic } = await topicOf(await deckIn(module.id));
+    expect(topic?.outlineNodeId).toBe(module.outline[1]?.id);
+    const slides = detail.sections.filter((s) => s.parentId === topic?.id);
+    expect(slides).toHaveLength(4);
+    expect(slides.every((s) => s.outlineNodeId === topic?.outlineNodeId)).toBe(true);
+    expect(detail.sections.filter((s) => s.role === "frame").every((s) => !s.outlineNodeId)).toBe(true);
+  });
+
+  it("links earlier material once an outline is pasted in, and keeps links that exist", async () => {
+    ctx.model = model("1");
+    const module = await newModule();
+    const id = await deckIn(module.id);
+    expect((await topicOf(id)).topic?.outlineNodeId).toBeNull();
+
+    const pasted = await json<ModuleDetail>(
+      await post(`/api/modules/${module.id}/outline/import`, { text: "1 Light transport\n2 Color" }),
+    );
+    expect(await finished(module.id)).toMatchObject({ state: "done", linked: 1, documentsDone: 1 });
+    expect((await topicOf(id)).topic?.outlineNodeId).toBe(pasted.outline[0]?.id);
+
+    ctx.model = model("2");
+    expect((await post(`/api/modules/${module.id}/section-links`)).status).toBe(202);
+    expect(await finished(module.id)).toMatchObject({ state: "done", linked: 0 });
+    expect((await topicOf(id)).topic?.outlineNodeId).toBe(pasted.outline[0]?.id);
+  });
+
+  it("reports a failed run and leaves the sections unlinked", async () => {
+    ctx.model = model(null);
+    const module = await newModule("1 Color");
+    const id = await deckIn(module.id);
+    ctx.model = original; // answers "OK", not JSON
+    await post(`/api/modules/${module.id}/section-links`);
+    expect((await finished(module.id)).state).toBe("failed");
+    const { detail, topic } = await topicOf(id);
+    expect(detail.status).toBe("ready");
+    expect(topic?.outlineNodeId).toBeNull();
   });
 });
 

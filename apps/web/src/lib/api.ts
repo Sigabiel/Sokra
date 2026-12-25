@@ -56,6 +56,7 @@ import {
   type ReviewQueue,
   type RewindInput,
   type SearchHit,
+  type SectionLinkStatus,
   type SectionUpdate,
   type SemanticStatus,
   type SessionDetail,
@@ -252,6 +253,9 @@ export const api = {
   extraction: (moduleId: string) => request<ExtractionStatus>(`/modules/${moduleId}/extraction`),
   startExtraction: (moduleId: string, nodeId?: string) =>
     request<ExtractionStatus>(`/modules/${moduleId}/extraction`, { method: "POST", body: { nodeId } }),
+  sectionLinks: (moduleId: string) => request<SectionLinkStatus>(`/modules/${moduleId}/section-links`),
+  startSectionLinks: (moduleId: string) =>
+    request<SectionLinkStatus>(`/modules/${moduleId}/section-links`, { method: "POST" }),
   sessions: (moduleId?: string) =>
     request<SessionSummary[]>(`/sessions${moduleId ? `?moduleId=${moduleId}` : ""}`),
   session: (id: string) => request<SessionDetail>(`/sessions/${encodeURIComponent(id)}`),

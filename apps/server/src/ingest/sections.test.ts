@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { linkPrompt, parseLinks } from "./content-link.ts";
 import { linkSections } from "./link.ts";
 import { buildSections, findHeadings } from "./sections.ts";
 
@@ -90,5 +91,36 @@ describe("linkSections", () => {
 
   it("ignores accents and the language's small words", () => {
     expect(linkSections(["Kapitel 2 Differentiation im ℝⁿ"], outline)).toEqual(["c2"]);
+  });
+});
+
+describe("linking by content", () => {
+  const outline = [
+    { id: "a", number: "1", title: "Farbe", terms: ["Metamerie"] },
+    { id: "b", number: "1.1", title: "Farbräume" },
+  ];
+
+  it("shows the model the outline with terms and the sections with slides and text", () => {
+    const prompt = linkPrompt(
+      "Lecture 3",
+      [{ title: "CIE XYZ", slides: ["Tristimulus"], text: "x\ny" }],
+      outline,
+    );
+    expect(prompt).toContain("1 Farbe | terms: Metamerie\n1.1 Farbräume");
+    expect(prompt).toContain("1. CIE XYZ\n  Slides: Tristimulus\n  Text: x y");
+  });
+
+  it("reads links leniently and tells no chapter from no answer", () => {
+    const answer = JSON.stringify({
+      links: [
+        { section: 1, chapter: "1.1 Farbräume" },
+        { section: 2, chapter: null },
+        { section: 3, chapter: "9" },
+        { section: 5, chapter: 1 },
+        { section: 99, chapter: "1" },
+      ],
+    });
+    expect(parseLinks(answer, 5, outline)).toEqual(["b", null, undefined, undefined, "a"]);
+    expect(parseLinks("OK", 1, outline)).toBeNull();
   });
 });

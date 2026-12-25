@@ -44,6 +44,16 @@ export interface ModuleTermDto {
   sources: TermSource[];
 }
 
+/** Progress of linking a module's indexed material to its outline. */
+export interface SectionLinkStatus {
+  state: "idle" | "running" | "done" | "failed";
+  documentsDone: number;
+  documentsTotal: number;
+  /** Sections linked in this run. */
+  linked: number;
+  error: string | null;
+}
+
 export interface ExtractionStatus {
   state: "idle" | "running" | "done" | "failed";
   chaptersDone: number;

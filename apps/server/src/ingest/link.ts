@@ -1,5 +1,6 @@
 /**
- * Hangs sections off the module's outline. The professor's numbering is the strongest signal
+ * Hangs sections off the module's outline by their titles, the fallback when no text model can link
+ * them by content (content-link.ts). The professor's numbering is the strongest signal
  * ("2.1 …" goes to outline node 2.1); otherwise the titles are compared word by word.
  */
 export interface OutlineEntry {
@@ -7,6 +8,8 @@ export interface OutlineEntry {
   /** "2.1", as the module view numbers it. */
   number: string;
   title: string;
+  /** Terms of the node, as a hint to what it covers. */
+  terms?: string[];
 }
 
 const STOP = new Set([
