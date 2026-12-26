@@ -12,8 +12,13 @@ Colors follow the design tokens (light and dark via `light-dark()`), and every a
 
 ## Demo
 
-`pnpm build:demo` (in the repository root) builds the clickable demo of the app into `site/demo/`, so it is served at `/demo/` next to this page. The folder is not committed. On a host that deploys `site/`, run it as the build command first, for example with `/site` as the root directory:
+The landing page links to the clickable demo of the app at [demo.sokra.dev](https://demo.sokra.dev). It is a Cloudflare Worker of its own, built from this repository with these settings:
 
-```bash
-cd .. && pnpm install --frozen-lockfile && pnpm build:demo
-```
+| Setting | Value |
+| --- | --- |
+| Root directory | `/` |
+| Build command | `pnpm install --frozen-lockfile && pnpm build:demo` |
+| Deploy command | `npx wrangler deploy --assets=apps/web/dist-demo --name=sokra-demo --compatibility-date=2026-12-01` |
+| Custom domain | `demo.sokra.dev` |
+
+`pnpm build:demo` writes plain static files to `apps/web/dist-demo/` (not committed), so any static host works too.

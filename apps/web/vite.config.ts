@@ -20,7 +20,7 @@ const demoPage: Plugin = {
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss(), mode === "demo" && demoPage],
-  // The demo runs from any folder of a static host, next to the landing page.
+  // The demo runs from any folder of a static host.
   base: mode === "demo" ? "./" : "/",
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
@@ -34,7 +34,7 @@ export default defineConfig(({ mode }) => ({
   build: {
     // Served from the local machine, so bundle size costs no network time; splitting comes with real views.
     chunkSizeWarningLimit: 1500,
-    ...(mode === "demo" && { outDir: "../../site/demo", emptyOutDir: true }),
+    ...(mode === "demo" && { outDir: "dist-demo" }),
   },
   test: {
     include: ["src/**/*.test.{ts,tsx}"],

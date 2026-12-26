@@ -423,7 +423,7 @@ Limits: push goes from the Sokra server through the browser vendor's push servic
 
 ## Demo
 
-`pnpm build:demo` builds the real web app as static files that need no server (`site/demo`, Vite mode `demo`). It is for people who want to click around before installing Sokra.
+`pnpm build:demo` builds the real web app as static files that need no server (`apps/web/dist-demo`, Vite mode `demo`), served at [demo.sokra.dev](https://demo.sokra.dev). It is for people who want to click around before installing Sokra.
 
 - `apps/web/src/demo/install.ts` replaces `fetch` for `/api`: `routes.ts` answers from an in-memory store (`store.ts`) filled with sample content (`data/`, `material/`). Nothing leaves the browser, and a reload starts over. Cards are scheduled by the server's own FSRS and streak code, and dates are relative to today, so a visitor always finds a dozen due cards.
 - What a learner does by hand works: reviews, goals, editing, sorting, decisions on proposals. Every write that is not in `routes.ts` (anything that needs a model, or creates modules, cards or material) is blocked and opens the "This is only a demo" dialog. Chat messages get a fixed answer that says so.
