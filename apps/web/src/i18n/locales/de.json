@@ -1353,5 +1353,12 @@
   "push.test.title": "Sokra",
   "push.test.body": "Benachrichtigungen kommen auf diesem Gerät an.",
   "push.streak.title": "{days, plural, one {Halte deine Streak von # Tag} other {Halte deine Streak von # Tagen}}",
-  "push.streak.body": "{left, plural, one {Noch # Karte heute, dann ist dein Ziel erreicht.} other {Noch # Karten heute, dann ist dein Ziel erreicht.}}"
+  "push.streak.body": "{left, plural, one {Noch # Karte heute, dann ist dein Ziel erreicht.} other {Noch # Karten heute, dann ist dein Ziel erreicht.}}",
+  "demo.bar.title": "Das ist nur eine Demo.",
+  "demo.bar.body": "Beispieldaten, keine KI. Beim Neuladen wird alles zurückgesetzt.",
+  "demo.get": "Sokra holen",
+  "demo.dialog.title": "Das ist nur eine Demo",
+  "demo.dialog.body": "Inhalte erstellen und alles, was KI braucht, ist hier abgeschaltet. Du kannst Karten wiederholen, bearbeiten und dich umsehen; beim Neuladen wird alles zurückgesetzt. Die echte App ist kostenlos und läuft auf deinem Rechner.",
+  "demo.dialog.close": "Weiter umsehen",
+  "demo.unavailable": "In der Demo nicht verfügbar."
 }

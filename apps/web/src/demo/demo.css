@@ -1,0 +1,24 @@
+/* Makes room for the demo bar: the app lays itself out below it. Unlayered, so it wins over utilities. */
+:root[data-demo] {
+  --demo-bar-h: calc(2.25rem + env(safe-area-inset-top));
+
+  body {
+    padding-top: var(--demo-bar-h);
+  }
+  .h-dvh {
+    height: calc(100dvh - var(--demo-bar-h));
+  }
+  .h-app {
+    height: calc(100dvh - var(--tabbar-h) - var(--demo-bar-h));
+  }
+  .min-h-dvh {
+    min-height: calc(100dvh - var(--demo-bar-h));
+  }
+  [data-slot="sidebar-container"],
+  .sticky.top-0 {
+    top: var(--demo-bar-h);
+  }
+  .sticky.top-2 {
+    top: calc(var(--demo-bar-h) + 0.5rem);
+  }
+}

@@ -1,8 +1,16 @@
 import { CARD_FILTER_STATES, CARD_SORTS, type CardFilterState, type CardSort } from "@sokra/shared";
-import { createRootRoute, createRoute, createRouter, Outlet, useMatches } from "@tanstack/react-router";
+import {
+  createHashHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  useMatches,
+} from "@tanstack/react-router";
 import { AppSidebar } from "@/components/AppSidebar.tsx";
 import { MobileTabBar } from "@/components/MobileTabBar.tsx";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar.tsx";
+import { DEMO } from "@/demo/flag.ts";
 import { AuthGate } from "@/views/auth/AuthGate.tsx";
 import { ConceptsView } from "@/views/concepts/ConceptsView.tsx";
 import { EditCardsView } from "@/views/flashcards/EditCardsView.tsx";
@@ -152,6 +160,8 @@ const routeTree = rootRoute.addChildren([
 
 export const router = createRouter({
   routeTree,
+  // The demo is a folder of static files on any host: paths live behind the #.
+  history: DEMO ? createHashHistory() : undefined,
   // Back returns to where a list was scrolled to; any other navigation starts at the top.
   scrollRestoration: true,
 });

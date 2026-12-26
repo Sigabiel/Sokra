@@ -6,6 +6,7 @@
 </p>
 
 <p align="center">
+  <a href="https://demo.sokra.dev"><b>Live demo</b></a> ·
   <a href="#quick-start"><b>Quick start</b></a> ·
   <a href="#features"><b>Features</b></a> ·
   <a href="docs/architecture.md"><b>Architecture</b></a> ·
@@ -21,6 +22,8 @@
 </p>
 
 Sokra is a learning harness for university courses. Finally a tool, that gives you the pace of AI with the depth of real learning. You can insert your learning materials and Sokra will destill the important concepts and cutting all the boilerplate. 
+
+**[Try the demo](https://demo.sokra.dev)** in your browser, without installing anything: the real app with sample data and no AI.
 
 It runs on your computer. Your material, notes and API keys stay in a local folder, and you bring your own model providers.
 

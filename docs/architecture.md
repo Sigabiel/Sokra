@@ -421,6 +421,15 @@ Reminder sources are functions (`ReminderSource`) that return a message or nothi
 
 Limits: push goes from the Sokra server through the browser vendor's push service (Google, Mozilla, Apple), so the server must be running at reminder time and reach that service; a reminder missed while it was stopped comes when it starts again the same day. A desktop browser must be running to show it; a phone shows it with the browser closed. iPhone and iPad show web notifications only for the installed app, and only over HTTPS, so they need Sokra at a public address. The payload is encrypted end to end and holds only the notification text.
 
+## Demo
+
+`pnpm build:demo` builds the real web app as static files that need no server (`apps/web/dist-demo`, Vite mode `demo`), served at [demo.sokra.dev](https://demo.sokra.dev). It is for people who want to click around before installing Sokra.
+
+- `apps/web/src/demo/install.ts` replaces `fetch` for `/api`: `routes.ts` answers from an in-memory store (`store.ts`) filled with sample content (`data/`, `material/`). Nothing leaves the browser, and a reload starts over. Cards are scheduled by the server's own FSRS and streak code, and dates are relative to today, so a visitor always finds a dozen due cards.
+- What a learner does by hand works: reviews, goals, editing, sorting, decisions on proposals. Every write that is not in `routes.ts` (anything that needs a model, or creates modules, cards or material) is blocked and opens the "This is only a demo" dialog. Chat messages get a fixed answer that says so.
+- The normal build does not contain the demo: `main.tsx` loads it behind `import.meta.env.MODE === "demo"`. A new API route the views read needs an entry in `routes.ts`; the type check covers the shapes, and `e2e/demo.spec.ts` opens the main views.
+- The script and slide pages are drawn by `apps/web/scripts/demo-material.mjs`. The web sources are our own texts on reserved example domains.
+
 ## Internationalization (i18n)
 
 English is the source language for code, docs, mockups and interface strings. The interface is localized; learning content is not.

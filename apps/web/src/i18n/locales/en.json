@@ -1353,5 +1353,12 @@
   "push.test.title": "Sokra",
   "push.test.body": "Notifications reach this device.",
   "push.streak.title": "{days, plural, one {Keep your # day streak} other {Keep your #-day streak}}",
-  "push.streak.body": "{left, plural, one {# more card today reaches your goal.} other {# more cards today reach your goal.}}"
+  "push.streak.body": "{left, plural, one {# more card today reaches your goal.} other {# more cards today reach your goal.}}",
+  "demo.bar.title": "This is only a demo.",
+  "demo.bar.body": "Sample data, no AI. Everything resets when you reload.",
+  "demo.get": "Get Sokra",
+  "demo.dialog.title": "This is only a demo",
+  "demo.dialog.body": "Creating content and anything that needs AI is turned off here. You can review cards, edit and look around; a reload resets it all. The real app is free and runs on your computer.",
+  "demo.dialog.close": "Keep looking around",
+  "demo.unavailable": "Not available in the demo."
 }
