@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../design-system/logo/favicon.svg" type="image/svg+xml">
+<title>Dark mode palettes</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../design-system/tokens.css">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&amp;display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--surface-sunken);color:var(--ink);font:var(--text-body)}
+header{padding:var(--space-6) var(--space-8) var(--space-4);display:flex;flex-wrap:wrap;gap:var(--space-4) var(--space-8);align-items:flex-end;justify-content:space-between}
+h1{font:var(--text-display);margin:0 0 4px}
+p{margin:0}
+.muted{color:var(--ink-muted)}
+.small{font:var(--text-small)}
+.views{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:3px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface)}
+.views button{font:inherit;font-size:14px;flex:none;min-height:36px;padding:0 14px;border:0;border-radius:7px;background:none;color:var(--ink-muted);cursor:pointer}
+.views button[aria-pressed=true]{background:var(--accent-soft);color:var(--ink);font-weight:600}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-6);padding:0 var(--space-8) var(--space-12)}
+main.one{grid-template-columns:minmax(0,1fr)}
+main.one .pal:not(.big){display:none}
+.pal{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4);border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface);color:var(--ink)}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2) var(--space-4)}
+.top h2{font:var(--text-title);margin:0}
+.open{font:inherit;font-size:13px;min-height:36px;padding:0 14px;border-radius:var(--radius-md);border:1px solid var(--line-strong);background:var(--surface-raised);color:var(--ink);cursor:pointer}
+.frame{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface);height:calc(var(--h)*var(--s,.4))}
+.frame iframe{position:absolute;inset:0 auto auto 0;width:1440px;height:var(--h);border:0;transform:scale(var(--s,.4));transform-origin:0 0;opacity:0}
+.frame iframe.ready{opacity:1}
+.sw{display:flex;gap:6px;flex-wrap:wrap}
+.sw i{width:28px;height:28px;border-radius:var(--radius-sm);border:1px solid var(--line-strong)}
+@media(max-width:900px){.open{display:none}main{grid-template-columns:minmax(0,1fr);padding-inline:16px}header{padding-inline:16px}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Dark mode palettes</h1><p class="muted">The same views in four dark palettes. Light mode stays as it is.</p></div>
+  <div class="views" id="views" role="group" aria-label="View"></div>
+</header>
+<main id="main"></main>
+<script>
+{
+  // Neutrals and accents per palette. The soft backgrounds are mixed from them in full().
+  const PALETTES = [
+    { id: "coal", name: "Coal", note: "Near black with a hint of olive. The strongest contrast.",
+      c: { surface: "#141513", "surface-raised": "#1C1E1B", "surface-sunken": "#0E0F0D", line: "#2C2F2A", "line-strong": "#6C7068", ink: "#ECEAE3", "ink-muted": "#A3A79D", accent: "#4FC1B5" } },
+    { id: "graphite", name: "Graphite", note: "Neutral dark gray. Softer, easy on the eyes for long reading.",
+      c: { surface: "#1F2022", "surface-raised": "#292B2E", "surface-sunken": "#18191B", line: "#3A3C40", "line-strong": "#7F8289", ink: "#E7E7E4", "ink-muted": "#ACAEB3", accent: "#5CC6BA" } },
+    { id: "midnight", name: "Midnight", note: "Deep blue. Cooler, and the teal glows more.",
+      c: { surface: "#10161F", "surface-raised": "#192230", "surface-sunken": "#0A0F16", line: "#2A3546", "line-strong": "#6A788C", ink: "#E6EBF2", "ink-muted": "#9EABBD", accent: "#4CC6C4" } },
+    { id: "espresso", name: "Espresso", note: "Warm brown. The paper of the light mode, at night.",
+      c: { surface: "#1C1713", "surface-raised": "#27201B", "surface-sunken": "#14100D", line: "#3C332C", "line-strong": "#83776A", ink: "#F1E9DD", "ink-muted": "#B8AB9B", accent: "#68C2B1" } },
+  ];
+  const VIEWS = [
+    ["Main.html", "Learning Hub", 960], ["Session.html", "Session", 960], ["Quiz.html", "Flashcard", 960],
+    ["Module.html", "Module", 960], ["KonzepteGraph.html", "Concepts", 960], ["Material.html", "Raw material", 960], ["Streak.html", "Streak", 960],
+  ];
+  const HUES = { "live-soft": "#FF8A5B", "concept-soft": "#E5B456", "streak-soft": "#FF8A3D", "freeze-soft": "#5CA9F0", "diff-add": "#47CD89", "diff-remove": "#F97066" };
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const mix = (a, b, t) => "#" + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t).toString(16).padStart(2, "0")).join("");
+  const full = (c) => {
+    const o = { ...c, "accent-soft": mix(c["surface-raised"], c.accent, 0.17), ember: mix(c["surface-raised"], c["ink-muted"], 0.45) };
+    for (const [k, hue] of Object.entries(HUES)) o[k] = mix(c["surface-raised"], hue, 0.15);
+    return o;
+  };
+
+  let view = VIEWS[0];
+  let big = null;
+  const paint = (root, vars) => {
+    root.dataset.theme = "dark";
+    root.style.colorScheme = "dark";
+    for (const [k, v] of Object.entries(vars)) root.style.setProperty("--" + k, v);
+  };
+  const main = document.getElementById("main");
+  const cards = PALETTES.map((p) => {
+    const vars = full(p.c);
+    const el = document.createElement("section");
+    el.className = "pal";
+    el.id = p.id;
+    paint(el, vars);
+    const dots = ["surface-sunken", "surface", "surface-raised", "line", "ink-muted", "ink", "accent"].map((k) => `<i style="background:var(--${k})" title="${k} ${vars[k]}"></i>`).join("");
+    el.innerHTML = `<div class="top"><div><h2>${p.name}</h2><p class="small muted">${p.note}</p></div><button class="open" type="button">Enlarge</button></div>
+      <div class="frame"><iframe title="${p.name}"></iframe></div><div class="sw" aria-hidden="true">${dots}</div>`;
+    const frame = el.querySelector("iframe");
+    frame.addEventListener("load", () => {
+      // Opened as a file or in a sandbox the frame is another origin: then it listens for the message.
+      try { paint(frame.contentDocument.documentElement, vars); } catch { frame.contentWindow.postMessage({ sokraTheme: vars }, "*"); }
+      requestAnimationFrame(() => frame.classList.add("ready"));
+    });
+    el.querySelector("button").addEventListener("click", () => { big = big === el ? null : el; layout(); el.scrollIntoView({ block: "nearest" }); });
+    main.append(el);
+    return el;
+  });
+  const layout = () => {
+    main.classList.toggle("one", !!big);
+    for (const el of cards) {
+      el.classList.toggle("big", el === big);
+      el.querySelector("button").textContent = el === big ? "Show all four" : "Enlarge";
+    }
+  };
+  const nav = document.getElementById("views");
+  const show = () => {
+    nav.innerHTML = VIEWS.map((v, i) => `<button type="button" data-i="${i}" aria-pressed="${v === view}">${v[1]}</button>`).join("");
+    for (const el of cards) {
+      const frame = el.querySelector("iframe");
+      frame.classList.remove("ready");
+      el.style.setProperty("--h", view[2] + "px");
+      frame.src = view[0];
+    }
+  };
+  nav.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { view = VIEWS[b.dataset.i]; show(); } });
+  const fit = new ResizeObserver((list) => { for (const r of list) r.target.style.setProperty("--s", r.contentRect.width / 1440); });
+  for (const el of cards) fit.observe(el.querySelector(".frame"));
+  show();
+}
+</script>
+</body>
+</html>

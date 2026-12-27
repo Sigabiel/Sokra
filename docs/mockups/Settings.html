@@ -11,7 +11,7 @@
 :root{color-scheme:light}
 body{margin:0;background:var(--surface);color:var(--ink);font:var(--text-body)}
 a{color:var(--accent)}
-.app{display:flex;min-height:3780px}
+.app{display:flex;min-height:4080px}
 .app>nav{flex:0 0 232px}
 .nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;line-height:20px}
 .nav:hover{background:color-mix(in srgb,var(--ink) 7%,var(--surface-sunken));color:var(--ink)}
@@ -90,6 +90,15 @@ a.danger,.danger{color:var(--rate-again)}
 tr.editing td{background:var(--surface-sunken)}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;padding:4px 0}
 .form .field{font-weight:500}
+/* Theming: each choice is a small picture of the app. The .dk part shows the dark tokens in any theme. */
+.themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.theme{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface-raised);overflow:hidden;cursor:pointer}
+.theme.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.theme .pic{position:relative;height:132px;border-bottom:1px solid var(--line)}
+.theme .pic svg{position:absolute;inset:0;width:100%;height:100%}
+.theme .cap{display:flex;gap:10px;align-items:flex-start;padding:12px 14px}
+.theme b{font-weight:600;font-size:14px;line-height:20px;display:block}
+.theme.on .radio{border:5px solid var(--accent)}
 .input.mono{font-family:var(--font-mono)}
 </style>
 </head>
@@ -115,6 +124,7 @@ tr.editing td{background:var(--surface-sunken)}
   <a href="#providers">Providers</a>
   <a href="#usage">Usage and costs</a>
   <a href="#learning">Spaced repetition <span class="soon">later</span></a>
+  <a href="#theming">Theming</a>
   <a href="#language">Language</a>
   <a href="#data">Data and sync <span class="soon">later</span></a>
   <a href="#keys">Shortcuts</a>
@@ -225,6 +235,16 @@ tr.editing td{background:var(--surface-sunken)}
 <section class="sec" id="learning">
   <div class="later"><span><b style="font-weight:600">Spaced repetition</b><br><span class="small muted">Algorithm and parameters (FSRS, desired retention, daily limits). Comes later.</span></span><span class="small muted">FSRS · 90 % retention</span></div>
 </section>
+
+<section class="sec" id="theming">
+  <header><div><h2 style="font:var(--text-title)">Theming</h2><p class="small muted">How Sokra looks on this device.</p></div></header>
+  <div class="themes" role="radiogroup" aria-label="Theme">
+    <div class="theme on" role="radio" aria-checked="true" tabindex="0"><span class="pic"><svg viewBox="0 0 300 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path fill="#F7F5F0" d="M0 0h300v132H0z"/><path fill="#EFECE5" d="M0 0h70v132H0z"/><path stroke="#DEDAD0" d="M70.5 0v132"/><rect x="10" y="14" width="34" height="6" rx="3" fill="#1A1C19"/><rect x="8" y="32" width="54" height="14" rx="4" fill="#D8EEEA"/><g fill="#5E6259"><rect x="14" y="37" width="30" height="4" rx="2"/><rect x="14" y="55" width="36" height="4" rx="2"/><rect x="14" y="71" width="26" height="4" rx="2"/></g><rect x="88" y="16" width="96" height="8" rx="4" fill="#1A1C19"/><rect x="88.5" y="38.5" width="190" height="76" rx="8" fill="#FFFFFF" stroke="#DEDAD0"/><rect x="102" y="52" width="120" height="5" rx="2.5" fill="#1A1C19"/><rect x="102" y="65" width="150" height="4" rx="2" fill="#5E6259"/><rect x="102" y="87" width="52" height="16" rx="5" fill="#0B6E69"/><rect x="162" y="87" width="40" height="16" rx="5" fill="#F5E9CC"/><rect x="169" y="93" width="26" height="4" rx="2" fill="#8A5A00"/></svg><svg viewBox="0 0 300 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%)"><path fill="#141513" d="M0 0h300v132H0z"/><path fill="#0E0F0D" d="M0 0h70v132H0z"/><path stroke="#2C2F2A" d="M70.5 0v132"/><rect x="10" y="14" width="34" height="6" rx="3" fill="#ECEAE3"/><rect x="8" y="32" width="54" height="14" rx="4" fill="#12302D"/><g fill="#A3A79D"><rect x="14" y="37" width="30" height="4" rx="2"/><rect x="14" y="55" width="36" height="4" rx="2"/><rect x="14" y="71" width="26" height="4" rx="2"/></g><rect x="88" y="16" width="96" height="8" rx="4" fill="#ECEAE3"/><rect x="88.5" y="38.5" width="190" height="76" rx="8" fill="#1C1E1B" stroke="#2C2F2A"/><rect x="102" y="52" width="120" height="5" rx="2.5" fill="#ECEAE3"/><rect x="102" y="65" width="150" height="4" rx="2" fill="#A3A79D"/><rect x="102" y="87" width="52" height="16" rx="5" fill="#4FC1B5"/><rect x="162" y="87" width="40" height="16" rx="5" fill="#33280F"/><rect x="169" y="93" width="26" height="4" rx="2" fill="#E5B456"/></svg></span><span class="cap"><span class="radio"></span><span><b>System</b><span class="small muted">Follows your device, now light</span></span></span></div>
+    <div class="theme" role="radio" aria-checked="false" tabindex="-1"><span class="pic"><svg viewBox="0 0 300 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path fill="#F7F5F0" d="M0 0h300v132H0z"/><path fill="#EFECE5" d="M0 0h70v132H0z"/><path stroke="#DEDAD0" d="M70.5 0v132"/><rect x="10" y="14" width="34" height="6" rx="3" fill="#1A1C19"/><rect x="8" y="32" width="54" height="14" rx="4" fill="#D8EEEA"/><g fill="#5E6259"><rect x="14" y="37" width="30" height="4" rx="2"/><rect x="14" y="55" width="36" height="4" rx="2"/><rect x="14" y="71" width="26" height="4" rx="2"/></g><rect x="88" y="16" width="96" height="8" rx="4" fill="#1A1C19"/><rect x="88.5" y="38.5" width="190" height="76" rx="8" fill="#FFFFFF" stroke="#DEDAD0"/><rect x="102" y="52" width="120" height="5" rx="2.5" fill="#1A1C19"/><rect x="102" y="65" width="150" height="4" rx="2" fill="#5E6259"/><rect x="102" y="87" width="52" height="16" rx="5" fill="#0B6E69"/><rect x="162" y="87" width="40" height="16" rx="5" fill="#F5E9CC"/><rect x="169" y="93" width="26" height="4" rx="2" fill="#8A5A00"/></svg></span><span class="cap"><span class="radio"></span><span><b>Light</b><span class="small muted">Warm paper</span></span></span></div>
+    <div class="theme" role="radio" aria-checked="false" tabindex="-1"><span class="pic"><svg viewBox="0 0 300 132" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path fill="#141513" d="M0 0h300v132H0z"/><path fill="#0E0F0D" d="M0 0h70v132H0z"/><path stroke="#2C2F2A" d="M70.5 0v132"/><rect x="10" y="14" width="34" height="6" rx="3" fill="#ECEAE3"/><rect x="8" y="32" width="54" height="14" rx="4" fill="#12302D"/><g fill="#A3A79D"><rect x="14" y="37" width="30" height="4" rx="2"/><rect x="14" y="55" width="36" height="4" rx="2"/><rect x="14" y="71" width="26" height="4" rx="2"/></g><rect x="88" y="16" width="96" height="8" rx="4" fill="#ECEAE3"/><rect x="88.5" y="38.5" width="190" height="76" rx="8" fill="#1C1E1B" stroke="#2C2F2A"/><rect x="102" y="52" width="120" height="5" rx="2.5" fill="#ECEAE3"/><rect x="102" y="65" width="150" height="4" rx="2" fill="#A3A79D"/><rect x="102" y="87" width="52" height="16" rx="5" fill="#4FC1B5"/><rect x="162" y="87" width="40" height="16" rx="5" fill="#33280F"/><rect x="169" y="93" width="26" height="4" rx="2" fill="#E5B456"/></svg></span><span class="cap"><span class="radio"></span><span><b>Dark</b><span class="small muted">For studying at night</span></span></span></div>
+  </div>
+</section>
+
 <div class="lbl" style="margin-bottom:calc(-1 * var(--space-8))">Admin</div>
 
 <section class="sec" id="users">

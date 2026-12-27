@@ -382,6 +382,14 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/*
+ * Generated visuals are drawn on light paper with colors of their own. The dark theme inverts them and turns
+ * the hues back, so white becomes about surface-raised, black about ink, and blue stays blue.
+ */
+@utility visual-night {
+  filter: invert(0.9) hue-rotate(180deg);
+}
+
 /* Horizontal chip rows and tab rows scroll sideways without a scrollbar. */
 @utility scrollbar-none {
   scrollbar-width: none;

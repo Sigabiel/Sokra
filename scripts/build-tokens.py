@@ -30,19 +30,27 @@ def main() -> None:
             )
     for section in ("spacing", "radius", "shadow", "motion"):
         for t in d[section]["tokens"]:
-            common.append(f"  --{t['name']}: {t['value']};")
+            if isinstance(t["value"], dict):
+                light.append(f"  --{t['name']}: {t['value']['light']};")
+                dark.append(f"  --{t['name']}: {t['value']['dark']};")
+            else:
+                common.append(f"  --{t['name']}: {t['value']};")
 
     css = [
         "/* Generated from tokens.json by scripts/build-tokens.py. Do not edit by hand. */",
         "",
         ":root {",
-        "  color-scheme: light;",
         *common,
+        "}",
+        "",
+        "/* data-theme sits on the root element; on any other element it themes just that part. */",
+        ":root,",
+        "[data-theme=\"light\"] {",
+        "  color-scheme: light;",
         *light,
         "}",
         "",
-        "/* Dark theme: opt-in only, until the dark mode is designed for every view. */",
-        ":root[data-theme=\"dark\"] {",
+        "[data-theme=\"dark\"] {",
         "  color-scheme: dark;",
         *dark,
         "}",

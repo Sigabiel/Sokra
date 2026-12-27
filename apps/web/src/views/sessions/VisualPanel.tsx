@@ -48,16 +48,18 @@ export function VisualFrame({ visual }: { visual: SessionVisual }) {
   return (
     <div className="relative size-full overflow-hidden rounded-md border bg-card">
       {!ready && <div aria-hidden className="absolute inset-0 shimmer" />}
-      <iframe
-        key={visual.id}
-        title={t("session.visual.frame", { title: visual.title })}
-        sandbox="allow-scripts"
-        referrerPolicy="no-referrer"
-        srcDoc={visualDocument(visual.html)}
-        onLoad={() => setLoaded(visual.id)}
-        className={cn("relative size-full", ready ? "animate-reveal" : "opacity-0")}
-        data-testid="visual-frame"
-      />
+      <div className="relative size-full dark:visual-night">
+        <iframe
+          key={visual.id}
+          title={t("session.visual.frame", { title: visual.title })}
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
+          srcDoc={visualDocument(visual.html)}
+          onLoad={() => setLoaded(visual.id)}
+          className={cn("relative size-full", ready ? "animate-reveal" : "opacity-0")}
+          data-testid="visual-frame"
+        />
+      </div>
     </div>
   );
 }

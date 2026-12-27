@@ -8,6 +8,7 @@ import {
   Globe,
   KeyRound,
   type LucideIcon,
+  Palette,
   Plug,
   RefreshCw,
   Repeat,
@@ -26,6 +27,7 @@ import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useLocaleSettings, useT } from "@/i18n/LocaleProvider.tsx";
 import { isLocale, LANGUAGE_NAMES, type MessageKey, SUPPORTED_LOCALES } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
+import { useThemePreference } from "@/lib/theme.ts";
 import { cn } from "@/lib/utils.ts";
 import { useAuthState } from "@/views/auth/AuthGate.tsx";
 import { RowGroup } from "@/views/more/MoreView.tsx";
@@ -37,6 +39,7 @@ import { Section } from "./Section.tsx";
 import { SemanticSection } from "./SemanticSection.tsx";
 import { SignInSection } from "./SignInSection.tsx";
 import { StreakSection } from "./StreakSection.tsx";
+import { ThemingSection } from "./ThemingSection.tsx";
 import { UsageSection } from "./UsageSection.tsx";
 import { UsersSection } from "./UsersSection.tsx";
 import { WebSection } from "./WebSection.tsx";
@@ -60,6 +63,7 @@ const NAV: {
   { id: "web", label: "settings.web.title", icon: Earth, group: 1 },
   { id: "streak", label: "settings.streak.title", icon: Flame, group: 2 },
   { id: "srs", label: "settings.srs.title", icon: Repeat, group: 2, later: true },
+  { id: "theming", label: "settings.theming.title", icon: Palette, group: 2 },
   { id: "language", label: "settings.language.title", icon: Globe, group: 2 },
   { id: "app", label: "settings.app.title", icon: Smartphone, group: 2 },
   { id: "sync", label: "settings.sync.title", icon: RefreshCw, group: 2, later: true },
@@ -147,6 +151,7 @@ export function SettingsView() {
   const isMobile = useIsMobile();
   const hash = useLocation({ select: (l) => l.hash });
   const { locale } = useLocaleSettings();
+  const theme = useThemePreference();
   // Phones open a section as its own page: start it at the top, not at its anchor.
   useEffect(() => {
     if (isMobile && hash) window.scrollTo(0, 0);
@@ -172,6 +177,7 @@ export function SettingsView() {
         {null}
       </Section>
     ),
+    theming: <ThemingSection />,
     language: <LanguageSection />,
     app: <AppSection />,
   };
@@ -215,6 +221,11 @@ export function SettingsView() {
                       <span className="type-small">{t("settings.nav.later")}</span>
                     ) : (
                       <>
+                        {id === "theming" && (
+                          <span className="type-small text-muted-foreground">
+                            {t(`settings.theming.${theme}`)}
+                          </span>
+                        )}
                         {id === "language" && (
                           <span className="type-small text-muted-foreground">{LANGUAGE_NAMES[locale]}</span>
                         )}

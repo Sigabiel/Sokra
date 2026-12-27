@@ -2,6 +2,7 @@ import "./demo.css";
 import { API_PREFIX } from "@sokra/shared";
 import { catalogs } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
+import { THEME_KEY } from "@/lib/theme.ts";
 import { BLOCKED_EVENT } from "./DemoBar.tsx";
 import { answer, match } from "./routes.ts";
 import { NotFound } from "./views.ts";
@@ -12,8 +13,10 @@ import { NotFound } from "./views.ts";
  * reload starts over. See docs/architecture.md (Demo).
  */
 export function installDemo() {
-  // Choices from an earlier visit are part of what a reload resets. The demo always starts in English.
-  for (const key of Object.keys(localStorage)) if (key.startsWith("sokra.")) localStorage.removeItem(key);
+  // Choices from an earlier visit are part of what a reload resets, except the theme, which is already on
+  // screen by now. The demo always starts in English.
+  for (const key of Object.keys(localStorage))
+    if (key.startsWith("sokra.") && key !== THEME_KEY) localStorage.removeItem(key);
   localStorage.setItem("sokra.locale", "en");
   document.documentElement.dataset.demo = "";
 

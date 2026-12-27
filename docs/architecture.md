@@ -430,6 +430,10 @@ Limits: push goes from the Sokra server through the browser vendor's push servic
 - The normal build does not contain the demo: `main.tsx` loads it behind `import.meta.env.MODE === "demo"`. A new API route the views read needs an entry in `routes.ts`; the type check covers the shapes, and `e2e/demo.spec.ts` opens the main views.
 - The script and slide pages are drawn by `apps/web/scripts/demo-material.mjs`. The web sources are our own texts on reserved example domains.
 
+## Theme
+
+Light, dark or like the operating system (the default), chosen under Settings › Theming and stored per device (`sokra.theme`), not synced. `apps/web/src/lib/theme.ts` sets `data-theme` on the root element, which switches the design tokens, and gives the title bar the page color; a small script in `index.html` applies the same rule before the first paint. Views need no theme code of their own as long as they use the tokens. Exceptions: PDF pages stay white paper, and generated visuals are inverted by CSS, so visuals from before dark mode work too and a switch needs no new model call.
+
 ## Internationalization (i18n)
 
 English is the source language for code, docs, mockups and interface strings. The interface is localized; learning content is not.

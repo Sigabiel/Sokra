@@ -15,10 +15,13 @@ import { DemoBar } from "@/demo/DemoBar.tsx";
 import { DEMO } from "@/demo/flag.ts";
 import { LocaleProvider } from "@/i18n/LocaleProvider.tsx";
 import { registerServiceWorker } from "@/lib/pwa.ts";
+import { startTheme } from "@/lib/theme.ts";
 import { router } from "./router.tsx";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root missing in index.html");
+
+startTheme();
 
 const queryClient = new QueryClient();
 // Spelled out instead of DEMO, so the normal build never even sees the demo.

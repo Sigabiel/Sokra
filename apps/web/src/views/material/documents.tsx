@@ -94,7 +94,7 @@ export function PageDialog({
           <img
             src={api.pageImageUrl(doc.id, page)}
             alt={t("material.page.alt", { document: doc.title, page })}
-            className="w-full rounded-md border"
+            className="w-full rounded-md border dark:brightness-90"
           />
         )}
       </DialogContent>

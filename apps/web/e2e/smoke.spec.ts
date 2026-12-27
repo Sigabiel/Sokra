@@ -528,3 +528,22 @@ test("concepts: list with relations, graph with side panel, aliases edited", asy
     .click();
   await expect(page.getByText(en["concepts.review.empty"])).toBeVisible();
 });
+
+test("the theme follows the system until it is picked in Settings", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/settings");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(html).toHaveAttribute("data-theme", "light");
+
+  const theming = page.getByRole("radiogroup", { name: en["settings.theming.title"] });
+  await theming.getByRole("radio", { name: en["settings.theming.dark"] }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(theming.getByRole("radio", { name: en["settings.theming.dark"] })).toBeChecked();
+
+  await theming.getByRole("radio", { name: en["settings.theming.system"] }).click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+});
