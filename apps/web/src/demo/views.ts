@@ -494,10 +494,10 @@ export function cardOverview(): CardOverview {
   const now = new Date();
   const today = endOfDay(now);
   const monthAgo = daysFromNow(-30);
-  const cards = loadCards((c) => c.status === "active" || c.status === "proposed");
+  const cards = loadCards((c) => c.status !== "dismissed");
   const recalls = (list: LoadedCard[]) =>
     list.flatMap((c) => c.replayed.recalls.filter((r) => r.at >= monthAgo));
-  const active = cards.filter((c) => c.row.status === "active");
+  const active = cards.filter((c) => c.row.status !== "proposed");
   const learning = active.filter(inRotation);
   const isDue = (c: LoadedCard) => c.replayed.card.due <= today;
   const isNew = (c: LoadedCard) => c.dto.schedule.phase === "new";
@@ -542,15 +542,14 @@ function facet(cards: LoadedCard[], key: (c: LoadedCard) => [string | null, stri
 
 export function cardPage(query: CardPageQuery): CardPage {
   const base = loadCards(
-    (c) =>
-      (c.status === "active" || c.status === "proposed") &&
-      (!query.moduleId || c.moduleId === query.moduleId),
+    (c) => c.status !== "dismissed" && (!query.moduleId || c.moduleId === query.moduleId),
   );
   const needle = (query.q ?? "").toLowerCase();
   const state = query.state ?? "all";
   const inState = (c: LoadedCard) => {
     if (state === "all") return true;
     if (state === "proposed") return c.row.status === "proposed";
+    if (state === "paused") return c.row.status === "suspended";
     if (c.row.status !== "active") return false;
     const { phase } = c.dto.schedule;
     return state === "learning" ? phase === "learning" || phase === "relearning" : phase === state;
@@ -568,7 +567,9 @@ export function cardPage(query: CardPageQuery): CardPage {
       if (sort === "alpha") return a.row.front.localeCompare(b.row.front);
       if (sort === "newest") return b.dto.createdAt.localeCompare(a.dto.createdAt);
       if (sort === "oldest") return a.dto.createdAt.localeCompare(b.dto.createdAt);
-      return Number(a.row.status === "proposed") - Number(b.row.status === "proposed") || byDue(a, b);
+      const rank = (c: LoadedCard) =>
+        c.row.status === "proposed" ? 2 : c.row.status === "suspended" ? 1 : 0;
+      return rank(a) - rank(b) || byDue(a, b);
     });
   const offset = Number(query.offset ?? 0);
   return {

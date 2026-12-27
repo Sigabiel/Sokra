@@ -52,8 +52,8 @@ export const MODULES: DemoModule[] = [
             id: "an-extrema",
             title: "Local extrema",
             terms: [
-              { concept: "critical-point", goal: "until_exam" },
-              { concept: "hessian", goal: "long_term", examHint: true },
+              { concept: "critical-point", goal: "until_exam", state: "not_covered" },
+              { concept: "hessian", goal: "long_term", examHint: true, state: "not_covered" },
             ],
           },
         ],
@@ -62,8 +62,8 @@ export const MODULES: DemoModule[] = [
         id: "an-implicit",
         title: "Implicit functions",
         terms: [
-          { concept: "inverse-function", goal: null },
-          { concept: "implicit-function", goal: null, examHint: true },
+          { concept: "inverse-function", goal: null, state: "not_covered" },
+          { concept: "implicit-function", goal: null, examHint: true, state: "not_covered" },
         ],
       },
     ],
@@ -115,7 +115,6 @@ export const MODULES: DemoModule[] = [
     lecturer: null,
     examIn: null,
     kind: "research",
-    unlocking: true,
     outline: [
       {
         id: "co-linux",
@@ -162,7 +161,6 @@ export const MODULES: DemoModule[] = [
     lecturer: null,
     examIn: null,
     kind: "research",
-    unlocking: true,
     outline: [],
   },
   {

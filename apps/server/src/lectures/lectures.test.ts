@@ -13,6 +13,7 @@ import type { AiContext } from "../ai/run.ts";
 import { createApp } from "../app.ts";
 import { syncDefinitionCards } from "../cards/definitions.ts";
 import { replay } from "../cards/schedule.ts";
+import { mergeConcepts } from "../concepts/store.ts";
 import { IngestQueue } from "../ingest/queue.ts";
 import { testContext } from "../test/context.ts";
 import { findPrerequisites, learnerAnswered, unlockCheck } from "./lecture.ts";
@@ -440,41 +441,124 @@ describe("lectures in a module that unlocks concepts", () => {
     expect(await lecturesToday(ctx, today)).toBe(before);
   });
 
-  it("switches unlocking for a material module: practised concepts stay in rotation", async () => {
-    const material = await json<ModuleDetail>(
-      await send("POST", "/modules", { name: "Rendering", outline: "1 Light\n- Radiance\n- Irradiance" }),
-    );
-    const [radiance, irradiance] = material.outline[0]?.terms ?? [];
-    for (const [term, name] of [
-      [radiance, "Radiance"],
-      [irradiance, "Irradiance"],
-    ] as const) {
-      const concept = await ctx.db.concept.create({
-        data: { name, shortDefinition: `${name} defined.`, lang: "en", deviceId: ctx.deviceId },
+  describe("a module from lecture material", () => {
+    let material: ModuleDetail;
+    const concepts: Record<string, { termId: string; conceptId: string }> = {};
+    const states = async () => {
+      const detail = await json<ModuleDetail>(await send("GET", `/modules/${material.id}`));
+      return Object.fromEntries(
+        detail.outline.flatMap((n) => n.terms.map((t) => [t.label, t.state] as const)),
+      );
+    };
+    const status = async (id: string) =>
+      (await ctx.db.card.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
+    const definition = async (name: string) =>
+      (await ctx.db.card.findFirstOrThrow({ where: { moduleId: material.id, front: name } })).id;
+    const proposal = async (name: string, kind: "study" | "lecture") => {
+      const session = await ctx.db.session.create({
+        data: { moduleId: material.id, kind, title: kind, deviceId: ctx.deviceId },
       });
-      await ctx.db.moduleTerm.update({
-        where: { id: term?.id },
-        data: { conceptId: concept.id, goal: "long_term" },
+      return ctx.db.card.create({
+        data: {
+          status: "proposed",
+          moduleId: material.id,
+          conceptId: concepts[name]?.conceptId,
+          sessionId: session.id,
+          front: `${name}, from a ${kind} session?`,
+          back: "Yes.",
+          lang: "en",
+          deviceId: ctx.deviceId,
+        },
       });
-    }
-    await syncDefinitionCards(ctx, material.id);
-    const practised = await ctx.db.card.findFirstOrThrow({
-      where: { moduleId: material.id, front: "Radiance" },
-    });
-    await send("POST", `/cards/${practised.id}/review`, { rating: "good" });
+    };
 
-    let detail = await json<ModuleDetail>(
-      await send("PATCH", `/modules/${material.id}`, { unlocking: true }),
-    );
-    expect(detail.unlocking).toBe(true);
-    expect(detail.outline[0]?.terms.map((t) => t.state)).toEqual(["in_rotation", "not_covered"]);
-    expect(
-      (await ctx.db.card.findFirstOrThrow({ where: { moduleId: material.id, front: "Irradiance" } })).status,
-    ).toBe("suspended");
-    detail = await json<ModuleDetail>(await send("PATCH", `/modules/${material.id}`, { unlocking: false }));
-    expect(detail.outline[0]?.terms.map((t) => t.state)).toEqual(["in_rotation", "in_rotation"]);
-    expect(
-      (await ctx.db.card.findFirstOrThrow({ where: { moduleId: material.id, front: "Irradiance" } })).status,
-    ).toBe("active");
+    beforeAll(async () => {
+      material = await json<ModuleDetail>(
+        await send("POST", "/modules", {
+          name: "Rendering",
+          outline: "1 Light\n- Radiance\n- Irradiance\n- Flux\n- Albedo",
+        }),
+      );
+      for (const term of material.outline[0]?.terms ?? []) {
+        const concept = await ctx.db.concept.create({
+          data: {
+            name: term.label,
+            shortDefinition: `${term.label} defined.`,
+            lang: "en",
+            deviceId: ctx.deviceId,
+          },
+        });
+        await ctx.db.moduleTerm.update({ where: { id: term.id }, data: { conceptId: concept.id } });
+        await send("PATCH", `/modules/terms/${term.id}`, { goal: "long_term" });
+        concepts[term.label] = { termId: term.id, conceptId: concept.id };
+      }
+    });
+
+    it("starts with every concept not covered and nothing due", async () => {
+      expect(material.unlocking).toBe(true);
+      expect(new Set(Object.values(await states()))).toEqual(new Set(["not_covered"]));
+      expect(await status(await definition("Radiance"))).toBe("suspended");
+      const page = await json<{ cards: { status: string }[] }>(
+        await send("GET", `/cards/page?moduleId=${material.id}&state=paused`),
+      );
+      expect(page.cards).toHaveLength(4);
+      const queue = await json<{ cards: unknown[] }>(
+        await send("GET", `/cards/queue?moduleId=${material.id}`),
+      );
+      expect(queue.cards).toEqual([]);
+    });
+
+    it("covers a concept by accepting a card from a study session, not from a lecture", async () => {
+      const studied = await proposal("Irradiance", "study");
+      const taught = await proposal("Flux", "lecture");
+      await send("POST", "/cards/accept", { ids: [studied.id, taught.id] });
+      expect(await states()).toMatchObject({ Irradiance: "in_rotation", Flux: "not_covered" });
+      expect(await status(studied.id)).toBe("active");
+      expect(await status(await definition("Irradiance"))).toBe("active");
+      expect(await status(taught.id)).toBe("suspended");
+    });
+
+    it("lets a card follow the state of its new concept", async () => {
+      const { id } = await json<{ id: string }>(
+        await send("POST", "/cards", {
+          moduleId: material.id,
+          conceptId: concepts.Flux?.conceptId,
+          front: "Unit of flux?",
+          back: "Watt.",
+        }),
+      );
+      expect(await status(id)).toBe("suspended");
+      await send("PATCH", `/cards/${id}`, { conceptId: concepts.Irradiance?.conceptId });
+      expect(await status(id)).toBe("active");
+      await send("POST", "/cards/bulk", {
+        action: "setConcept",
+        ids: [id],
+        conceptId: concepts.Flux?.conceptId,
+      });
+      expect(await status(id)).toBe("suspended");
+      await send("POST", "/cards/bulk", { action: "setConcept", ids: [id], conceptId: null });
+      expect(await status(id)).toBe("active");
+    });
+
+    it("switches unlocking off and on: concepts learned in Sokra stay in rotation", async () => {
+      await send("PATCH", `/modules/${material.id}`, { unlocking: false });
+      expect(new Set(Object.values(await states()))).toEqual(new Set(["in_rotation"]));
+      const reviewed = await definition("Radiance");
+      expect(await status(reviewed)).toBe("active");
+      await send("POST", `/cards/${reviewed}/review`, { rating: "good" });
+      await send("PATCH", `/modules/${material.id}`, { unlocking: true });
+      expect(await states()).toEqual({
+        Radiance: "in_rotation",
+        Irradiance: "in_rotation",
+        Flux: "not_covered",
+        Albedo: "not_covered",
+      });
+      expect(await status(await definition("Flux"))).toBe("suspended");
+    });
+
+    it("gives merged concepts one state", async () => {
+      await mergeConcepts(ctx, concepts.Radiance?.conceptId ?? "", concepts.Albedo?.conceptId ?? "", "this");
+      expect(await states()).toMatchObject({ Radiance: "in_rotation", Albedo: "in_rotation" });
+    });
   });
 });

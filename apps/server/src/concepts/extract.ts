@@ -267,7 +267,6 @@ export class ConceptExtractor {
       }
       const rejectedKeys = new Set(rejected.map(key));
       let position = Math.max(0, ...live.map((t) => t.position));
-      const initialState = await initialTermState(db, moduleId);
 
       for (const p of parsed.concepts) {
         if (rejectedKeys.has(key(p.name))) continue;
@@ -350,7 +349,7 @@ export class ConceptExtractor {
               goal: null,
               suggested: true,
               examHint: Boolean(p.examRelevant),
-              state: initialState,
+              state: await initialTermState(db, moduleId, conceptId),
               position: ++position,
               deviceId,
             },

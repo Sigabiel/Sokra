@@ -64,6 +64,7 @@ export async function seedExample({ db, deviceId }: DataContext) {
       semester: "Winter 2026/27",
       lecturer: "Prof. Kessler",
       examDate: new Date("2027-02-18T00:00:00Z"),
+      unlocking: true,
       deviceId,
     },
   });
@@ -121,6 +122,8 @@ export async function seedExample({ db, deviceId }: DataContext) {
             label: term.label,
             goal: term.goal,
             conceptId: term.concept === "gradient" ? gradientId : null,
+            // The gradient was covered already; the other concepts wait for a lecture.
+            state: term.concept ? "in_rotation" : "not_covered",
             position: j + 1,
             deviceId,
           },
