@@ -146,4 +146,64 @@ describe("applyMigrations", () => {
     expect(db.prepare("SELECT moduleId FROM Session").get()).toEqual({ moduleId: "m" });
     db.close();
   });
+
+  it("switches unlocking on for material modules and keeps what was learned in rotation", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sokra-unlocking-"));
+    const before = join(dir, "before");
+    mkdirSync(before);
+    for (const name of readdirSync(MIGRATIONS).filter((n) => /^\d/.test(n) && n < "20261227100000"))
+      cpSync(join(MIGRATIONS, name), join(before, name), { recursive: true });
+    const file = join(dir, "test.db");
+    applyMigrations(file, before);
+    const db = new Database(file);
+    const now = Date.now();
+    db.exec(`
+      INSERT INTO "Module" (id, name, kind, unlocking, updatedAt, deviceId) VALUES
+        ('m', 'Uni', 'material', false, ${now}, 'd'), ('r', 'Research, all at once', 'research', false, ${now}, 'd');
+      INSERT INTO "ModuleOutlineNode" (id, moduleId, position, title, updatedAt, deviceId) VALUES
+        ('n', 'm', 1, 'N', ${now}, 'd'), ('rn', 'r', 1, 'N', ${now}, 'd');
+      INSERT INTO "Session" (id, moduleId, title, updatedAt, deviceId) VALUES ('s', 'm', 'S', ${now}, 'd');
+    `);
+    const add = (id: string, node: string, module: string, state: string, session: string | null) => {
+      db.prepare(
+        `INSERT INTO "Concept" (id, name, lang, updatedAt, deviceId) VALUES (?, ?, 'en', ${now}, 'd')`,
+      ).run(id, id);
+      db.prepare(
+        `INSERT INTO "ModuleTerm" (id, outlineNodeId, label, conceptId, state, position, updatedAt, deviceId) VALUES (?, ?, ?, ?, ?, 1, ${now}, 'd')`,
+      ).run(id, node, id, id, state);
+      db.prepare(
+        `INSERT INTO "Card" (id, moduleId, conceptId, sessionId, status, front, back, lang, updatedAt, deviceId) VALUES (?, ?, ?, ?, ?, 'f', 'b', 'en', ${now}, 'd')`,
+      ).run(id, module, id, session, state === "known" ? "suspended" : "active");
+    };
+    add("new", "n", "m", "in_rotation", null);
+    add("reviewed", "n", "m", "in_rotation", null);
+    add("studied", "n", "m", "in_rotation", "s");
+    add("known", "n", "m", "known", null);
+    add("research", "rn", "r", "in_rotation", null);
+    db.exec(`
+      INSERT INTO "ReviewEvent" (id, cardId, rating, deviceId) VALUES ('e', 'reviewed', 'good', 'd');
+      INSERT INTO "Card" (id, moduleId, front, back, lang, updatedAt, deviceId) VALUES ('free', 'm', 'f', 'b', 'en', ${now}, 'd');
+    `);
+    db.close();
+    expect(applyMigrations(file, MIGRATIONS)).toContain("20261227100000_material_unlocking");
+    const after = new Database(file, { readonly: true });
+    const pairs = (sql: string) => Object.fromEntries(after.prepare(sql).raw().all() as [string, unknown][]);
+    expect(pairs('SELECT id, state FROM "ModuleTerm"')).toEqual({
+      new: "not_covered",
+      reviewed: "in_rotation",
+      studied: "in_rotation",
+      known: "known",
+      research: "in_rotation",
+    });
+    expect(pairs('SELECT id, status FROM "Card"')).toEqual({
+      new: "suspended",
+      reviewed: "active",
+      studied: "active",
+      known: "suspended",
+      research: "active",
+      free: "active",
+    });
+    expect(pairs('SELECT id, unlocking FROM "Module"')).toEqual({ m: 1, r: 0 });
+    after.close();
+  });
 });

@@ -15,7 +15,7 @@ import type { AiContext } from "../ai/run.ts";
 import { NothingToPropose, proposeCards, UnreadableAnswer } from "../cards/propose.ts";
 import { endOfDay, preview } from "../cards/schedule.ts";
 import { inRotation, type LoadedCard, loadCard, loadCards, overview, retireExpired } from "../cards/store.ts";
-import { reconcileCards } from "../lectures/states.ts";
+import { coverFromSessions, settleCards } from "../lectures/states.ts";
 import { agentLanguage } from "../settings/store.ts";
 
 const LIVE = { deletedAt: null } as const;
@@ -82,6 +82,8 @@ function matchesState(card: LoadedCard, state: (typeof CARD_FILTER_STATES)[numbe
       return true;
     case "proposed":
       return status === "proposed";
+    case "paused":
+      return status === "suspended";
     case "retired":
       return status === "active" && Boolean(retiredAt);
     case "learning":
@@ -100,8 +102,9 @@ function compare(sort: (typeof CARD_SORTS)[number]) {
     if (sort === "alpha") return a.dto.front.localeCompare(b.dto.front);
     if (sort === "newest") return b.dto.createdAt.localeCompare(a.dto.createdAt);
     if (sort === "oldest") return a.dto.createdAt.localeCompare(b.dto.createdAt);
-    // Due first; proposals and retired cards have no due date that matters, so they go last.
-    const rank = (c: LoadedCard) => (c.dto.status === "proposed" ? 2 : c.dto.retiredAt ? 1 : 0);
+    // Due first; paused, retired and proposed cards have no due date that matters, so they go last.
+    const rank = (c: LoadedCard) =>
+      c.dto.status === "proposed" ? 3 : c.dto.retiredAt ? 2 : c.dto.status === "suspended" ? 1 : 0;
     return (
       rank(a) - rank(b) ||
       a.replayed.card.due.getTime() - b.replayed.card.due.getTime() ||
@@ -135,22 +138,16 @@ function queueRank(card: CardDto): number {
 export function cardRoutes(ctx: AiContext) {
   const { db, deviceId } = ctx;
 
-  /**
-   * Cards of a concept that is not in the rotation of a module that unlocks concepts stay
-   * suspended, also when they are accepted or written by hand; unlocking activates them.
-   */
-  async function followTermStates(ids: string[]) {
-    const rows = await db.card.findMany({
-      where: { id: { in: ids }, conceptId: { not: null }, module: { unlocking: true } },
-      select: { moduleId: true, conceptId: true },
+  /** Accepts proposals; what their concept's state means for them: see lectures/states.ts. */
+  async function accept(ids: string[]) {
+    const proposed = await db.card.findMany({
+      where: { id: { in: ids }, status: "proposed", ...LIVE },
+      select: { id: true },
     });
-    const seen = new Set<string>();
-    for (const row of rows) {
-      const key = `${row.moduleId}:${row.conceptId}`;
-      if (!row.moduleId || !row.conceptId || seen.has(key)) continue;
-      seen.add(key);
-      await reconcileCards(ctx, row.moduleId, row.conceptId);
-    }
+    const accepted = proposed.map((p) => p.id);
+    await db.card.updateMany({ where: { id: { in: accepted } }, data: { status: "active", deviceId } });
+    await coverFromSessions(ctx, accepted);
+    await settleCards(ctx, accepted);
   }
 
   async function card(id: string) {
@@ -191,7 +188,7 @@ export function cardRoutes(ctx: AiContext) {
         const query = pageQuery.parse(c.req.query());
         await retireExpired(ctx);
         const base = await loadCards(ctx, {
-          status: { in: ["proposed", "active"] },
+          status: { in: ["proposed", "active", "suspended"] },
           ...(query.moduleId ? { moduleId: query.moduleId } : {}),
         });
         const concepts = new Map<string, { id: string; name: string; count: number }>();
@@ -238,18 +235,14 @@ export function cardRoutes(ctx: AiContext) {
         const where = { id: { in: body.ids }, ...LIVE };
         switch (body.action) {
           case "accept":
-            await db.card.updateMany({
-              where: { ...where, status: "proposed" },
-              data: { status: "active", deviceId },
-            });
-            await followTermStates(body.ids);
+            await accept(body.ids);
             break;
           case "delete":
             await db.card.updateMany({ where, data: { deletedAt: new Date(), deviceId } });
             break;
           case "resetSchedule":
             await db.card.updateMany({
-              where: { ...where, status: "active" },
+              where: { ...where, status: { in: ["active", "suspended"] } },
               data: { scheduleResetAt: new Date(), deviceId },
             });
             break;
@@ -266,6 +259,10 @@ export function cardRoutes(ctx: AiContext) {
                 },
               });
             }
+            await settleCards(
+              ctx,
+              rows.map((row) => row.id),
+            );
             break;
           }
           case "moveModule": {
@@ -282,6 +279,10 @@ export function cardRoutes(ctx: AiContext) {
                 },
               });
             }
+            await settleCards(
+              ctx,
+              rows.map((row) => row.id),
+            );
             break;
           }
         }
@@ -327,11 +328,7 @@ export function cardRoutes(ctx: AiContext) {
     .post("/accept", async (c) => {
       try {
         const { ids } = acceptInput.parse(await c.req.json());
-        await db.card.updateMany({
-          where: { id: { in: ids }, status: "proposed", ...LIVE },
-          data: { status: "active", deviceId },
-        });
-        await followTermStates(ids);
+        await accept(ids);
         return c.body(null, 204);
       } catch (error) {
         return fail(c, error);
@@ -356,7 +353,7 @@ export function cardRoutes(ctx: AiContext) {
             deviceId,
           },
         });
-        await followTermStates([created.id]);
+        await settleCards(ctx, [created.id]);
         return c.json<CardDto>((await card(created.id)).dto, 201);
       } catch (error) {
         return fail(c, error);
@@ -378,6 +375,7 @@ export function cardRoutes(ctx: AiContext) {
             deviceId,
           },
         });
+        if (conceptId !== current.row.conceptId) await settleCards(ctx, [current.row.id]);
         return c.json<CardDto>((await card(current.row.id)).dto);
       } catch (error) {
         return fail(c, error);
@@ -386,8 +384,11 @@ export function cardRoutes(ctx: AiContext) {
     .post("/:id/accept", async (c) => {
       try {
         const current = await card(c.req.param("id"));
-        await db.card.update({ where: { id: current.row.id }, data: { status: "active", deviceId } });
-        await followTermStates([current.row.id]);
+        if (current.row.status === "proposed") await accept([current.row.id]);
+        else {
+          await db.card.update({ where: { id: current.row.id }, data: { status: "active", deviceId } });
+          await settleCards(ctx, [current.row.id]);
+        }
         return c.json<CardDto>((await card(current.row.id)).dto);
       } catch (error) {
         return fail(c, error);

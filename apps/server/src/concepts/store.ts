@@ -12,6 +12,7 @@ import { dedupeDefinitionCards, refreshDefinitionCards } from "../cards/definiti
 import { endOfDay, retention } from "../cards/schedule.ts";
 import { inRotation, loadCards } from "../cards/store.ts";
 import type { DataContext } from "../db.ts";
+import { alignStates } from "../lectures/states.ts";
 
 const LIVE = { deletedAt: null } as const;
 const DAY = 24 * 3600 * 1000;
@@ -407,6 +408,7 @@ export async function mergeConcepts(
     await tx.card.updateMany({ where: { conceptId: otherId }, data: { conceptId: keepId, deviceId } });
     // Both may have had a definition card in a module: keep one, showing the merged name.
     await dedupeDefinitionCards(tx, deviceId, keepId, now);
+    await alignStates({ db: tx, deviceId }, keepId);
     const merged = { name, shortDefinition: keep.shortDefinition || other.shortDefinition };
     for (const before of [keep, other]) await refreshDefinitionCards(tx, deviceId, keepId, before, merged);
 

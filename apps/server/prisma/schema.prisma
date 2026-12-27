@@ -35,7 +35,7 @@ model Module {
   goal      String?
   depth     ResearchDepth?
   /// Concepts join the review rotation one by one, once a lecture covered them (see ModuleTerm.state).
-  /// On for research modules; material modules can switch it on in the module settings.
+  /// The app creates every module with it on; it can be switched off in the module settings.
   unlocking Boolean @default(false)
 
   createdAt DateTime  @default(now())

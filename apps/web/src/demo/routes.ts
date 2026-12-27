@@ -89,10 +89,15 @@ function setGoal(term: TermRow, goal: LearningGoal | null) {
   syncTermCards(term);
 }
 
-/** Accepted cards of a concept that no lecture covered yet stay suspended, as on the server. */
+/**
+ * As on the server: a card from a study session covers its concept; other accepted cards of a concept
+ * not covered yet stay suspended.
+ */
 function acceptCard(card: CardRow) {
   if (card.status !== "proposed") return;
   const term = db.terms.find((t) => t.moduleId === card.moduleId && t.conceptId === card.conceptId);
+  const studied = db.sessions.find((s) => s.id === card.sessionId)?.kind === "study";
+  if (studied && term?.state === "not_covered") setState(term, "in_rotation");
   card.status = term && term.state !== "in_rotation" ? "suspended" : "active";
   card.createdAt = new Date();
 }
@@ -215,7 +220,11 @@ const ROUTES: [route: string, handler: Handler][] = [
         module.unlocking = unlocking;
         for (const t of db.terms.filter((x) => x.moduleId === module.id)) {
           const reviewed = db.cards.some(
-            (x) => x.moduleId === module.id && x.conceptId === t.conceptId && x.reviews.length > 0,
+            (x) =>
+              x.moduleId === module.id &&
+              x.conceptId === t.conceptId &&
+              (x.reviews.length > 0 ||
+                (x.status === "active" && db.sessions.find((s) => s.id === x.sessionId)?.kind === "study")),
           );
           if (unlocking && t.state === "in_rotation" && !reviewed) setState(t, "not_covered");
           if (!unlocking && t.state === "not_covered") setState(t, "in_rotation");

@@ -581,7 +581,16 @@ export interface CardUpdate {
 }
 
 /** Filter of the card list: proposals, a learning phase, or retired until-exam cards. */
-export const CARD_FILTER_STATES = ["all", "proposed", "new", "learning", "review", "retired"] as const;
+/** "paused": kept but not scheduled, since the concept is not covered yet or known (status suspended). */
+export const CARD_FILTER_STATES = [
+  "all",
+  "proposed",
+  "new",
+  "learning",
+  "review",
+  "paused",
+  "retired",
+] as const;
 export type CardFilterState = (typeof CARD_FILTER_STATES)[number];
 
 export const CARD_SORTS = ["due", "newest", "oldest", "alpha"] as const;

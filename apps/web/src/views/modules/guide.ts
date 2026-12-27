@@ -16,6 +16,8 @@ export interface GuideState {
   done: Record<GuideStepId, boolean>;
   /** The first step not done; null once the learner has reviewed cards of a set-up module. */
   current: GuideStepId | null;
+  /** The module unlocks concepts and nothing is due: learning starts with a lecture, not a review. */
+  lectureFirst: boolean;
   counts: {
     chapters: number;
     documents: number;
@@ -54,5 +56,6 @@ export function guideState({ module, documents, extraction, cards }: GuideInput)
     learn: cards.reviewed > 0,
   };
   const current = GUIDE_STEPS.find((step) => !done[step]) ?? null;
-  return { done, current, counts };
+  const lectureFirst = module.unlocking && module.nextChapterId !== null && cards.due === 0;
+  return { done, current, lectureFirst, counts };
 }
