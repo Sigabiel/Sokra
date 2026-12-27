@@ -208,7 +208,11 @@ function buildCards(terms: TermRow[], concepts: DemoConcept[]): CardRow[] {
   const questions = CARDS.map(
     (c, i): CardRow => ({
       id: `card-${i + 1}`,
-      status: c.proposed ? "proposed" : "active",
+      status: c.proposed
+        ? "proposed"
+        : terms.some((t) => t.moduleId === c.module && t.conceptId === c.concept && t.state !== "in_rotation")
+          ? "suspended"
+          : "active",
       kind: "question",
       front: c.front,
       back: c.back,
@@ -240,7 +244,7 @@ function introducedDaysAgo(card: CardRow, index: number, session: SessionRow | u
 
 /** Plays the past month: every day all due cards are reviewed, except on the missed day. */
 function playHistory(cards: CardRow[], sessions: SessionRow[]): void {
-  const rand = random(11);
+  const rand = random(59);
   const rate = (): Rating => {
     const r = rand();
     return r < 0.09 ? "again" : r < 0.24 ? "hard" : r < 0.86 ? "good" : "easy";
@@ -326,7 +330,7 @@ function build() {
         examDate: m.examIn === null ? null : dayKey(daysFromNow(m.examIn)),
         archivedAt: m.archived ? daysFromNow(-120).toISOString() : null,
         kind: m.kind,
-        unlocking: m.unlocking ?? false,
+        unlocking: m.unlocking ?? true,
       }),
     ),
     nodes,

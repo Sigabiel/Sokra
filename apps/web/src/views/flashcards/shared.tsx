@@ -37,13 +37,19 @@ export function ConceptChip({ name }: { name: string }) {
   );
 }
 
-/** Proposal, new, learning or reviewed: where a card stands, as a small label. */
+/** Proposal, paused, new, learning or reviewed: where a card stands, as a small label. */
 export function CardStateBadge({ card }: { card: CardDto }) {
   const t = useT();
   if (card.status === "proposed")
     return (
       <Badge variant="outline" className="border-concept/40 text-concept">
         {t("cards.state.proposed")}
+      </Badge>
+    );
+  if (card.status === "suspended")
+    return (
+      <Badge variant="outline" className="border-dashed text-muted-foreground" title={t("cards.pausedNote")}>
+        {t("cards.state.paused")}
       </Badge>
     );
   if (card.retiredAt) return <Badge variant="outline">{t("cards.state.retired")}</Badge>;

@@ -66,7 +66,8 @@ beforeAll(async () => {
     });
     await ctx.db.moduleTerm.update({
       where: { id: term.id },
-      data: { conceptId: concept.id, goal: goals[i] ?? null },
+      // Covered already, so the cards here are scheduled (states are tested in lectures.test.ts).
+      data: { conceptId: concept.id, goal: goals[i] ?? null, state: "in_rotation" },
     });
   }
   const session = await json<SessionDetail>(await send("POST", "/sessions", { moduleId }));

@@ -133,7 +133,8 @@ export async function retireExpired(ctx: DataContext, now = new Date()): Promise
 /** Due counts, open proposals and retention, overall and per module. */
 export async function overview(ctx: DataContext, now = new Date()): Promise<CardOverview> {
   await retireExpired(ctx, now);
-  const cards = await loadCards(ctx, { status: { in: ["active", "proposed"] } });
+  // Suspended cards count for what was reviewed (their concept may have left the rotation), never as due.
+  const cards = await loadCards(ctx, { status: { in: ["active", "suspended", "proposed"] } });
   const modules = await ctx.db.module.findMany({
     where: { ...LIVE, archivedAt: null },
     orderBy: { createdAt: "asc" },

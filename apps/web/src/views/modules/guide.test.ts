@@ -99,6 +99,17 @@ describe("guideState", () => {
     expect(guideState({ ...input, cards: { total: 1, reviewed: 1, due: 0 } }).current).toBeNull();
   });
 
+  it("starts with a lecture when no concept is covered yet, with a review once cards are due", () => {
+    const module = {
+      ...moduleWith([term({ conceptId: "a", goal: "long_term", state: "not_covered" })]),
+      unlocking: true,
+      nextChapterId: "n",
+    };
+    const input = { module, documents: [doc("ready")], extraction: idle };
+    expect(guideState({ ...input, cards: noCards })).toMatchObject({ current: "learn", lectureFirst: true });
+    expect(guideState({ ...input, cards: { total: 1, reviewed: 0, due: 1 } }).lectureFirst).toBe(false);
+  });
+
   it("does not count reference-only concepts as learning", () => {
     const onlyReference = moduleWith([term({ conceptId: "a", goal: "reference" })]);
     const state = guideState({

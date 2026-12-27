@@ -375,13 +375,14 @@ export function moduleRoutes(
   /** Appends parsed outline nodes (and their terms) under `parentId`. */
   async function insertOutline(moduleId: string, parsed: ParsedNode[], parentId: string | null) {
     let position = await nextPosition({ moduleId, parentId });
+    const state = await initialTermState(db, moduleId);
     for (const node of parsed) {
       const created = await db.moduleOutlineNode.create({
         data: { moduleId, parentId, title: node.title.slice(0, 200), position: position++, deviceId },
       });
       for (const [i, label] of node.terms.entries()) {
         await db.moduleTerm.create({
-          data: { outlineNodeId: created.id, label: label.slice(0, 200), position: i + 1, deviceId },
+          data: { outlineNodeId: created.id, label: label.slice(0, 200), state, position: i + 1, deviceId },
         });
       }
       await insertOutline(moduleId, node.children, created.id);
@@ -470,6 +471,8 @@ export function moduleRoutes(
               semester: body.semester ?? null,
               lecturer: body.lecturer ?? null,
               examDate: fromDay(body.examDate) ?? null,
+              // Like research modules: a concept's cards wait until it was covered (Module settings).
+              unlocking: true,
               deviceId,
             },
           });

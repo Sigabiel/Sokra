@@ -255,7 +255,6 @@ function ModuleContent({ module, review }: { module: ModuleDetail; review: boole
           </Button>
         </header>
       )}
-      {module.unlocking && !empty && <ModuleLectures module={module} />}
       {/* The guide walks through material and concept extraction; research did both already. */}
       {module.kind !== "research" && (
         <ModuleGuide
@@ -272,6 +271,8 @@ function ModuleContent({ module, review }: { module: ModuleDetail; review: boole
           }}
         />
       )}
+      {/* Lectures teach what the learner chose to learn, so there is nothing to show before that. */}
+      {module.unlocking && module.progress.total > 0 && <ModuleLectures module={module} />}
       {!isMobile && tabs}
       <TabsContent value="structure" id="module-outline" className="scroll-mt-4">
         {empty ? (

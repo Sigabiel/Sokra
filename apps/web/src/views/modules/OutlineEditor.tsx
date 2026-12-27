@@ -405,6 +405,8 @@ function TermRow({
   const [source, setSource] = useState<ModuleTermDto["sources"][number] | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const isMobile = useIsMobile();
+  /** Only concepts to learn have cards that can wait or be in rotation. */
+  const counted = term.goal === "long_term" || term.goal === "until_exam";
   const rowMenu = {
     first,
     last,
@@ -443,6 +445,15 @@ function TermRow({
                 {t("outline.learned")}
               </Badge>
             )}
+            {unlocking && term.state === "not_covered" && counted && (
+              <Badge
+                variant="outline"
+                className="border-dashed text-muted-foreground"
+                title={t("outline.notCoveredNote")}
+              >
+                {t("outline.notCovered")}
+              </Badge>
+            )}
             {term.state === "known" && (
               <Badge variant="secondary" title={t("outline.knownNote")}>
                 {t("outline.known")}
@@ -474,7 +485,7 @@ function TermRow({
         />
       )}
       {unlocking && term.lapsing && <RepeatButton moduleId={moduleId} term={term} />}
-      {unlocking && term.goal !== "reference" && term.goal !== null && (
+      {unlocking && counted && (
         <RotationSwitch moduleId={moduleId} termId={term.id} label={term.label} state={term.state} />
       )}
       <GoalPicker

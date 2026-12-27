@@ -1,13 +1,14 @@
 import type { ModuleDetail } from "@sokra/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Check, LoaderCircle, Sparkles, X } from "lucide-react";
+import { Check, LoaderCircle, Play, Sparkles, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import type { MessageKey } from "@/i18n/locales.ts";
 import { api } from "@/lib/api.ts";
 import { cn } from "@/lib/utils.ts";
+import { useStartLecture } from "@/views/lectures/parts.tsx";
 import { useDocuments } from "@/views/material/documents.tsx";
 import { GUIDE_STEPS, type GuideState, type GuideStepId, guideState } from "./guide.ts";
 import { useExtraction } from "./useExtraction.ts";
@@ -261,6 +262,8 @@ function StepBody({
         </>
       );
     case "learn":
+      // Concepts not covered yet have no cards to review: the first lecture comes first.
+      if (state.lectureFirst) return <LectureStep module={module} />;
       return (
         <>
           {text("guide.learn.body", { count: c.learning })}
@@ -279,4 +282,36 @@ function StepBody({
         </>
       );
   }
+}
+
+function LectureStep({ module }: { module: ModuleDetail }) {
+  const t = useT();
+  const start = useStartLecture(module.id);
+  const next = module.chapters.find((c) => c.id === module.nextChapterId);
+  const count = module.progress.total - module.progress.inRotation - module.progress.known;
+  return (
+    <>
+      <p className="max-w-prose type-small text-muted-foreground">
+        {t("guide.learn.bodyLecture", { count })}
+      </p>
+      {next && (
+        <div className="flex flex-wrap items-center gap-2">
+          {module.continueLectureId ? (
+            <Button asChild>
+              <Link to="/sessions/$sessionId" params={{ sessionId: module.continueLectureId }}>
+                <Play aria-hidden />
+                {t("module.lectures.continue", { chapter: next.title })}
+              </Link>
+            </Button>
+          ) : (
+            <Button disabled={start.isPending} onClick={() => start.mutate({ outlineNodeId: next.id })}>
+              <Play aria-hidden />
+              {t("module.lectures.start", { chapter: next.title })}
+            </Button>
+          )}
+          {start.isError && <span className="type-small text-rate-again">{t("module.saveError")}</span>}
+        </div>
+      )}
+    </>
+  );
 }
