@@ -41,7 +41,14 @@ Sokra is a local learning app: you talk or type with an AI about study material,
 | `ember` | An unlit flame (no active streak) and locked milestones | Disabled controls |
 | `chart-1` … `chart-3` | Categorical series in charts, in this fixed order, always with a legend (validated for color vision deficiency) | Anything that is not a chart series |
 
-Light is the only active theme for now. Dark values exist in `tokens.json` but only apply with `data-theme="dark"` on the root element; mockups do not follow the operating system’s dark mode until dark mode is designed for every view.
+### Dark mode
+
+Every token has a light and a dark value; `data-theme="dark"` on the root element switches all of them, and on any other element it themes just that part (the pictures in Settings). The learner picks System, Light or Dark under Settings › Theming; System is the default. Mockups stay light unless the attribute is set; the “Switch theme” button in `docs/mockups/index.html` shows them all in dark. `docs/mockups/DarkMode.html` compares the palettes the dark theme was chosen from.
+
+- Depth comes from lightness, not shadow: `surface-sunken` is the darkest, `surface-raised` the lightest surface.
+- Never write a hex value or `white` into a view: a color without a token is wrong in one of the two themes.
+- Source pages (PDF) stay white paper, slightly dimmed, with the light marker color. Generated visuals are drawn light and inverted by the app (`visual-night` in `app.css`), hues kept.
+- After a change to a token, `apps/web/src/lib/theme.test.ts` checks the contrast of text and borders in both themes.
 
 At most one filled `accent` area per view. The rating colors also differ in lightness and always appear with text (“Again”, “Hard”, “Good”, “Easy”).
 

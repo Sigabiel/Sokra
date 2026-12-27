@@ -85,7 +85,8 @@ function PageFlip({ source, rects }: { source: SourceView; rects: Rect[] }) {
   if (!shown) return <div className="mx-auto aspect-[4/3] w-full max-w-3xl rounded-md shimmer bg-card" />;
   const current = shown.key === key;
   return (
-    <div className="mx-auto grid w-full max-w-3xl">
+    // Pages are white paper in both themes, so the marker keeps its light color; at night the paper dims a little.
+    <div data-theme="light" className="mx-auto grid w-full max-w-3xl dark:brightness-90">
       {leaving && (
         <img
           key={`leave-${leaving.key}`}

@@ -11,6 +11,14 @@
     <meta name="theme-color" content="#141513" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-title" content="Sokra" />
     <title>Sokra</title>
+    <!-- Sets the theme before the first paint, so a dark app never flashes light. Same rule as src/lib/theme.ts. -->
+    <script>
+      try {
+        const stored = localStorage.getItem("sokra.theme");
+        const dark = stored ? stored === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

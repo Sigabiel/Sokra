@@ -12,7 +12,8 @@
   header { padding: var(--space-8) var(--space-8) var(--space-4); display: flex; align-items: baseline; gap: var(--space-4); flex-wrap: wrap; }
   h1 { font: var(--text-display); margin: 0; }
   header p { margin: 0; color: var(--ink-muted); }
-  header a { color: var(--accent); }
+  header a, .theme { color: var(--accent); }
+  .theme { font: inherit; padding: 0; border: 0; background: none; text-decoration: underline; cursor: pointer; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: var(--space-8); padding: var(--space-4) var(--space-8) var(--space-12); }
   .board { display: flex; flex-direction: column; gap: var(--space-2); text-decoration: none; color: inherit; }
   .board span { font: var(--text-heading); }
@@ -25,7 +26,7 @@
 <body>
 <header>
   <h1>Views</h1>
-  <p>Click to open a view at full size. The views link to each other. · <a href="flow.html">UI-Flow</a> · <a href="../design-system/index.html">Design system</a></p>
+  <p>Click to open a view at full size. The views link to each other. · <a href="flow.html">UI-Flow</a> · <a href="../design-system/index.html">Design system</a> · <button class="theme" type="button">Switch theme</button></p>
 </header>
 <main class="grid">
   <a class="board" href="Main.html"><span>Learning Hub</span><div class="frame" style="--h:1120px"><iframe src="Main.html" title="Learning Hub" loading="lazy" tabindex="-1"></iframe></div><small>Main.html</small></a>
@@ -41,9 +42,21 @@
   <a class="board" href="KonzepteGraph.html"><span>Concept graph</span><div class="frame" style="--h:960px"><iframe src="KonzepteGraph.html" title="Concept graph" loading="lazy" tabindex="-1"></iframe></div><small>KonzepteGraph.html</small></a>
   <a class="board" href="KonzepteReview.html"><span>Concept matches</span><div class="frame" style="--h:960px"><iframe src="KonzepteReview.html" title="Concept matches" loading="lazy" tabindex="-1"></iframe></div><small>KonzepteReview.html</small></a>
   <a class="board" href="Material.html"><span>Raw material</span><div class="frame" style="--h:960px"><iframe src="Material.html" title="Raw material" loading="lazy" tabindex="-1"></iframe></div><small>Material.html</small></a>
-  <a class="board" href="Settings.html"><span>Settings</span><div class="frame" style="--h:3780px"><iframe src="Settings.html" title="Settings" loading="lazy" tabindex="-1"></iframe></div><small>Settings.html</small></a>
+  <a class="board" href="Settings.html"><span>Settings</span><div class="frame" style="--h:4080px"><iframe src="Settings.html" title="Settings" loading="lazy" tabindex="-1"></iframe></div><small>Settings.html</small></a>
   <a class="board" href="Login.html"><span>Sign in</span><div class="frame" style="--h:960px"><iframe src="Login.html" title="Sign in" loading="lazy" tabindex="-1"></iframe></div><small>Login.html</small></a>
+  <a class="board" href="DarkMode.html"><span>Dark mode palettes</span><div class="frame" style="--h:1440px;height:300px"><iframe src="DarkMode.html" title="Dark mode palettes" loading="lazy" tabindex="-1"></iframe></div><small>DarkMode.html · the views in four dark palettes</small></a>
   <a class="board" href="Mobile.html"><span>Mobile</span><div class="frame" style="--h:5600px;--s:.3;height:300px"><iframe src="Mobile.html" title="Mobile" loading="lazy" tabindex="-1"></iframe></div><small>Mobile.html · every view below 768 px</small></a>
 </main>
+<script>
+  // Switch the theme here and in every preview; previews that load later pick it up too.
+  const root = document.documentElement;
+  const paint = (f) => { try { f.contentDocument.documentElement.dataset.theme = root.dataset.theme || "light"; f.contentDocument.documentElement.style.colorScheme = root.dataset.theme || "light"; } catch {} };
+  const frames = [...document.querySelectorAll('iframe:not([src="DarkMode.html"])')];
+  for (const f of frames) f.addEventListener("load", () => paint(f));
+  document.querySelector(".theme").addEventListener("click", () => {
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    frames.forEach(paint);
+  });
+</script>
 </body>
 </html>
