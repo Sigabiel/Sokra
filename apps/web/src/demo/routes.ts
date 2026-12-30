@@ -23,6 +23,7 @@ import type {
   UnlockDecision,
   UsageRange,
 } from "@sokra/shared";
+import { reviewCardDto } from "../../../server/src/cards/schedule.ts";
 import highlights from "./material/highlights.json";
 import { researchPlan, researchRun, researchRuns, researchSeen } from "./research.ts";
 import { modelOptions, PROVIDERS, settings, usage } from "./settings.ts";
@@ -465,7 +466,8 @@ const ROUTES: [route: string, handler: Handler][] = [
     (c) => {
       const card = findCard(first(c));
       card.reviews.push({ rating: body<ReviewInput>(c).rating, reviewedAt: new Date() });
-      return loadCard(card).dto;
+      const rated = loadCard(card);
+      return reviewCardDto(rated.dto, rated.replayed.card, new Date());
     },
   ],
   ["GET /streak", () => streak(settings.streak.dailyGoal)],

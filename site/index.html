@@ -451,7 +451,7 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--ink)
     </div>
     <div class="deck rv" style="--d:.1s" id="deck" tabindex="0" aria-label="Flashcard deck. Space flips, 1 to 4 rates.">
       <div class="rate" id="rate">
-        <button data-r="0" style="--c:var(--again)"><kbd>1</kbd>Again<small>1 min</small></button>
+        <button data-r="0" style="--c:var(--again)"><kbd>1</kbd>Forgot<small>1 min</small></button>
         <button data-r="1" style="--c:var(--hard)"><kbd>2</kbd>Hard<small>2 days</small></button>
         <button data-r="2" style="--c:var(--good)"><kbd>3</kbd>Good<small>5 days</small></button>
         <button data-r="3" style="--c:var(--easy)"><kbd>4</kbd>Easy<small>12 days</small></button>
@@ -487,7 +487,7 @@ footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--ink)
               <div class="mside mf"><i>Metric</i><p>Which three properties make d a metric?</p></div>
               <div class="mside mb"><i>Metric</i><p>d(x, y) ≥ 0 with equality only for x = y, symmetry, and the triangle inequality.</p></div>
             </div>
-            <div class="mrate" id="mrate"><span style="--c:var(--again)">Again</span><span style="--c:var(--hard)">Hard</span><span style="--c:var(--good)">Good</span><span style="--c:var(--easy)">Easy</span></div>
+            <div class="mrate" id="mrate"><span style="--c:var(--again)">Forgot</span><span style="--c:var(--hard)">Hard</span><span style="--c:var(--good)">Good</span><span style="--c:var(--easy)">Easy</span></div>
           </div>
         </div>
       </div>
@@ -755,7 +755,7 @@ const cards=[
   {c:'Eigenvalue',m:'Linear Algebra I',q:'What is an eigenvalue of a linear map A?',a:'A scalar λ with Av = λv for some vector v ≠ 0. Equivalently, det(A − λI) = 0.'},
   {c:'Chain rule',m:'Analysis II',q:'State the chain rule for f ∘ g in several variables.',a:'D(f ∘ g)(x) = Df(g(x)) · Dg(x). The Jacobians multiply.'}
 ];
-const deck=$('#deck'),rate=$('#rate'),toast=$('#toast'),labels=['1 min','2 days','5 days','12 days'],names=['Again','Hard','Good','Easy'];
+const deck=$('#deck'),rate=$('#rate'),toast=$('#toast'),labels=['1 min','2 days','5 days','12 days'],names=['Forgot','Hard','Good','Easy'];
 let ci=0,done=0,els=[];
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mk=(d,i)=>{const e=document.createElement('div');e.className='card';e.innerHTML=`<div class="side front"><div class="meta"><i>${esc(d.c)}</i><span>${esc(d.m)}</span></div><p class="q">${esc(d.q)}</p><p class="hint">Click or press Space to show the answer</p></div><div class="side back"><div class="meta"><i>${esc(d.c)}</i><span>Answer</span></div><p class="a">${esc(d.a)}</p><p class="hint">Rate it with 1 to 4</p></div>`;

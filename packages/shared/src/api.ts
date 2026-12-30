@@ -638,15 +638,19 @@ export interface CardProposalResult {
 
 /** A card to quiz, with what each rating would do. */
 export interface ReviewCard extends CardDto {
-  /** When the card would be due again after each rating. */
+  /** When the card would be due again after each rating, if rated at `nextFrom`. */
   next: Record<Rating, string>;
+  /** When `next` was computed for: now, or the due time of a card that is not due yet. */
+  nextFrom: string;
+  /** Milliseconds until the card is due, 0 if it is. Relative, so the clocks need not agree. */
+  dueInMs: number;
 }
 
 export interface ReviewQueue {
   /** Due cards, oldest due first, new cards after reviews. */
   cards: ReviewCard[];
-  /** Cards that come due later today (learning steps), for "come back at". */
-  laterToday: number;
+  /** Cards that come due later today (mostly learning steps), next one first. */
+  later: ReviewCard[];
 }
 
 export interface ReviewInput {

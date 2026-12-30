@@ -4,6 +4,7 @@ import type {
   CardPage,
   CardProposalResult,
   ModuleDetail,
+  ReviewCard,
   ReviewQueue,
   SessionDetail,
 } from "@sokra/shared";
@@ -215,6 +216,24 @@ describe("review", () => {
     expect(queue.cards.map((c) => c.id)).not.toContain(cardId);
     expect((await json<CardOverview>(await send("GET", "/cards/overview"))).reviewsToday).toBe(1);
     expect((await send("POST", `/cards/${cardId}/review`, { rating: "great" })).status).toBe(400);
+  });
+
+  it("says when a card in a learning step comes back, and what each rating does then", async () => {
+    const added = await json<CardDto>(await send("POST", "/cards", { moduleId, front: "Q", back: "A" }));
+    const rated = await json<ReviewCard>(
+      await send("POST", `/cards/${added.id}/review`, { rating: "again" }),
+    );
+    expect(rated.schedule.phase).toBe("learning");
+    expect(rated.dueInMs).toBeGreaterThan(50_000);
+    expect(rated.dueInMs).toBeLessThanOrEqual(60_000);
+    expect(rated.nextFrom).toBe(rated.schedule.due);
+    expect(new Date(rated.next.again).getTime() - new Date(rated.nextFrom).getTime()).toBe(60_000);
+    const queue = await json<ReviewQueue>(await send("GET", `/cards/queue?moduleId=${moduleId}`));
+    expect(queue.cards.map((c) => c.id)).not.toContain(added.id);
+    // Not within the last minute of the day, when it comes due tomorrow.
+    if (new Date(rated.schedule.due).getDate() === new Date().getDate())
+      expect(queue.later.map((c) => c.id)).toContain(added.id);
+    await send("DELETE", `/cards/${added.id}`);
   });
 
   it("retires until-exam cards after the exam and brings them back when the date moves", async () => {

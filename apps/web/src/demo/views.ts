@@ -26,7 +26,13 @@ import type {
   SourceView,
   TermSource,
 } from "@sokra/shared";
-import { endOfDay, newCard, preview, projectReviews, retention } from "../../../server/src/cards/schedule.ts";
+import {
+  endOfDay,
+  newCard,
+  projectReviews,
+  retention,
+  reviewCardDto,
+} from "../../../server/src/cards/schedule.ts";
 import type { DemoContext, DemoDocument, DemoSection } from "./data/types.ts";
 import {
   conceptCards,
@@ -481,12 +487,13 @@ export function reviewQueue(moduleId: string | null): ReviewQueue {
   );
   // Learning steps later today are not due yet; spaced reviews count for the whole day.
   const waiting = (c: LoadedCard) => phaseRank(c) === 0 && c.replayed.card.due > now;
+  const dto = (c: LoadedCard) => reviewCardDto(c.dto, c.replayed.card, now);
   return {
     cards: cards
       .filter((c) => !waiting(c))
       .sort((a, b) => phaseRank(a) - phaseRank(b) || byDue(a, b))
-      .map((c) => ({ ...c.dto, next: preview(c.replayed.card, now) })),
-    laterToday: cards.filter(waiting).length,
+      .map(dto),
+    later: cards.filter(waiting).sort(byDue).map(dto),
   };
 }
 

@@ -13,7 +13,7 @@ import { z } from "zod";
 import { ProviderError } from "../ai/providers.ts";
 import type { AiContext } from "../ai/run.ts";
 import { NothingToPropose, proposeCards, UnreadableAnswer } from "../cards/propose.ts";
-import { endOfDay, preview } from "../cards/schedule.ts";
+import { endOfDay, reviewCardDto } from "../cards/schedule.ts";
 import { inRotation, type LoadedCard, loadCard, loadCards, overview, retireExpired } from "../cards/store.ts";
 import { coverFromSessions, settleCards } from "../lectures/states.ts";
 import { agentLanguage } from "../settings/store.ts";
@@ -307,12 +307,13 @@ export function cardRoutes(ctx: AiContext) {
             a.replayed.card.due.getTime() - b.replayed.card.due.getTime() ||
             a.dto.createdAt.localeCompare(b.dto.createdAt),
         );
-      const later = cards.filter(
-        (card) => card.replayed.card.due > now && card.replayed.card.due <= endOfDay(now),
-      );
+      const later = cards
+        .filter((card) => card.replayed.card.due > now && card.replayed.card.due <= endOfDay(now))
+        .sort((a, b) => a.replayed.card.due.getTime() - b.replayed.card.due.getTime());
+      const dto = (card: LoadedCard) => reviewCardDto(card.dto, card.replayed.card, now);
       return c.json<ReviewQueue>({
-        cards: due.map<ReviewCard>((card) => ({ ...card.dto, next: preview(card.replayed.card, now) })),
-        laterToday: later.length,
+        cards: due.map(dto),
+        later: later.map(dto),
       });
     })
     .post("/propose", async (c) => {
@@ -426,7 +427,8 @@ export function cardRoutes(ctx: AiContext) {
             deviceId,
           },
         });
-        return c.json<CardDto>((await card(current.row.id)).dto);
+        const rated = await card(current.row.id);
+        return c.json<ReviewCard>(reviewCardDto(rated.dto, rated.replayed.card, new Date()));
       } catch (error) {
         return fail(c, error);
       }

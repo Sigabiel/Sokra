@@ -15,6 +15,7 @@ import { api } from "@/lib/api.ts";
 import { staggerIndex } from "@/lib/motion.ts";
 import { burst, celebrationsOn } from "@/lib/particles.ts";
 import { cn } from "@/lib/utils.ts";
+import { advance, nextDueAt, type ReviewRun, startRun } from "./reviewRun.ts";
 import { ConceptChip, formatInterval, RATING_STYLE } from "./shared.tsx";
 
 /** Classic review without AI: show the front, reveal the back, rate with FSRS. */
@@ -22,8 +23,7 @@ export function ReviewView() {
   const t = useT();
   const { moduleId } = useSearch({ from: "/flashcards/review" });
   const queryClient = useQueryClient();
-  const [cards, setCards] = useState<ReviewCard[] | null>(null);
-  const [index, setIndex] = useState(0);
+  const [run, setRun] = useState<ReviewRun | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [done, setDone] = useState(0);
   const shownAt = useRef(Date.now());
@@ -38,22 +38,25 @@ export function ReviewView() {
     queryKey: ["cards", "queue", moduleId ?? null],
     queryFn: () => api.reviewQueue(moduleId),
     staleTime: Number.POSITIVE_INFINITY,
+    // Reopening the review takes a new queue, not the one from before the last ratings.
+    gcTime: 0,
     refetchOnWindowFocus: false,
   });
 
-  // The queue is taken once; learning steps that come due during the review are fetched at the end.
+  // The queue is fetched once; from then on the run keeps the order and brings back cards that
+  // come due again during the review.
   useEffect(() => {
-    if (queue.data && cards === null) setCards(queue.data.cards);
-  }, [queue.data, cards]);
+    if (queue.data && run === null) setRun(startRun(queue.data, Date.now()));
+  }, [queue.data, run]);
 
-  const card = cards?.[index];
+  const card = run?.due[0];
   const review = useMutation({
     mutationFn: (v: { card: ReviewCard; rating: Rating; durationMs: number }) =>
       api.reviewCard(v.card.id, { rating: v.rating, durationMs: v.durationMs }),
-    onSuccess: () => {
+    onSuccess: (rated) => {
       setDone((d) => d + 1);
       setRevealed(false);
-      setIndex((i) => i + 1);
+      setRun((r) => r && advance(r, rated, Date.now()));
       shownAt.current = Date.now();
       void queryClient.invalidateQueries({ queryKey: ["cards", "overview"] });
       // Not awaited: the next card must take keys and clicks while the streak is checked.
@@ -130,19 +133,25 @@ export function ReviewView() {
 
   const again = async () => {
     const next = await queue.refetch();
-    setCards(next.data?.cards ?? []);
-    setIndex(0);
+    if (next.data) setRun(startRun(next.data, Date.now()));
     setRevealed(false);
     shownAt.current = Date.now();
   };
 
-  const total = cards?.length ?? 0;
-  const finished = cards !== null && !card;
+  const left = run?.due.length ?? 0;
+  // Grows when a card comes back: each time it is shown counts.
+  const total = done + left;
+  const finished = run !== null && !card;
+  const comesDueAt = run && finished ? nextDueAt(run) : null;
   const { refetch } = queue;
-  // At the end, look again: cards rated "again" may be due by now, others later today.
+  // At the end, look again: other cards may be due by now, and once more when the next one comes due.
   useEffect(() => {
-    if (finished) void refetch();
-  }, [finished, refetch]);
+    if (!finished) return;
+    void refetch();
+    if (comesDueAt === null) return;
+    const timer = window.setTimeout(() => void refetch(), Math.max(0, comesDueAt - Date.now()) + 500);
+    return () => window.clearTimeout(timer);
+  }, [finished, comesDueAt, refetch]);
   const scope = card?.moduleName ?? (moduleId ? null : t("review.allModules"));
 
   return (
@@ -154,12 +163,12 @@ export function ReviewView() {
           {scope && <span className="text-muted-foreground max-md:hidden">· {scope}</span>}
           {card && !moment && (
             <span className="text-muted-foreground max-md:hidden">
-              · {t("review.progress", { current: index + 1, total })}
+              · {t("review.progress", { current: done + 1, total })}
             </span>
           )}
           {card && !moment && (
             <span className="type-small text-muted-foreground tabular-nums md:hidden">
-              {index + 1} / {total}
+              {done + 1} / {total}
             </span>
           )}
           <span className="flex-1 max-md:hidden" />
@@ -173,7 +182,7 @@ export function ReviewView() {
         <div className="h-1 overflow-hidden rounded-full bg-muted max-md:flex-1" aria-hidden>
           <div
             className="relative h-full overflow-hidden rounded-full bg-primary transition-all"
-            style={{ width: `${total ? (index / total) * 100 : 0}%` }}
+            style={{ width: `${total ? (done / total) * 100 : 0}%` }}
           >
             {animate && done > 0 && (
               <span
@@ -192,7 +201,7 @@ export function ReviewView() {
           moment={moment}
           reviewed={done}
           minutes={Math.max(1, Math.round((Date.now() - startedAt.current) / 60000))}
-          left={total - index}
+          left={left}
           animate={animate}
           onContinue={() => setMoment(null)}
         />
@@ -212,7 +221,7 @@ export function ReviewView() {
         <Finished
           reviewed={done}
           dueNow={queue.isFetching ? 0 : (queue.data?.cards.length ?? 0)}
-          laterToday={queue.data?.laterToday ?? 0}
+          laterToday={queue.data?.later.length ?? 0}
           onAgain={again}
           checking={queue.isFetching}
         />
@@ -316,7 +325,7 @@ function RatingButtons({
 }) {
   const t = useT();
   const intl = useIntl();
-  const now = new Date();
+  const from = new Date(card.nextFrom);
   return (
     <fieldset className="grid grid-cols-4 gap-2" aria-label={t("review.rate")}>
       {RATINGS.map((rating, i) => (
@@ -332,7 +341,7 @@ function RatingButtons({
           <span className={cn("font-semibold", RATING_STYLE[rating])}>{t(`cards.rating.${rating}`)}</span>
           <span className="type-small text-muted-foreground">
             <span className="max-md:hidden">{i + 1} · </span>
-            {formatInterval(intl, now, card.next[rating])}
+            {formatInterval(intl, from, card.next[rating])}
           </span>
         </button>
       ))}
