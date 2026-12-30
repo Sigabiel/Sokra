@@ -463,6 +463,21 @@ Sokra has accounts from the start, even when only one person uses it on their la
 - **One workspace per user:** every user has a folder `users/<id>/` with their own learning database, blobs, page images, vectors, settings and API keys. There are no global provider keys: each user configures their own providers, models and budget. Request handling picks the user's workspace once (`apps/server/src/app.ts`), and every route below works inside it unchanged, so one user's data can never show up in another's queries. Moving a user's progress to another Sokra later means moving that folder. The shared parts are only the embedding model in memory, the price list and the device ID.
 - Data from before workspaces (Sokra 0.1, one database in the data folder) moves into the local user's folder on first start.
 
+## Progress statistics (proposed)
+
+Mockup: `docs/mockups/Progress.html` (`?s=mobile`, `?range=7|30|365`). A view of its own shows what the learner did and what stuck, for a range and optionally one module; the hub gets a “Last 7 days” card that links to it. Nothing new has to be recorded: every number is counted from data the app already keeps, so past months show up as well.
+
+| Number | Counted from |
+| --- | --- |
+| New concepts | Concepts whose `ModuleTerm.unlockedAt` falls in the range. Terms in rotation without that date count from their first review. |
+| Concepts repeated | Distinct concepts with at least one `ReviewEvent` in the range |
+| Concepts learned | Concepts whose last card reached 21 days in the range, by replaying the review log (`LEARNED_DAYS`) |
+| Cards reviewed, remembered | `ReviewEvent` rows; remembered is every rating except “Forgot” |
+| Learning time | Cards: `ReviewEvent.durationMs`. Lectures and sessions: time between messages, a pause of more than 5 minutes counts as 5. |
+| What stuck | Per lecture, the concepts unlocked while it ran: learned, remembered last time, forgot last time, not repeated yet |
+
+The learning calendar counts lectures, sessions and cards together. The streak stays on flashcards only.
+
 ## Data model and sync preparation
 
 Sync comes later. These rules cost nothing today and make it easy then.

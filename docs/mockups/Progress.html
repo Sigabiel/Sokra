@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="../design-system/logo/favicon.svg" type="image/svg+xml">
+<title>Progress · what you learned and what stuck</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../design-system/tokens.css">
+<!--
+  Progress: statistics on lectures, concepts and cards. States: ?s=mobile shows the phone version.
+  Range, module filter, tooltips, tables and the calendar work. Every number is counted from one
+  sample log (LECTURES and the schedule simulated below), the way the app would count it from
+  Session, ModuleTerm.unlockedAt and ReviewEvent.
+-->
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--ink);font:var(--text-body)}
+a{color:var(--accent)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nav{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;line-height:20px}
+.nav:hover{background:color-mix(in srgb,var(--ink) 7%,var(--surface-sunken))}
+.nav.on{background:var(--accent-soft);font-weight:600}
+.lbl{font:var(--text-label);color:var(--ink-muted);letter-spacing:.02em;text-transform:uppercase}
+.muted{color:var(--ink-muted)}.small{font:var(--text-small)}
+.app{display:flex;min-height:1500px}
+main{flex:1;min-width:0;padding:32px 40px 48px;display:flex;flex-direction:column;gap:24px}
+h1{margin:0;font:var(--text-title)}
+h2{margin:0;font:var(--text-heading)}
+.panel{background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-md);padding:16px 20px;min-width:0}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.filters{display:flex;gap:12px;align-items:center}
+.seg{display:inline-flex;background:var(--surface-sunken);border-radius:var(--radius-md);padding:3px;gap:3px}
+.seg button{border:0;background:none;padding:5px 12px;border-radius:7px;font-size:14px;line-height:20px;font-weight:500;color:var(--ink-muted);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--surface-raised);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+select{font:inherit;font-size:14px;height:36px;padding:0 10px;border-radius:var(--radius-md);border:1px solid var(--line-strong);background:var(--surface-raised);color:var(--ink)}
+
+/* Recap: one sentence, then the numbers behind it in one ruled row */
+.recap{padding:0}
+.recap .say{padding:24px 24px 20px;font:600 28px/36px var(--font-sans);margin:0;text-wrap:balance;max-width:860px}
+.recap .say+p{margin:-12px 24px 20px;color:var(--ink-muted)}
+.nums{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);margin:0}
+.nums>div{padding:14px 16px 16px 24px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:2px;min-width:0}
+.nums>div:first-child{border-left:0}
+.nums dt{font:var(--text-small);color:var(--ink-muted)}
+.nums dd{margin:0;font:600 26px/32px var(--font-sans)}
+.nums dd+dd{font:var(--text-small);color:var(--ink-muted)}
+
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:2px}
+.link{border:0;background:none;padding:0;color:var(--accent);font:var(--text-small);cursor:pointer}
+.link:hover{text-decoration:underline}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font:var(--text-small);color:var(--ink-muted);min-height:18px;margin:0 0 8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;flex:none}
+.plot{position:relative}
+.plot svg{display:block;width:100%;height:auto;overflow:visible}
+.plot text{font:11px/1 var(--font-sans);fill:var(--ink-muted);font-variant-numeric:tabular-nums}
+.plot .hit{fill:transparent;outline:none}
+.plot g.b:hover rect:not(.hit),.plot g.b:focus-visible rect:not(.hit){filter:brightness(.88)}
+.tip{position:fixed;z-index:10;pointer-events:none;background:var(--surface-raised);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:var(--text-small);min-width:150px;box-shadow:var(--shadow-card)}
+.tip div{display:flex;justify-content:space-between;gap:16px}
+.tip b{font-weight:600;font-variant-numeric:tabular-nums}
+.tip span{color:var(--ink-muted);display:inline-flex;align-items:center;gap:6px}
+.tip i{width:10px;height:3px;border-radius:2px}
+.tbl{max-height:236px;overflow:auto}
+.tbl table{width:100%;border-collapse:collapse;font:var(--text-small);font-variant-numeric:tabular-nums}
+.tbl th{font-weight:400;color:var(--ink-muted);text-align:right;padding:4px 0;position:sticky;top:0;background:var(--surface-raised)}
+.tbl td{text-align:right;padding:4px 0;border-top:1px solid var(--line)}
+.tbl :is(th,td):first-child{text-align:left}
+
+/* Learning calendar */
+.cal{display:grid;grid-template-columns:minmax(0,1fr) 316px;padding:0}
+.cal>div{padding:16px 20px}
+.cal .day{border-left:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:14px repeat(7,1fr);gap:2px;margin:8px 0 10px}
+.heat .m{font:11px/12px var(--font-sans);color:var(--ink-muted);white-space:nowrap;width:0}
+.heat .w{font:11px/12px var(--font-sans);color:var(--ink-muted);padding-right:6px;align-self:center}
+.c{border:0;padding:0;aspect-ratio:1;border-radius:3px;background:var(--surface-sunken);cursor:pointer;min-width:0;width:100%}
+.c.l1{background:color-mix(in srgb,var(--accent) 28%,var(--surface-raised))}
+.c.l2{background:color-mix(in srgb,var(--accent) 50%,var(--surface-raised))}
+.c.l3{background:color-mix(in srgb,var(--accent) 82%,var(--surface-raised))}
+.c.l4{background:var(--accent)}
+.c:hover{outline:1px solid var(--ink-muted)}
+.c[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
+.key{display:flex;gap:4px;align-items:center;font:var(--text-small);color:var(--ink-muted)}
+.key .c{width:12px;flex:none;cursor:default;outline:0}
+.ev{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ev li{padding:10px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.ev b{font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font:var(--text-small);font-weight:500;padding:2px 8px;border-radius:var(--radius-sm);background:var(--concept-soft);color:var(--concept)}
+
+/* Lectures and what stuck: one square per concept */
+.lec{list-style:none;margin:4px 0 0;padding:0}
+.lec li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:10px 0;border-top:1px solid var(--line);align-items:center}
+.lec .t{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lec .s{display:flex;gap:4px;justify-content:flex-end}
+.lec .r{text-align:right}
+.q{width:16px;height:16px;border-radius:4px;flex:none;display:inline-flex;align-items:center;justify-content:center}
+.q.learned{background:var(--concept)}
+.q.kept{background:color-mix(in srgb,var(--concept) 38%,var(--surface-raised))}
+.q.forgot{border:2px solid var(--rate-again)}
+.q.todo{border:1.5px dashed var(--line-strong)}
+.legend .q{width:12px;height:12px;border-radius:3px}
+
+/* Phones */
+.stage{padding:32px;background:var(--surface-sunken);min-height:100vh}
+.stage h1{margin-bottom:4px}
+.phones{display:flex;gap:40px;flex-wrap:wrap;margin-top:24px}
+figure{margin:0;width:412px}figcaption{font:var(--text-small);color:var(--ink-muted);margin-top:12px;padding:0 11px}
+figcaption b{display:block;color:var(--ink);font-weight:600}
+.phone{position:relative;width:390px;height:844px;margin:11px;border-radius:48px;overflow:hidden;background:var(--surface);box-shadow:0 0 0 10px var(--ink),0 0 0 11px var(--line-strong);display:flex;flex-direction:column}
+.bar{flex:0 0 99px;padding:47px 8px 0;display:flex;align-items:center;font:var(--text-heading)}
+.bar svg{width:44px;height:22px}
+.body{flex:1;overflow:hidden auto;scrollbar-width:none;padding:0 16px 32px;display:flex;flex-direction:column;gap:16px}
+.phone .seg{display:flex}.phone .seg button{flex:1;min-height:38px}
+.phone .panel{padding:14px 16px}
+.phone .recap{padding:0}
+.phone .say{font:600 22px/28px var(--font-sans);padding:16px 16px 14px}
+.phone .recap .say+p{display:none}
+.phone .nums{grid-template-columns:1fr 1fr}
+.phone .nums>div{padding:10px 16px 12px;border-left:0;border-top:1px solid var(--line)}
+.phone .nums>div:nth-child(-n+2){border-top:0}
+.phone .nums>div:nth-child(even){border-left:1px solid var(--line)}
+.phone .nums>div:last-child:nth-child(odd){grid-column:1/-1}
+.month{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0 12px;text-align:center;font:var(--text-label);color:var(--ink-muted)}
+.month .c{color:var(--ink);font:var(--text-small);border-radius:8px}
+.month .c:is(.l3,.l4){color:var(--on-accent)}
+.phone .day{display:flex;flex-direction:column;gap:8px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<nav aria-label="Main navigation" style="flex:0 0 232px;box-sizing:border-box;padding:20px 12px;border-right:1px solid var(--line);background:var(--surface-sunken);display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:10px;padding:0 10px 16px"><span style="display:flex;color:var(--accent)"><svg width="36" height="17" viewBox="0 0 48 22.7" fill="none" aria-hidden="true"><path d="M4.70 2.00C4.57 2.05 4.19 2.10 3.95 2.28C3.71 2.47 3.47 2.76 3.26 3.12C3.05 3.48 2.85 3.94 2.69 4.45C2.52 4.97 2.38 5.57 2.27 6.21C2.16 6.84 2.08 7.55 2.04 8.27C2.00 9.00 1.99 9.77 2.02 10.53C2.05 11.29 2.12 12.08 2.23 12.83C2.33 13.59 2.48 14.35 2.65 15.05C2.83 15.75 3.05 16.44 3.29 17.04C3.53 17.65 3.81 18.22 4.11 18.69C4.40 19.17 4.73 19.58 5.07 19.90C5.40 20.21 5.77 20.45 6.13 20.58C6.49 20.72 6.87 20.76 7.24 20.71C7.61 20.66 7.98 20.51 8.34 20.27C8.70 20.04 9.06 19.70 9.40 19.30C9.73 18.89 10.05 18.39 10.34 17.84C10.64 17.29 10.91 16.65 11.15 15.99C11.39 15.32 11.60 14.59 11.78 13.85C11.96 13.12 12.11 12.33 12.22 11.57C12.33 10.81 12.41 10.02 12.45 9.28C12.50 8.53 12.51 7.79 12.49 7.11C12.47 6.43 12.42 5.77 12.35 5.20C12.27 4.63 12.17 4.10 12.05 3.66C11.94 3.23 11.80 2.86 11.65 2.59C11.51 2.33 11.34 2.14 11.19 2.06C11.03 1.97 10.86 1.98 10.71 2.09C10.56 2.19 10.40 2.39 10.27 2.68C10.14 2.96 10.02 3.34 9.92 3.79C9.83 4.24 9.75 4.78 9.71 5.37C9.67 5.96 9.66 6.62 9.68 7.31C9.70 8.00 9.75 8.75 9.85 9.50C9.94 10.24 10.07 11.03 10.23 11.80C10.40 12.56 10.61 13.34 10.85 14.07C11.09 14.80 11.37 15.53 11.68 16.18C11.99 16.83 12.33 17.46 12.70 18.00C13.07 18.54 13.47 19.02 13.88 19.41C14.30 19.80 14.74 20.12 15.19 20.34C15.64 20.56 16.11 20.69 16.57 20.73C17.03 20.76 17.51 20.70 17.97 20.54C18.43 20.39 18.89 20.13 19.33 19.80C19.77 19.47 20.21 19.04 20.62 18.55C21.02 18.06 21.42 17.48 21.78 16.86C22.14 16.25 22.47 15.55 22.77 14.84C23.07 14.13 23.35 13.37 23.58 12.61C23.82 11.86 24.02 11.06 24.19 10.31C24.36 9.55 24.50 8.78 24.60 8.06C24.71 7.35 24.78 6.65 24.82 6.02C24.87 5.40 24.88 4.81 24.88 4.30C24.87 3.80 24.84 3.36 24.80 3.01C24.77 2.67 24.70 2.40 24.64 2.23C24.59 2.06 24.51 1.98 24.45 2.00C24.39 2.02 24.32 2.14 24.27 2.34C24.22 2.55 24.18 2.85 24.16 3.23C24.14 3.61 24.14 4.08 24.17 4.61C24.20 5.14 24.25 5.75 24.33 6.40C24.42 7.04 24.54 7.76 24.69 8.49C24.85 9.21 25.03 9.99 25.26 10.75C25.49 11.51 25.76 12.31 26.06 13.06C26.36 13.81 26.70 14.56 27.08 15.26C27.45 15.95 27.86 16.63 28.30 17.22C28.74 17.82 29.21 18.37 29.70 18.83C30.19 19.29 30.71 19.69 31.24 19.99C31.77 20.29 32.32 20.50 32.88 20.62C33.43 20.74 34.00 20.77 34.56 20.70C35.11 20.63 35.68 20.46 36.23 20.20C36.77 19.95 37.32 19.60 37.84 19.17C38.36 18.75 38.87 18.24 39.34 17.67C39.82 17.11 40.28 16.46 40.70 15.79C41.12 15.12 41.52 14.38 41.88 13.64C42.24 12.90 42.57 12.11 42.87 11.35C43.16 10.58 43.42 9.80 43.65 9.06C43.88 8.32 44.07 7.58 44.24 6.91C44.40 6.24 44.53 5.59 44.65 5.03C44.76 4.47 44.84 3.96 44.91 3.54C44.98 3.12 45.03 2.77 45.07 2.52C45.11 2.27 45.14 2.10 45.17 2.04C45.20 1.97 45.22 2.00 45.26 2.12C45.30 2.24 45.33 2.46 45.39 2.76C45.46 3.06 45.53 3.46 45.63 3.93C45.73 4.39 45.94 5.28 46.00 5.54" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span style="font-weight:600;font-size:16px">Sokra</span></div>
+<a class="nav" href="Main.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Learning Hub</span></a><a class="nav" href="Modules.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg><span>Modules</span></a><a class="nav" href="Session.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Sessions</span></a><a class="nav" href="Quiz.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg><span>Flashcards</span></a><a class="nav" href="Konzepte.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.3 7l7.4.6M7.2 8.2l2 7.4M16.6 10l-5 6.3"/></svg><span>Concepts</span></a><a class="nav" href="Material.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Raw material</span></a><a class="nav on" href="Progress.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M7 16v-4M12 16V6M17 16V9"/></svg><span>Progress</span></a>
+<div class="lbl" style="padding:20px 10px 6px">Modules · due</div>
+<a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:var(--concept)"></span><span style="flex:1">Analysis II</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-muted)">18</span></a><a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:var(--concept)"></span><span style="flex:1">Machine Learning</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-muted)">21</span></a><a class="nav" href="Module.html"><span style="width:8px;height:8px;border-radius:2px;background:var(--concept)"></span><span style="flex:1">Linear Algebra</span><span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-muted)">3</span></a>
+
+<div style="flex:1"></div>
+<a class="nav" href="Settings.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
+<div style="padding:10px;border-top:1px solid var(--line);margin-top:8px;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:18px">
+<span style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:var(--rate-good)"></span>Gemini Live connected</span>
+<span style="color:var(--ink-muted)">Local · nothing synced</span>
+</div>
+</nav>
+<main id="root"></main>
+</div>
+<script>if(new URLSearchParams(location.search).get("s")==="mobile"){document.getElementById("app").outerHTML='<div class="stage"><h1>Progress on a phone</h1><span class="muted">Below 768 px</span><div id="root"></div></div>'}</script>
+<script>
+// ---------- Sample log ----------
+const DAY=864e5, TODAY=new Date(2026,11,30), N=365;
+const at=i=>new Date(TODAY.getFullYear(),TODAY.getMonth(),TODAY.getDate()-i); // i = days ago
+let seed=71; const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296};
+// days ago, module, chapter, minutes, concepts
+const LECTURES=[
+[1,"Machine Learning","Backpropagation",47,"Computational graph|Chain rule through layers|Local gradient|Vanishing gradient"],
+[3,"Analysis II","Lagrange multipliers",38,"Constraint|Lagrange function|Multiplier as sensitivity"],
+[9,"Linear Algebra","Singular value decomposition",52,"Singular value|Left and right singular vectors|Low-rank approximation|Pseudoinverse"],
+[11,"Analysis II","Extrema in several variables",41,"Critical point|Hessian matrix|Definiteness|Saddle point"],
+[14,"Machine Learning","Gradient descent",56,"Learning rate|Batch and stochastic gradient|Momentum|Convergence|Loss surface"],
+[17,"Analysis II","Multivariable chain rule",34,"Jacobian matrix|Total derivative|Composition of maps"],
+[20,"Linear Algebra","Eigenvalues and diagonalization",49,"Eigenvector|Characteristic polynomial|Diagonalizable matrix|Spectral theorem"],
+[23,"Machine Learning","Logistic regression",44,"Sigmoid|Cross-entropy|Decision boundary"],
+[27,"Analysis II","Gradient",36,"Gradient|Directional derivative|Level set|Tangent plane"],
+[33,"Machine Learning","Regularization",39,"Overfitting|L2 penalty|Early stopping"],
+[37,"Linear Algebra","Determinants",31,"Determinant|Laplace expansion|Volume and orientation"],
+[41,"Analysis II","Partial derivatives",40,"Partial derivative|Schwarz's theorem|Differentiability"],
+[46,"Machine Learning","Linear regression",45,"Least squares|Normal equations|Residual|Design matrix"],
+[52,"Linear Algebra","Linear maps",42,"Kernel|Image|Rank–nullity theorem|Change of basis"],
+[58,"Analysis II","Metric spaces",37,"Metric|Open set|Compactness"],
+[64,"Machine Learning","What learning means",29,"Training and test error|Generalization|Hypothesis class"],
+[71,"Linear Algebra","Vector spaces",35,"Subspace|Linear independence|Basis and dimension"],
+[78,"Analysis II","Continuity in several variables",33,"Path limits|Uniform continuity"],
+[168,"Analysis I","Power series",44,"Radius of convergence|Term-by-term derivative|Analytic function"],
+[176,"Analysis I","Taylor series",48,"Taylor polynomial|Lagrange remainder|Smooth function"],
+[188,"Analysis I","Integration",51,"Riemann sum|Fundamental theorem|Substitution|Integration by parts"],
+[201,"Analysis I","Derivatives",39,"Difference quotient|Mean value theorem|L'Hôpital's rule"],
+[215,"Analysis I","Continuity",35,"Epsilon–delta|Intermediate value theorem|Extreme value theorem"],
+[229,"Analysis I","Series",42,"Absolute convergence|Ratio test|Geometric series"],
+[241,"Analysis I","Sequences",37,"Cauchy sequence|Monotone convergence|Subsequence"],
+].map(([ago,module,title,min,c])=>({ago,module,title,min,concepts:c.split("|").map(name=>({name,module,ago,events:[]}))}));
+const MODULES=["Analysis II","Machine Learning","Linear Algebra","Analysis I"];
+const off=new Set([5,6,7,12,26,34,48,49,61,75]); // days nothing was opened
+for(let i=84;i<160;i++) if(rnd()<.62) off.add(i); // summer
+for(let i=250;i<N;i++) off.add(i);
+const days=Array.from({length:N},()=>({lectures:[],sessions:[],reviews:[]}));
+for(const l of LECTURES){days[l.ago].lectures.push(l);off.delete(l.ago)}
+[[2,"Analysis II",22],[4,"Machine Learning",18],[8,"Analysis II",27],[13,"Linear Algebra",31],[16,"Machine Learning",24],[19,"Analysis II",15],[22,"Linear Algebra",26],[29,"Machine Learning",33],[36,"Analysis II",21],[44,"Linear Algebra",28],[55,"Machine Learning",19],[67,"Analysis II",25],[74,"Linear Algebra",17],[170,"Analysis I",40],[181,"Analysis I",35],[195,"Analysis I",22],[222,"Analysis I",30]].forEach(([i,module,min])=>{days[i].sessions.push({module,min});off.delete(i)});
+// Every concept has three to six cards; each is repeated at growing intervals until today.
+for(const l of LECTURES) for(const c of l.concepts){
+  const n=3+Math.floor(rnd()*3), when=[];
+  for(let k=0;k<n;k++){
+    let i=l.ago-(rnd()<.6?0:1), step=0, done=null, gap=[2,8,32,90,200];
+    while(i>=0){
+      let d=i; while(d>0&&off.has(d)) d--; if(off.has(d)) break;
+      const forgot=step>0&&rnd()<.1, ms=6e3+rnd()*17e3;
+      days[d].reviews.push({c,forgot,hard:!forgot&&rnd()<.16,ms}); c.events.push({d,forgot});
+      if(forgot){step=1;i=d-1;done=null}else{i=d-Math.max(1,Math.round(gap[step]*(.75+rnd()*.5)));step=Math.min(4,step+1);if(step>=3&&done===null)done=d}
+    }
+    when.push(done);
+  }
+  c.learned=when.some(d=>d===null)?null:Math.min(...when); // the day the last card reached 21 days
+  c.events.sort((a,b)=>b.d-a.d);
+  const last=Math.min(...c.events.map(e=>e.d));
+  c.state=c.learned!==null?"learned":!c.events.some(e=>e.d<c.ago-1)?"todo":c.events.some(e=>e.d===last&&e.forgot)?"forgot":"kept";
+}
+const STATE={learned:"Learned",kept:"Remembered last time",forgot:"Forgot last time",todo:"Not repeated yet"};
+
+// ---------- Counting ----------
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+let range=30, mod="", picked=1;
+const inMod=x=>!mod||x.module===mod;
+const view=d=>{const r=d.reviews.filter(e=>inMod(e.c)),l=d.lectures.filter(inMod),s=d.sessions.filter(inMod);
+  return{lectures:l,sessions:s,reviews:r,cards:r.length,forgot:r.filter(e=>e.forgot).length,
+    tl:sum(l,x=>x.min),ts:sum(s,x=>x.min),tc:Math.round(sum(r,e=>e.ms)/6e4)}};
+const mins=v=>v.tl+v.ts+v.tc;
+const span=(a,b)=>{const v=days.slice(a,b).map(view),rs=v.flatMap(x=>x.reviews),all=LECTURES.flatMap(l=>l.concepts).filter(inMod);
+  return{lectures:sum(v,x=>x.lectures.length),fresh:all.filter(c=>c.ago>=a&&c.ago<b).length,
+    learned:all.filter(c=>c.learned!==null&&c.learned>=a&&c.learned<b).length,
+    repeated:new Set(rs.filter(r=>true).map(r=>r.c)).size,cards:rs.length,
+    kept:rs.length?1-rs.filter(r=>r.forgot).length/rs.length:0,time:sum(v,mins),tl:sum(v,x=>x.tl),active:v.filter(x=>mins(x)>0).length}};
+const hm=m=>m<60?`${m} min`:`${Math.floor(m/60)} h ${String(m%60).padStart(2,"0")}`;
+const F=(d,o)=>d.toLocaleDateString("en-US",o);
+const plural=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
+
+// ---------- Pieces ----------
+const words={7:"in the last 7 days",30:"in the last 30 days",365:"in the last 12 months"};
+function recap(){
+  const s=span(0,range),p=range<365?span(range,2*range):null;
+  const d=(a,b,f=x=>x)=>!p?"":a===b?"same as before":`${f(Math.abs(a-b))} ${a>b?"more":"fewer"} than before`;
+  const chapters=days.slice(0,range).flatMap(x=>x.lectures).filter(inMod);
+  const longest=[...chapters].sort((a,b)=>b.concepts.length-a.concepts.length)[0];
+  return `<section class="panel recap" aria-label="Recap">
+  <p class="say">${s.fresh?`You worked through ${plural(s.lectures,"lecture")} and picked up ${plural(s.fresh,"new concept")} ${words[range]}.`:`You repeated ${plural(s.repeated,"concept")} ${words[range]}.`}</p>
+  <p>${longest?`The most came from “${longest.title}” (${longest.module}). `:""}You remembered ${Math.round(s.kept*100)}% of the cards and studied on ${plural(s.active,"day")}.</p>
+  <dl class="nums">
+  <div><dt>New concepts</dt><dd>${s.fresh}</dd><dd>${d(s.fresh,p?.fresh)||"from lectures"}</dd></div>
+  <div><dt>Concepts repeated</dt><dd>${s.repeated}</dd><dd>${d(s.repeated,p?.repeated)||"with cards"}</dd></div>
+  <div><dt>Concepts learned</dt><dd>${s.learned}</dd><dd>${d(s.learned,p?.learned)||"all cards at 21 days"}</dd></div>
+  <div><dt>Cards reviewed</dt><dd>${s.cards.toLocaleString("en-US")}</dd><dd>${d(s.cards,p?.cards)||Math.round(s.kept*100)+"% remembered"}</dd></div>
+  <div><dt>Learning time</dt><dd>${hm(s.time)}</dd><dd>${hm(s.tl)} in lectures</dd></div>
+  </dl></section>`}
+
+const niceTop=m=>{const st=(range===365&&m>300?[60,120,300,600,1200]:[1,2,5,10,20,25,50,100,200,250,500,1000]).find(s=>s*4>=m)||2000;return{st,top:Math.max(st*2,Math.ceil(m/st)*st)}};
+function buckets(){ // newest last
+  if(range<365) return Array.from({length:range},(_,k)=>range-1-k).map(i=>({v:[view(days[i])],long:F(at(i),{weekday:"long",month:"short",day:"numeric"}),
+    tick:range===7?F(at(i),{weekday:"short"}):(range-1-i)%7===1?F(at(i),{month:"short",day:"numeric"}):""}));
+  return Array.from({length:12},(_,k)=>{const a=new Date(2026,k,1),b=new Date(2026,k+1,1);
+    return{v:days.filter((_,i)=>at(i)>=a&&at(i)<b).map(view),long:F(a,{month:"long",year:"numeric"}),tick:F(a,{month:"short"})}});
+}
+const tables=new Set();
+function columns(id,title,series,fmt,{goal,w=545,h=216,axis=x=>x,left=34}={}){
+  const b=buckets(),per=range===365?"month":"day",tot=b.map(x=>series.map(s=>sum(x.v,s.f)));
+  const legend=series.length>1?`<div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${s.name}</span>`).join("")}</div>`:`<div class="legend">${series[0].note(b)}</div>`;
+  let inner;
+  if(tables.has(id)) inner=`<div class="tbl"><table><thead><tr><th>${per==="day"?"Day":"Month"}</th>${series.map(s=>`<th>${s.name}</th>`).join("")}${series[0].extra?`<th>Forgot</th>`:"<th>Total</th>"}</tr></thead><tbody>${b.map((x,k)=>`<tr><td>${x.long}</td>${tot[k].map(v=>`<td>${fmt(v)}</td>`).join("")}<td>${series[0].extra?series[0].extra(x):fmt(sum(tot[k],v=>v))}</td></tr>`).reverse().join("")}</tbody></table></div>`;
+  else{
+    const L=left,R=goal&&range<365?44:4,T=14,B=22,g=goal&&range<365?goal:0,{st,top}=niceTop(Math.max(g,...tot.map(t=>sum(t,v=>v))));
+    const y=v=>T+(1-v/top)*(h-T-B),sl=(w-L-R)/b.length,bw=Math.min(24,Math.max(3,sl-(range===30?4:10)));
+    let o="";for(let v=0;v<=top;v+=st)o+=`<line x1="${L}" x2="${w-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${axis(v)}</text>`;
+    const max=Math.max(...tot.map(t=>sum(t,v=>v)));let marked=false;
+    b.forEach((x,k)=>{const cx=L+sl*(k+.5),t=sum(tot[k],v=>v);let base=0,r="";const live=tot[k].map((v,j)=>v?j:-1).filter(j=>j>=0),end=live[live.length-1];
+      tot[k].forEach((v,j)=>{if(!v)return;const y1=y(base+v),y0=y(base)-(base?2:0),hh=Math.max(1,y0-y1),q=j===end?Math.min(4,hh,bw/2):0,x0=cx-bw/2;
+        r+=`<path d="M${x0} ${y0}V${y1+q}Q${x0} ${y1} ${x0+q} ${y1}H${x0+bw-q}Q${x0+bw} ${y1} ${x0+bw} ${y1+q}V${y0}Z" fill="${series[j].color}"/>`;base+=v});
+      if(t===max&&t&&!marked){marked=true;r+=`<text x="${cx}" y="${y(t)-5}" text-anchor="middle" style="fill:var(--ink);font-weight:600">${fmt(t)}</text>`}
+      const rows=series.map((s,j)=>[s.color,s.name,fmt(tot[k][j])]);if(series[0].extra)rows.push(["transparent","Forgot",series[0].extra(x)]);else rows.push(["transparent","Total",fmt(t)]);
+      o+=`<g class="b">${r}<rect class="hit" x="${L+sl*k}" y="${T}" width="${sl}" height="${h-T-B}" tabindex="0" role="img" aria-label="${x.long}: ${rows.map(z=>z[1]+" "+z[2]).join(", ")}" data-tip='${JSON.stringify([x.long,rows]).replace(/'/g,"&#39;")}'/></g>`;
+      if(x.tick)o+=`<text x="${cx}" y="${h-4}" text-anchor="middle">${x.tick}</text>`});
+    if(g)o+=`<line x1="${L}" x2="${w-R}" y1="${y(g)}" y2="${y(g)}" stroke="var(--ink-muted)" stroke-width="1.5" stroke-dasharray="6 4" pointer-events="none"/><text x="${w-R+6}" y="${y(g)+4}">Goal ${g}</text>`;
+    inner=`<div class="plot"><svg viewBox="0 0 ${w} ${h}" role="group" aria-label="${title} per ${per}">${o}</svg></div>`}
+  return `<section class="panel"><div class="ch"><h2>${title} per ${per}</h2><button class="link" data-table="${id}">${tables.has(id)?"Show chart":"Show table"}</button></div>${legend}${inner}</section>`}
+const cardsChart=o=>columns("cards","Cards",[{name:"Cards",color:"var(--chart-1)",f:v=>v.cards,extra:x=>sum(x.v,v=>v.forgot),
+  note:b=>{const s=span(0,range);return `${Math.round(s.kept*100)}% remembered, ${Math.round(s.cards/Math.max(1,s.active))} cards on an average study day`}}],v=>v,{goal:20,...o});
+const timeChart=o=>columns("time","Learning time",[{name:"Cards",color:"var(--chart-1)",f:v=>v.tc},{name:"Lectures",color:"var(--chart-2)",f:v=>v.tl},{name:"Sessions",color:"var(--chart-3)",f:v=>v.ts}],hm,{left:46,axis:v=>range===365?`${+(v/60).toFixed(1)} h`:`${v} min`,...o});
+
+const level=m=>m===0?0:m<10?1:m<30?2:m<60?3:4;
+const cell=(i,txt="")=>{const m=mins(view(days[i]));return `<button class="c l${level(m)}" data-day="${i}" aria-pressed="${i===picked}" aria-label="${F(at(i),{dateStyle:"medium"})}, ${hm(m)}">${txt}</button>`};
+const key=`<div class="key">Less ${[0,1,2,3,4].map(l=>`<span class="c l${l}"></span>`).join("")} More learning time</div>`;
+function heat(){
+  const n=range===365?N:189,lead=(at(n-1).getDay()+6)%7,cols=Math.ceil((n+lead)/7);let o=`<span class="w" style="grid-row:1"></span>`+["Mon","","Wed","","Fri","",""].map(d=>`<span class="w">${d}</span>`).join(""),m=-1;
+  for(let c=0;c<cols;c++){const f=Math.max(0,Math.min(n-1,n-1-(c*7-lead))),mm=at(f).getMonth();o+=`<span class="m">${mm!==m&&c<cols-2&&(c===0?false:true)?F(at(f),{month:"short"}):""}</span>`;m=mm;
+    for(let r=0;r<7;r++){const i=n-1-(c*7+r-lead);o+=i>=n||i<0?"<span></span>":cell(i)}}
+  return `<div class="heat" style="grid-template-columns:auto repeat(${cols},minmax(0,1fr))">${o}</div>`}
+function dayPanel(){
+  const v=view(days[picked]),li=[];
+  for(const l of v.lectures)li.push(`<li><span><b>Lecture: ${l.title}</b></span><span class="small muted">${l.module} · ${hm(l.min)} · ${plural(l.concepts.length,"new concept")}</span><span class="chips">${l.concepts.map(c=>`<span class="chip">${c.name}</span>`).join("")}</span></li>`);
+  for(const s of v.sessions)li.push(`<li><b>Session</b><span class="small muted">${s.module} · ${hm(s.min)}</span></li>`);
+  if(v.cards)li.push(`<li><b>${plural(v.cards,"card")} reviewed</b><span class="small muted">${v.cards-v.forgot} remembered, ${v.forgot} forgot · ${plural(new Set(v.reviews.map(r=>r.c)).size,"concept")} · ${hm(v.tc)}</span></li>`);
+  return `<div><span class="small muted">${picked===0?"Today":picked===1?"Yesterday":F(at(picked),{year:"numeric",month:"long"})}</span><h2>${F(at(picked),{weekday:"long",month:"long",day:"numeric"})}</h2><span class="muted small">${mins(v)?hm(mins(v))+" of learning":""}</span></div>${li.length?`<ul class="ev">${li.join("")}</ul>`:`<p class="muted small" style="margin:0">Nothing learned on this day.</p>`}`}
+const calendar=()=>`<section class="panel cal" aria-label="Learning calendar"><div><div class="ch"><h2>Learning calendar</h2><span class="small muted">Lectures, sessions and cards</span></div>${heat()}${key}</div><div class="day" aria-live="polite">${dayPanel()}</div></section>`;
+
+function growth({w=545,h=316}={}){
+  const all=LECTURES.flatMap(l=>l.concepts).filter(inMod),n=range,L=34,R=88,T=14,B=22;
+  const A=Array.from({length:n},(_,k)=>all.filter(c=>c.ago>=n-1-k).length),K=Array.from({length:n},(_,k)=>all.filter(c=>c.learned!==null&&c.learned>=n-1-k).length);
+  const {st,top}=niceTop(Math.max(...A,4)),x=k=>L+k*(w-L-R)/(n-1),y=v=>T+(1-v/top)*(h-T-B),line=a=>a.map((v,k)=>`${k?"L":"M"}${x(k).toFixed(1)} ${y(v).toFixed(1)}`).join("");
+  let o="";for(let v=0;v<=top;v+=st)o+=`<line x1="${L}" x2="${w-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  const ticks=n===7?[0,3,6]:n===30?[1,8,15,22,29]:[0,91,182,273,364];
+  ticks.forEach(k=>o+=`<text x="${x(k)}" y="${h-4}" text-anchor="middle">${F(at(n-1-k),{month:"short",day:"numeric"})}</text>`);
+  const soft="color-mix(in srgb,var(--concept) 45%,var(--surface-raised))",end=(a,c,t,dy=0)=>`<circle cx="${x(n-1)}" cy="${y(a[n-1])}" r="4.5" fill="${c}" stroke="var(--surface-raised)" stroke-width="2"/><text x="${x(n-1)+10}" y="${y(a[n-1])-2+dy}" style="fill:var(--ink);font-weight:600;font-size:13px">${a[n-1]}</text><text x="${x(n-1)+10}" y="${y(a[n-1])+12+dy}">${t}</text>`;
+  o+=`<path d="${line(A)}" fill="none" stroke="${soft}" stroke-width="2" stroke-linejoin="round"/><path d="${line(K)}L${x(n-1)} ${y(0)}L${x(0)} ${y(0)}Z" fill="var(--concept)" opacity=".1"/><path d="${line(K)}" fill="none" stroke="var(--concept)" stroke-width="2" stroke-linejoin="round"/>${end(A,soft,"in your cards")}${end(K,"var(--concept)","learned")}<line class="x" y1="${T}" y2="${h-B}" stroke="var(--ink-muted)" visibility="hidden"/>`;
+  const data=A.map((v,k)=>[F(at(n-1-k),{month:"long",day:"numeric"}),[["var(--concept)","Learned",K[k]],[soft,"In your cards",v]]]);
+  const body=tables.has("growth")?`<div class="tbl"><table><thead><tr><th>Day</th><th>Learned</th><th>In your cards</th></tr></thead><tbody>${data.filter((_,k)=>n<365||(n-1-k)%7===0).reverse().map(d=>`<tr><td>${d[0]}</td><td>${d[1][0][2]}</td><td>${d[1][1][2]}</td></tr>`).join("")}</tbody></table></div>`
+   :`<div class="plot"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${A[n-1]} concepts in your cards, ${K[n-1]} learned">${o}<rect class="hit" data-line='${JSON.stringify({L,R,w,n})}' x="${L}" y="${T}" width="${w-L-R}" height="${h-T-B}"/></svg></div>`;
+  growth.data=data;
+  return `<section class="panel"><div class="ch"><h2>Your concepts over time</h2><button class="link" data-table="growth">${tables.has("growth")?"Show chart":"Show table"}</button></div><div class="legend">Learned means every card of the concept is at 21 days or more</div>${body}</section>`}
+
+function lectures(max=5){
+  const ls=LECTURES.filter(inMod).filter(l=>l.ago<range).slice(0,max),total=LECTURES.filter(inMod).filter(l=>l.ago<range).length;
+  return `<section class="panel"><div class="ch"><h2>What stuck from your lectures</h2>${total>max?`<a class="small" href="Session.html" style="text-decoration:none">All ${total}</a>`:""}</div>
+  <div class="legend" style="gap:4px 12px">${Object.entries(STATE).map(([k,v])=>`<span><i class="q ${k}"></i>${v}</span>`).join("")}</div>
+  ${ls.length?"":`<p class="muted">No lectures in this range.</p>`}<ul class="lec">${ls.map(l=>{const k=l.concepts.filter(c=>c.state==="learned"||c.state==="kept").length,seen=l.concepts.some(c=>c.state!=="todo");
+    return `<li><span class="t">${l.title}</span><span class="s">${l.concepts.map(c=>`<span class="q ${c.state}" role="img" aria-label="${c.name}: ${STATE[c.state]}" title="${c.name}: ${STATE[c.state]}"></span>`).join("")}</span><span class="small muted">${l.module} · ${F(at(l.ago),{month:"short",day:"numeric"})} · ${hm(l.min)}</span><span class="small muted r">${seen?`${k} of ${l.concepts.length} stuck`:"Not repeated yet"}</span></li>`}).join("")}</ul></section>`}
+
+const seg=()=>`<div class="seg" role="group" aria-label="Range">${[[7,"7 days"],[30,"30 days"],[365,"12 months"]].map(([r,t])=>`<button data-range="${r}" aria-pressed="${r===range}">${t}</button>`).join("")}</div>`;
+const pick=()=>`<select aria-label="Module"><option value="">All modules</option>${MODULES.map(m=>`<option ${m===mod?"selected":""}>${m}</option>`).join("")}</select>`;
+function month(){const first=new Date(2026,11,1),lead=(first.getDay()+6)%7;return `<div class="month">${["M","T","W","T","F","S","S"].map(d=>`<span>${d}</span>`).join("")}${"<span></span>".repeat(lead)}${Array.from({length:30},(_,k)=>cell(29-k,k+1)).join("")}</div>`}
+
+// ---------- Views ----------
+const mobile=new URLSearchParams(location.search).get("s")==="mobile";
+if(new URLSearchParams(location.search).get("range"))range=+new URLSearchParams(location.search).get("range");
+const root=document.getElementById("root");
+function draw(){
+  if(!mobile){root.innerHTML=`<header class="head"><div><h1>Progress</h1><span class="muted">What you learned, and what stuck</span></div><div class="filters">${pick()}${seg()}</div></header>
+    ${recap()}<div class="two">${cardsChart()}${timeChart()}</div>${calendar()}<div class="two">${lectures()}${growth()}</div>`;return}
+  const bar=`<div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Progress</span></div>`,s={w:326,h:190};
+  const ph=(c,t,x)=>`<figure><div class="phone">${bar}<div class="body">${c}</div></div><figcaption><b>${t}</b>${x}</figcaption></figure>`;
+  root.innerHTML=`<div class="phones">${ph(seg()+recap()+cardsChart(s),"Recap and cards","Reached from More, and from “Last 7 days” on the hub. The module filter sits in a sheet.")}
+  ${ph(`<section class="panel"><div class="ch"><h2>December 2026</h2><span class="small muted">Tap a day</span></div>${month()}${key}</section><section class="panel day">${dayPanel()}</section>`,"Learning calendar","One month at a time; the chosen day opens below.")}
+  ${ph(lectures(5)+timeChart(s)+growth({w:326,h:200}),"Lectures and time","The same panels in one column.")}</div>`;
+}
+draw();
+document.addEventListener("click",e=>{const b=e.target.closest("[data-range],[data-day],[data-table]");if(!b)return;const{range:r,day,table}=b.dataset;
+  if(r)range=+r;if(day)picked=+day;if(table)tables.has(table)?tables.delete(table):tables.add(table);const sel=r?`[data-range="${r}"]`:day?`[data-day="${day}"]`:`[data-table="${table}"]`;
+  hide();draw();document.querySelector(sel)?.focus({preventScroll:true})});
+document.addEventListener("change",e=>{if(e.target.matches("select")){mod=e.target.value;draw()}});
+// Tooltips: built with textContent, on hover and on keyboard focus
+let tip;const hide=()=>{tip?.remove();tip=null};
+function show([title,rows],x,y){hide();tip=document.createElement("div");tip.className="tip";const h=document.createElement("div");h.textContent=title;h.className="muted";tip.append(h);
+  for(const[c,n,v]of rows){const d=document.createElement("div"),s=document.createElement("span"),i=document.createElement("i"),b=document.createElement("b");i.style.background=c;s.append(i,n);b.textContent=v;d.append(s,b);tip.append(d)}
+  document.body.append(tip);tip.style.left=Math.min(x+14,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=Math.max(8,y-tip.offsetHeight-10)+"px"}
+document.addEventListener("pointermove",e=>{const t=e.target;if(t.dataset?.tip)return show(JSON.parse(t.dataset.tip),e.clientX,e.clientY);
+  if(t.dataset?.line){const{L,R,w,n}=JSON.parse(t.dataset.line),r=t.getBoundingClientRect(),k=Math.max(0,Math.min(n-1,Math.round((e.clientX-r.left)/r.width*(n-1)))),l=t.parentNode.querySelector(".x"),x=L+k*(w-L-R)/(n-1);l.setAttribute("x1",x);l.setAttribute("x2",x);l.setAttribute("visibility","visible");return show(growth.data[k],e.clientX,e.clientY)}
+  document.querySelectorAll(".x").forEach(l=>l.setAttribute("visibility","hidden"));hide()});
+document.addEventListener("focusin",e=>{if(e.target.dataset?.tip){const r=e.target.getBoundingClientRect();show(JSON.parse(e.target.dataset.tip),r.right,r.top+40)}});
+document.addEventListener("focusout",hide);
+</script>
+</body>
+</html>
