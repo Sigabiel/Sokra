@@ -465,7 +465,7 @@ Sokra has accounts from the start, even when only one person uses it on their la
 
 ## Progress statistics (proposed)
 
-Mockup: `docs/mockups/Progress.html` (`?s=mobile`, `?range=7|30|365`). A view of its own shows what the learner did and what stuck, for a range and optionally one module; the hub gets a “Last 7 days” card that links to it. Nothing new has to be recorded: every number is counted from data the app already keeps, so past months show up as well.
+Mockup: `docs/mockups/Progress.html` (`?s=mobile`, `?range=7|30|365|all`). A view of its own shows what the learner did and what stuck, for a range and optionally one module; the hub gets a “Last 7 days” card that links to it. Nothing new has to be recorded: every number is counted from data the app already keeps, so past months show up as well.
 
 | Number | Counted from |
 | --- | --- |
@@ -475,6 +475,8 @@ Mockup: `docs/mockups/Progress.html` (`?s=mobile`, `?range=7|30|365`). A view of
 | Cards reviewed, remembered | `ReviewEvent` rows; remembered is every rating except “Forgot” |
 | Learning time | Cards: `ReviewEvent.durationMs`. Lectures and sessions: time between messages, a pause of more than 5 minutes counts as 5. |
 | What stuck | Per lecture, the concepts unlocked while it ran: learned, remembered last time, forgot last time, not repeated yet |
+
+Ranges are 7 days, 30 days, 12 months and all time (since the first day with a review, lecture or session). From 12 months on the charts count per month; all time shows one calendar strip per year.
 
 The learning calendar counts lectures, sessions and cards together. The streak stays on flashcards only.
 
