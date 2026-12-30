@@ -33,6 +33,7 @@ function renderLatex(latex: string, display: boolean): string {
 /**
  * A formula in the text, shown rendered. Selecting it (click, or right after typing `$$`) opens a
  * popup with its LaTeX source, as in RemNote; Enter or "Done" closes it, an empty formula is removed.
+ * The left and right arrow keys walk through a formula: into its source and out on the other side.
  */
 function MathView({ node, selected, editor, getPos, updateAttributes, deleteNode }: NodeViewProps) {
   const t = useT();
@@ -46,7 +47,7 @@ function MathView({ node, selected, editor, getPos, updateAttributes, deleteNode
     if (selected && editor.isEditable && editor.state.selection instanceof NodeSelection) setOpen(true);
   }, [selected, editor]);
 
-  const close = () => {
+  const close = (side: "before" | "after" = "after") => {
     setOpen(false);
     const pos = getPos();
     if (pos === undefined) return;
@@ -58,7 +59,7 @@ function MathView({ node, selected, editor, getPos, updateAttributes, deleteNode
     editor
       .chain()
       .focus()
-      .setTextSelection(pos + node.nodeSize)
+      .setTextSelection(side === "before" ? pos : pos + node.nodeSize)
       .run();
   };
 
@@ -86,11 +87,16 @@ function MathView({ node, selected, editor, getPos, updateAttributes, deleteNode
             e.preventDefault();
             // The click that selected the formula ends with ProseMirror focusing the editor on
             // mouseup, after the popup opened; take the focus back once that has happened.
+            const storage = editor.storage.math;
+            const fromLeft = storage.enteredFromLeft;
+            storage.enteredFromLeft = false;
             const focusInput = () => {
+              const caret = fromLeft ? 0 : (input.current?.value.length ?? 0);
               input.current?.focus();
-              input.current?.setSelectionRange(input.current.value.length, input.current.value.length);
+              input.current?.setSelectionRange(caret, caret);
             };
             focusInput();
+            if (fromLeft) return;
             window.setTimeout(focusInput, 0);
             window.addEventListener("mouseup", () => window.setTimeout(focusInput, 0), { once: true });
           }}
@@ -115,6 +121,16 @@ function MathView({ node, selected, editor, getPos, updateAttributes, deleteNode
               } else if (e.key === "b" && e.altKey) {
                 e.preventDefault();
                 updateAttributes({ display: !display });
+              } else if (
+                (e.key === "ArrowLeft" || e.key === "ArrowRight") &&
+                !(e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing)
+              ) {
+                // At the edge of the source the arrow keys step out into the text on that side.
+                const { selectionStart, selectionEnd, value } = e.currentTarget;
+                const left = e.key === "ArrowLeft";
+                if (selectionStart !== selectionEnd || selectionStart !== (left ? 0 : value.length)) return;
+                e.preventDefault();
+                close(left ? "before" : "after");
               }
             }}
             className="w-full resize-none rounded-md border bg-background px-2 py-1.5 type-mono outline-none focus:border-primary"
@@ -130,7 +146,7 @@ function MathView({ node, selected, editor, getPos, updateAttributes, deleteNode
               {display ? t("mathEditor.block") : t("mathEditor.inline")}
             </Button>
             <span className="flex-1 type-small text-muted-foreground">{t("mathEditor.hint")}</span>
-            <Button type="button" size="sm" onClick={close}>
+            <Button type="button" size="sm" onClick={() => close()}>
               {t("mathEditor.done")}
             </Button>
           </div>
@@ -140,7 +156,18 @@ function MathView({ node, selected, editor, getPos, updateAttributes, deleteNode
   );
 }
 
-const MathNode = Node.create({
+interface MathStorage {
+  /** Set while a formula is entered with the right arrow key, so its popup puts the cursor first. */
+  enteredFromLeft: boolean;
+}
+
+declare module "@tiptap/core" {
+  interface Storage {
+    math: MathStorage;
+  }
+}
+
+const MathNode = Node.create<Record<string, never>, MathStorage>({
   name: "math",
   group: "inline",
   inline: true,
@@ -157,6 +184,19 @@ const MathNode = Node.create({
   },
   addNodeView() {
     return ReactNodeViewRenderer(MathView);
+  },
+  addStorage() {
+    return { enteredFromLeft: false };
+  },
+  addKeyboardShortcuts() {
+    return {
+      ArrowRight: () => {
+        const { empty, $from } = this.editor.state.selection;
+        if (!empty || $from.nodeAfter?.type !== this.type) return false;
+        this.storage.enteredFromLeft = true;
+        return this.editor.commands.setNodeSelection($from.pos);
+      },
+    };
   },
   addInputRules() {
     return [
