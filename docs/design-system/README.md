@@ -24,7 +24,7 @@ Sokra is a local learning app: you talk or type with an AI about study material,
 - **Content is not translated:** Learning material, flashcards, concept names and transcripts stay in the language they were created in. Only the interface (chrome) is localized. The AI answers in the learner’s chosen language unless asked otherwise.
 - **Layout leaves room:** German strings run about 30 % longer than English. Buttons and labels must not rely on fixed widths; test views with the `de` locale.
 - **Formatting via the platform:** dates, times, numbers and relative times use `Intl` with the active locale (“Wednesday, December 9” / „Mittwoch, 9. Dezember“, “64%” / „64 %“).
-- **Rating labels:** the four FSRS ratings are messages too (Again, Hard, Good, Easy / Nochmal, Schwer, Gut, Leicht). Voice input accepts the words of the active locale.
+- **Rating labels:** the four FSRS ratings are messages too (Forgot, Hard, Good, Easy / Vergessen, Schwer, Gut, Leicht). Voice input accepts the words of the active locale.
 - In German the interface uses the informal “du”.
 
 ## Color
@@ -50,7 +50,7 @@ Every token has a light and a dark value; `data-theme="dark"` on the root elemen
 - Source pages (PDF) stay white paper, slightly dimmed, with the light marker color. Generated visuals are drawn light and inverted by the app (`visual-night` in `app.css`), hues kept.
 - After a change to a token, `apps/web/src/lib/theme.test.ts` checks the contrast of text and borders in both themes.
 
-At most one filled `accent` area per view. The rating colors also differ in lightness and always appear with text (“Again”, “Hard”, “Good”, “Easy”).
+At most one filled `accent` area per view. The rating colors also differ in lightness and always appear with text (“Forgot”, “Hard”, “Good”, “Easy”).
 
 ## Typography
 
@@ -78,7 +78,7 @@ Motion explains where something came from; it never decorates. Tokens: `duration
 - A table row unfolds and folds up in place with `duration-base` (`Expander`); the clicked row stays where it is on the screen, even when another row closes above it.
 - Highlights in the source are drawn like a marker, left to right, once the page is visible.
 - Groups that appear together are staggered by `stagger`, capped so the last item waits at most about 300 ms.
-- **Streak moments are the one exception.** Reaching the daily goal, earning or using a streak freeze, and milestones may overshoot slightly and use particles (sparks, embers, ice shards, glints, snow, rings; `apps/web/src/lib/particles.ts`). Particles appear only at real success moments: never during a session, while reading, or in voice mode, and nothing at all for “Again”. Accepting proposals flies the cards into Flashcards in the sidebar, without particles. All of it is off when the learner turns off “Streak animations” in Settings.
+- **Streak moments are the one exception.** Reaching the daily goal, earning or using a streak freeze, and milestones may overshoot slightly and use particles (sparks, embers, ice shards, glints, snow, rings; `apps/web/src/lib/particles.ts`). Particles appear only at real success moments: never during a session, while reading, or in voice mode, and nothing at all for “Forgot”. Accepting proposals flies the cards into Flashcards in the sidebar, without particles. All of it is off when the learner turns off “Streak animations” in Settings.
 - `prefers-reduced-motion: reduce` turns every animation and transition into an instant change; spinners keep turning slowly so progress stays visible.
 
 ## Logo

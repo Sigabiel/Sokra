@@ -455,7 +455,7 @@
   "cards.proposeEmpty": "Talk to the tutor first; cards are written from the conversation.",
   "cards.error.unreadable": "The model's answer could not be read as cards. Try again, or pick a different model in Settings.",
   "cards.error.noModel": "No model is chosen for writing cards. Pick one in Settings.",
-  "cards.rating.again": "Again",
+  "cards.rating.again": "Forgot",
   "cards.rating.hard": "Hard",
   "cards.rating.good": "Good",
   "cards.rating.easy": "Easy",

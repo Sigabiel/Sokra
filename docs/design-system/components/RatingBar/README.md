@@ -4,4 +4,4 @@ The four FSRS ratings after revealing a card, with keyboard shortcut and the nex
 
 - In a voice quiz the AI suggests a rating (`is-suggested`, thicker border). You can override it by click, key or spoken sentence.
 - Color never stands alone: the word and interval are always visible.
-- Labels are i18n messages; German: Nochmal, Schwer, Gut, Leicht.
+- Labels are i18n messages; German: Vergessen, Schwer, Gut, Leicht.
