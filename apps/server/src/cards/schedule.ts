@@ -3,7 +3,7 @@
  * a card's state is replayed from its reviews whenever it is needed, so changing the algorithm's
  * parameters later reschedules every card without touching stored data.
  */
-import type { CardPhase, CardSchedule, Rating } from "@sokra/shared";
+import type { CardDto, CardPhase, CardSchedule, Rating, ReviewCard } from "@sokra/shared";
 import { type Card, createEmptyCard, Rating as FsrsRating, fsrs, type Grade, State } from "ts-fsrs";
 
 /** Fuzz is off so that the intervals shown on the rating buttons are the ones that apply. */
@@ -68,6 +68,17 @@ export function preview(card: Card, now: Date): Record<Rating, string> {
     hard: options[FsrsRating.Hard].card.due.toISOString(),
     good: options[FsrsRating.Good].card.due.toISOString(),
     easy: options[FsrsRating.Easy].card.due.toISOString(),
+  };
+}
+
+/** A card for the review, with what each rating does now or, if it is not due yet, once it is. */
+export function reviewCardDto(dto: CardDto, card: Card, now: Date): ReviewCard {
+  const at = card.due > now ? card.due : now;
+  return {
+    ...dto,
+    next: preview(card, at),
+    nextFrom: at.toISOString(),
+    dueInMs: at.getTime() - now.getTime(),
   };
 }
 

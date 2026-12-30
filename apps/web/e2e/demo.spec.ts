@@ -75,6 +75,27 @@ test("reviews count, reach the daily goal and are gone after a reload", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(CARDS_DUE);
 });
 
+test("a card that comes due again during the review goes before the remaining cards", async ({ page }) => {
+  await page.clock.install();
+  await open(page, "/flashcards/review");
+  const front = page.getByTestId("card-front");
+  const rate = async (rating: string) => {
+    const before = (await front.textContent()) ?? "";
+    await page.getByRole("button", { name: en["review.reveal"] }).click();
+    await page.locator(`[data-rating="${rating}"]`).click();
+    await expect(front).not.toHaveText(before);
+    return before;
+  };
+  const first = await rate("again");
+  const second = await rate("easy");
+  expect(second).not.toBe(first);
+  await expect(front).not.toHaveText(first);
+  // "Again" brings a card back after at most ten minutes.
+  await page.clock.fastForward("11:00");
+  await rate("easy");
+  await expect(front).toHaveText(first);
+});
+
 test("the form for a new module opens, but nothing is created", async ({ page }) => {
   await open(page, "/modules");
   await page.getByRole("button", { name: en["modules.new"] }).click();

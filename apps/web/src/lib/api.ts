@@ -61,6 +61,7 @@ import {
   type ResearchRunDetail,
   type ResearchRunSummary,
   type ResetLink,
+  type ReviewCard,
   type ReviewInput,
   type ReviewQueue,
   type RewindInput,
@@ -366,7 +367,7 @@ export const api = {
   dismissCard: (id: string) => request<void>(`/cards/${id}/dismiss`, { method: "POST" }),
   deleteCard: (id: string) => request<void>(`/cards/${id}`, { method: "DELETE" }),
   reviewCard: (id: string, body: ReviewInput) =>
-    request<CardDto>(`/cards/${id}/review`, { method: "POST", body }),
+    request<ReviewCard>(`/cards/${id}/review`, { method: "POST", body }),
   usage: (range: UsageRange) => request<UsageSummary>(`/usage?range=${range}`),
   streak: () => request<StreakDto>("/streak"),
   researchRuns: () => request<ResearchRunSummary[]>("/research"),
