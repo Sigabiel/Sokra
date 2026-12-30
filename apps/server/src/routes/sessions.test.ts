@@ -12,10 +12,11 @@ import type {
 } from "@sokra/shared";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.ts";
 import { IngestQueue } from "../ingest/queue.ts";
 import { ensureSearchIndex } from "../ingest/search.ts";
+import { KEEP_ALIVE_MS } from "../keepAlive.ts";
 import { testContext } from "../test/context.ts";
 
 let ctx: ReturnType<typeof testContext>;
@@ -336,6 +337,88 @@ describe("visuals", () => {
     });
     expect(await ctx.db.usageLog.count({ where: { purpose: "visual" } })).toBe(1);
     ctx.model = () => tutorModel();
+  });
+});
+
+describe("slow visuals", () => {
+  // A proxy in front of Sokra cuts responses that stay silent, so waiting for a visual must not be.
+  const visual = JSON.stringify({
+    title: "Pinhole camera",
+    caption: "Move the point.",
+    html: "<!doctype html><html><head></head><body><svg></svg></body></html>",
+  });
+  const args = { topic: "Pinhole camera", description: "Projection of a point onto the image plane" };
+  let session: SessionDetail;
+
+  beforeAll(async () => {
+    session = await json<SessionDetail>(
+      await send("POST", "/sessions", { moduleId, outlineNodeId: gradientNode }),
+    );
+    let step = 0;
+    ctx.model = () =>
+      new MockLanguageModelV4({
+        doStream: async () => ({
+          stream: simulateReadableStream({
+            chunks:
+              step++ === 0
+                ? [
+                    { type: "stream-start", warnings: [] },
+                    toolCall("v1", "visualize", args),
+                    { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_use" }, usage },
+                  ]
+                : [
+                    { type: "stream-start", warnings: [] },
+                    ...text("The visual is on its way."),
+                    { type: "finish", finishReason: { unified: "stop", raw: "stop" }, usage },
+                  ],
+          }),
+        }),
+        doGenerate: async () => {
+          // Drawing takes six intervals; the pauses let the server write in between.
+          for (let i = 0; i < 6; i++) {
+            await new Promise((resolve) => setImmediate(resolve));
+            vi.advanceTimersByTime(KEEP_ALIVE_MS);
+          }
+          return {
+            content: [{ type: "text", text: visual }],
+            finishReason: { unified: "stop", raw: "stop" },
+            usage,
+            warnings: [],
+          };
+        },
+      });
+    vi.useFakeTimers({
+      toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+      shouldAdvanceTime: true,
+    });
+  });
+  afterAll(() => {
+    vi.useRealTimers();
+    ctx.model = () => tutorModel();
+  });
+
+  it("keeps the answer's stream busy and unbuffered while a visual is drawn", async () => {
+    const res = await send("POST", `/sessions/${session.id}/messages`, { text: "Draw it" });
+    expect(res.headers.get("x-accel-buffering")).toBe("no");
+    expect(res.headers.get("cache-control")).toBe("no-store, no-transform");
+    const lines = (await res.text()).split("\n");
+    expect(lines.slice(0, -1).filter((l) => l === "").length).toBeGreaterThanOrEqual(4);
+    const all = lines.filter(Boolean).map((l) => JSON.parse(l) as ChatStreamEvent);
+    expect(all.at(-1)).toMatchObject({
+      type: "done",
+      message: { activity: [{ tool: "visualize", visual: { title: "Pinhole camera" } }] },
+    });
+  });
+
+  it("does the same for a visual asked for by voice", async () => {
+    const res = await send("POST", `/sessions/${session.id}/voice/tool`, {
+      name: "visualize",
+      args,
+      current: null,
+    });
+    const body = await res.text();
+    expect(body).toMatch(/^\n{2,}\{/);
+    expect(JSON.parse(body)).toMatchObject({ activity: [{ visual: { title: "Pinhole camera" } }] });
   });
 });
 
