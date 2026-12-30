@@ -505,6 +505,48 @@ test("a card is written by hand, reviewed with FSRS and deleted", async ({ page 
   await expect(page.getByText(en["editCards.none"])).toBeVisible();
 });
 
+test("the arrow keys walk into a formula and out on the other side", async ({ page }) => {
+  await page.goto(`/flashcards/edit?moduleId=${EXAMPLE_MODULE_ID}`);
+  await page.getByRole("button", { name: en["editCards.new"] }).click();
+  const front = page.getByLabel(en["cards.front"]);
+  const source = page.getByRole("textbox", { name: en["mathEditor.latex"] });
+  const caret = () => source.evaluate((el: HTMLTextAreaElement) => el.selectionStart);
+  await front.click();
+  await page.keyboard.type("a $xy$b");
+  await expect(front.getByTestId("math-node")).toBeVisible();
+  // From the right: the cursor starts behind the source and leaves in front of the formula.
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(source).toBeFocused();
+  await expect.poll(caret).toBe(2);
+  await page.keyboard.press("ArrowLeft");
+  await expect(source).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(caret).toBe(0);
+  await page.keyboard.press("ArrowLeft");
+  await expect(source).toHaveCount(0);
+  await expect(front).toBeFocused();
+  await page.keyboard.type("L");
+  await expect(front).toHaveText(/^a L.*b$/);
+  // From the left: the cursor starts in front of the source and leaves behind the formula.
+  await page.keyboard.press("ArrowRight");
+  await expect(source).toBeFocused();
+  await expect.poll(caret).toBe(0);
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+  await expect(source).toHaveCount(0);
+  await expect(front).toBeFocused();
+  await page.keyboard.type("R");
+  await expect(front).toHaveText(/^a L.*Rb$/);
+  // An empty formula disappears when the cursor leaves it.
+  await page.keyboard.type("$$");
+  await expect(source).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(source).toHaveCount(0);
+  await expect(front.getByTestId("math-node")).toHaveCount(1);
+  await page.keyboard.type("E");
+  await expect(front).toHaveText(/^a L.*REb$/);
+});
+
 test("concepts: list with relations, graph with side panel, aliases edited", async ({ page }) => {
   // Filtered to the example module: research runs in research.spec.ts add concepts of their own.
   await page.goto(`/concepts?moduleId=${EXAMPLE_MODULE_ID}`);
