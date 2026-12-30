@@ -26,6 +26,7 @@ describe("showable", () => {
   });
 
   it("leaves code alone", () => {
+    expect(showable("Run `echo")).toBe("Run ");
     expect(showable("Run `echo $HOME` now")).toBe("Run `echo $HOME` now");
     expect(showable("```sh\necho $HOME **")).toBe("```sh\necho $HOME **");
   });
@@ -37,16 +38,26 @@ describe("rehypeFadeWords", () => {
     children: [{ type: "element", tagName: "p", properties: {}, children: [{ type: "text", value }] }],
   });
 
-  it("fades only words that are new", () => {
-    const born = [performance.now() - 5000];
-    const tree = paragraph("Old new");
+  it("keeps the start of a word's fade and spreads words that come together", () => {
+    const old = performance.now() - 5000;
+    const born = [old];
+    const tree = paragraph("Old new words");
     rehypeFadeWords(born)()(tree);
     expect(tree.children[0]).toMatchObject({
       children: [
-        { tagName: "span", properties: {}, children: [{ value: "Old " }] },
-        { tagName: "span", properties: { className: ["animate-fade-in"] }, children: [{ value: "new" }] },
+        { tagName: "fade-word", properties: { born: old }, children: [{ value: "Old " }] },
+        { tagName: "fade-word", children: [{ value: "new " }] },
+        { tagName: "fade-word", children: [{ value: "words" }] },
       ],
     });
-    expect(born).toHaveLength(2);
+    expect((born[2] ?? 0) - (born[1] ?? 0)).toBeCloseTo(25);
+  });
+
+  it("fades a formula as one piece", () => {
+    const tree = paragraph("");
+    const formula = { type: "element" as const, tagName: "span", properties: { className: ["katex"] } };
+    tree.children = [{ ...formula, children: [{ type: "text", value: "a b" }] }];
+    rehypeFadeWords([])()(tree);
+    expect(tree.children).toMatchObject([{ tagName: "fade-word", children: [formula] }]);
   });
 });

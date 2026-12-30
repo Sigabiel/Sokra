@@ -1,10 +1,11 @@
 import "katex/dist/katex.min.css";
-import { memo, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import { memo, type ReactNode, useState } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { rehypeFadeWords, showable } from "@/components/streamingMarkdown.ts";
+import { cn } from "@/lib/utils.ts";
 
 const CODE = /(```[\s\S]*?```|`[^`\n]*`)/;
 const DISPLAY = /\\\[([\s\S]+?)\\\]/g;
@@ -62,6 +63,37 @@ const TABLE_CLASSES = [
   "[&_td]:border [&_td]:border-border [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top",
 ].join(" ");
 
+/** A word of a growing answer. Its place in the fade is set once, on mount; later renders leave it alone. */
+function FadeWord({ born, children }: { born: number; children?: ReactNode }) {
+  const [delay] = useState(() => Math.round(born - performance.now()));
+  return (
+    <span className="animate-word-in" style={{ animationDelay: `${delay}ms` }}>
+      {children}
+    </span>
+  );
+}
+
+const COMPONENTS: Components = {
+  table: ({ node: _node, ...props }) => (
+    <div className="max-w-full overflow-x-auto rounded-md border border-border">
+      <table {...props} />
+    </div>
+  ),
+};
+
+/** While streaming, bullets and table frames fade in like the words. */
+const STREAMING_COMPONENTS = {
+  li: ({ node: _node, className, ...props }) => (
+    <li {...props} className={cn(className, "animate-word-in")} />
+  ),
+  table: ({ node: _node, ...props }) => (
+    <div className="max-w-full animate-word-in overflow-x-auto rounded-md border border-border">
+      <table {...props} />
+    </div>
+  ),
+  "fade-word": FadeWord,
+} as Components;
+
 /**
  * Markdown from the tutor with formulas ($…$, $$…$$, \(…\), \[…\]) rendered by KaTeX, plus GitHub
  * tables, strikethrough and task lists. Raw HTML in the text is not rendered (react-markdown's default),
@@ -84,13 +116,7 @@ export const Markdown = memo(function Markdown({
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[[rehypeKatex, { throwOnError: false }], ...(streaming ? [fadeWords] : [])]}
-        components={{
-          table: ({ node: _node, ...props }) => (
-            <div className="max-w-full overflow-x-auto rounded-md border border-border">
-              <table {...props} />
-            </div>
-          ),
-        }}
+        components={streaming ? STREAMING_COMPONENTS : COMPONENTS}
       >
         {normalizeMath(streaming ? showable(text) : text)}
       </ReactMarkdown>

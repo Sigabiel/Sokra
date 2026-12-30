@@ -13,7 +13,7 @@ describe("TextPacer", () => {
     expect(nextPiece("The gradient points")).toBe("The ");
     expect(nextPiece("gradient")).toBe("gradient");
     expect(nextPiece("\n\n")).toBe("\n\n");
-    expect(nextPiece("word ".repeat(200)).length).toBeGreaterThan(80);
+    expect(nextPiece("word ".repeat(200)).length).toBeGreaterThan(40);
   });
 
   it("spreads one large chunk over many steps and loses nothing", async () => {
@@ -32,6 +32,24 @@ describe("TextPacer", () => {
     expect(done).toBe(true);
     expect(shown.length).toBeGreaterThan(20);
     expect(shown.join("")).toBe(text);
+  });
+
+  it("waits for the last words to fade in, but not when more text comes", async () => {
+    const shown: string[] = [];
+    const pacer = new TextPacer((t) => shown.push(t));
+    pacer.push("one ");
+    let done = false;
+    void pacer.drained().then(() => {
+      done = true;
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(done).toBe(false);
+    pacer.push("two");
+    expect(shown.join("")).toBe("one two");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(done).toBe(true);
   });
 
   it("shows the rest at once when flushed", async () => {

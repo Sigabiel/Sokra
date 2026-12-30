@@ -113,7 +113,7 @@
 
 /*
  * Motion (README › Motion). Durations and easings come from the motion tokens. Utilities:
- * animate-fade-in, animate-fade-up, animate-fade-out, animate-rise, animate-slide-from-start/end, animate-reveal,
+ * animate-fade-in, animate-word-in, animate-fade-up, animate-fade-out, animate-rise, animate-slide-from-start/end, animate-reveal,
  * animate-marker, animate-pop, animate-ping-once, animate-shimmer, and for streak moments animate-ignite,
  * animate-flicker, animate-roll, animate-pop-in, animate-hex-in, animate-frost, animate-glow-in,
  * animate-sweep; `stagger` delays an item by its
@@ -121,6 +121,8 @@
  */
 @theme inline {
   --animate-fade-in: fade-in var(--duration-base) var(--ease-out) both;
+  /* Words of a streaming answer: long and even, so the fade itself is visible. */
+  --animate-word-in: fade-in 900ms ease-in-out both;
   --animate-fade-up: fade-up var(--duration-base) var(--ease-out) both;
   --animate-rise: rise var(--duration-slow) var(--ease-panel) both;
   --animate-fade-out: fade-out var(--duration-base) var(--ease-out) both;
