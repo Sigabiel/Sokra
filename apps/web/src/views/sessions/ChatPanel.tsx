@@ -51,6 +51,7 @@ import { Button } from "@/components/ui/button.tsx";
 import { useAgentLocale, useAgentT, useT } from "@/i18n/LocaleProvider.tsx";
 import { ApiError, api } from "@/lib/api.ts";
 import { staggerIndex } from "@/lib/motion.ts";
+import { TextPacer } from "@/lib/textPacer.ts";
 import { cn } from "@/lib/utils.ts";
 import { LectureStart, lectureKey, UnlockProposal, useLecturePlan } from "@/views/lectures/parts.tsx";
 import { useDictation } from "@/voice/useDictation.ts";
@@ -427,6 +428,28 @@ const Message = memo(function Message({
   );
 });
 
+/**
+ * Keeps the newest text in view while it streams in, unless the learner scrolled up to read. Only the
+ * scroller moves, never the page.
+ */
+function useStickToBottom(key: string) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const sticking = useRef(true);
+  useEffect(() => {
+    const el = scroller.current;
+    if (key && el && sticking.current) el.scrollTop = el.scrollHeight;
+  }, [key]);
+  const onScroll = () => {
+    const el = scroller.current;
+    if (el) sticking.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+  };
+  /** Back to the bottom with the next change, e.g. for a message just sent. */
+  const stick = () => {
+    sticking.current = true;
+  };
+  return { scroller, onScroll, stick };
+}
+
 interface Pending {
   user: ChatMessageDto | null;
   text: string;
@@ -444,7 +467,7 @@ function PendingAnswer({ pending }: { pending: Pending }) {
       <span className="type-label text-primary">{t("session.tutor")}</span>
       <Activity activity={pending.activity} appear />
       {pending.text ? (
-        <Markdown text={pending.text} />
+        <Markdown text={pending.text} streaming />
       ) : (
         <LoaderCircle aria-label={t("session.thinking")} className="size-4 animate-spin text-primary" />
       )}
@@ -481,7 +504,6 @@ function AsidePanel({
 }) {
   const t = useT();
   const panel = useRef<HTMLElement>(null);
-  const scroller = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; height: number } | null>(null);
   // Fits its content until the learner drags it; from then on it keeps the dragged height.
   const [height, setHeight] = useState<number | null>(
@@ -493,11 +515,9 @@ function AsidePanel({
     setHeight(next);
     localStorage.setItem(ASIDE_HEIGHT_KEY, String(next));
   };
-  const scrollKey = `${turns.length}:${pending?.text.length ?? 0}:${pending ? 1 : 0}`;
-  useEffect(() => {
-    const el = scroller.current;
-    if (scrollKey && el) el.scrollTop = el.scrollHeight;
-  }, [scrollKey]);
+  const { scroller, onScroll } = useStickToBottom(
+    `${turns.length}:${pending?.text.length ?? 0}:${pending ? 1 : 0}`,
+  );
   return (
     <section
       ref={panel}
@@ -564,7 +584,7 @@ function AsidePanel({
           <X />
         </Button>
       </header>
-      <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto px-3 py-3">
+      <div ref={scroller} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto px-3 py-3">
         <ol className="flex flex-col gap-3">
           {turns.map((turn, i) =>
             turn.role === "user" ? (
@@ -592,7 +612,7 @@ function AsidePanel({
             >
               <Activity activity={pending.activity} appear />
               {pending.text ? (
-                <Markdown text={pending.text} />
+                <Markdown text={pending.text} streaming />
               ) : (
                 <LoaderCircle
                   aria-label={t("session.thinking")}
@@ -888,15 +908,18 @@ export function ChatPanel({
   const [selected, setSelected] = useState(0);
   const abort = useRef<AbortController | null>(null);
   const input = useRef<MathEditorHandle>(null);
-  const scroller = useRef<HTMLDivElement>(null);
   const busy = pending !== null || Boolean(aside?.pending);
+  // Set while an answer has fully arrived and only its last words still fade in.
+  const finishing = useRef<TextPacer | null>(null);
+  // Enter pressed in that moment: the message goes out as soon as the answer stands.
+  const sendNext = useRef(false);
 
-  // Keep the newest text in view while the answer streams in. Only the chat scrolls, never the page.
-  const scrollKey = `${session.messages.length}:${pending?.text.length ?? 0}:${pending?.activity.length ?? 0}`;
-  useEffect(() => {
-    const el = scroller.current;
-    if (scrollKey && el) el.scrollTop = el.scrollHeight;
-  }, [scrollKey]);
+  const { scroller, onScroll, stick } = useStickToBottom(
+    `${session.messages.length}:${pending ? 1 : 0}:${pending?.text.length ?? 0}:${pending?.activity.length ?? 0}`,
+  );
+  // A refetch can bring the message just sent, and its answer, while both still show as pending.
+  const sentIndex = session.messages.findIndex((m) => m.id === pending?.user?.id);
+  const stored = sentIndex >= 0 ? session.messages.slice(0, sentIndex) : session.messages;
 
   const showError = (e: unknown, signal?: AbortSignal) => {
     if (!signal?.aborted) setError(e instanceof ApiError ? (e.code ?? e.message) : String(e));
@@ -905,16 +928,32 @@ export function ChatPanel({
 
   const sendMain = async (text: string, spoken = false) => {
     setError(null);
-    setPending({ user: null, text: "", activity: [] });
+    // The message shows at once; the server's copy replaces it as soon as it is stored.
+    const sent: ChatMessageDto = {
+      id: "sending",
+      role: "user",
+      channel: "text",
+      ...(spoken ? { dictated: true } : {}),
+      text,
+      activity: [],
+      createdAt: "",
+    };
+    let arrived = false;
+    stick();
+    setPending({ user: sent, text: "", activity: [] });
     const controller = new AbortController();
     abort.current = controller;
+    const pacer = new TextPacer((piece) => setPending((p) => p && { ...p, text: p.text + piece }));
+    controller.signal.addEventListener("abort", () => pacer.stop());
     try {
       await api.sendMessage(
         session.id,
         text,
         (event) => {
-          if (event.type === "user") setPending((p) => p && { ...p, user: event.message });
-          else if (event.type === "text") setPending((p) => p && { ...p, text: p.text + event.text });
+          if (event.type === "user") {
+            arrived = true;
+            setPending((p) => p && { ...p, user: event.message });
+          } else if (event.type === "text") pacer.push(event.text);
           else if (event.type === "activity") {
             setPending((p) => p && { ...p, activity: [...p.activity, event.activity] });
             if (event.activity.tool === "show_source" || event.activity.tool === "highlight")
@@ -932,13 +971,19 @@ export function ChatPanel({
         controller.signal,
         spoken,
       );
+      finishing.current = pacer;
+      await pacer.drained();
     } catch (e) {
+      pacer.stop();
       showError(e, controller.signal);
+      // The server never got it: back into the input, so nothing typed is lost.
+      if (!arrived && !controller.signal.aborted) setDraft((d: string) => d || text);
     } finally {
       abort.current = null;
       if (lecture) queryClient.invalidateQueries({ queryKey: lectureKey(session.id) });
       await queryClient.invalidateQueries({ queryKey: ["session", session.id] });
       queryClient.invalidateQueries({ queryKey: ["sessions"] });
+      finishing.current = null;
       setPending(null);
     }
   };
@@ -958,6 +1003,10 @@ export function ChatPanel({
     const controller = new AbortController();
     abort.current = controller;
     let answer = "";
+    const pacer = new TextPacer((piece) =>
+      setAside((a) => a && { ...a, pending: a.pending && { ...a.pending, text: a.pending.text + piece } }),
+    );
+    controller.signal.addEventListener("abort", () => pacer.stop());
     try {
       await api.askAside(
         session.id,
@@ -965,7 +1014,7 @@ export function ChatPanel({
         (event) => {
           if (event.type === "text") {
             answer += event.text;
-            setAside((a) => a && { ...a, pending: a.pending && { ...a.pending, text: answer } });
+            pacer.push(event.text);
           } else if (event.type === "activity") {
             setAside(
               (a) =>
@@ -979,10 +1028,14 @@ export function ChatPanel({
         },
         controller.signal,
       );
+      finishing.current = pacer;
+      await pacer.drained();
     } catch (e) {
+      pacer.stop();
       showError(e, controller.signal);
     } finally {
       abort.current = null;
+      finishing.current = null;
       setAside((a) =>
         a
           ? {
@@ -1045,7 +1098,14 @@ export function ChatPanel({
 
   const submit = () => {
     const text = draft.trim();
-    if (!text || busy) return;
+    if (!text) return;
+    if (busy) {
+      if (finishing.current) {
+        sendNext.current = true;
+        finishing.current.flush();
+      }
+      return;
+    }
     if (aside) {
       setDraft("");
       void sendAside(aside.turns, text, aside.mode);
@@ -1072,6 +1132,14 @@ export function ChatPanel({
     } else if (command?.command === "fork") void fork();
     else void sendMain(text, spoken);
   };
+
+  const submitLatest = useRef(submit);
+  submitLatest.current = submit;
+  useEffect(() => {
+    if (busy || !sendNext.current) return;
+    sendNext.current = false;
+    submitLatest.current();
+  }, [busy]);
 
   const onKey = (e: globalThis.KeyboardEvent) => {
     if (suggestions.length > 0) {
@@ -1157,7 +1225,7 @@ export function ChatPanel({
         )}
       </header>
       <div className={cn("relative min-h-0 flex-1", listHidden && "hidden")}>
-        <div ref={scroller} className="relative h-full overflow-y-auto px-4 py-4 md:px-5">
+        <div ref={scroller} onScroll={onScroll} className="relative h-full overflow-y-auto px-4 py-4 md:px-5">
           {session.messages.length === 0 && !pending && !lecture && (
             <p className="text-muted-foreground">{t("session.start", { topic: session.title })}</p>
           )}
@@ -1170,7 +1238,7 @@ export function ChatPanel({
           )}
           <ol className="flex flex-col gap-5">
             <DecideProposal.Provider value={{ decide: canAct ? decide : null, busy: deciding }}>
-              {session.messages.map((m) => (
+              {stored.map((m) => (
                 <Message key={m.id} message={m} actions={actions} />
               ))}
             </DecideProposal.Provider>

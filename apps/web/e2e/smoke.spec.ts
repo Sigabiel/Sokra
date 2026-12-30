@@ -462,6 +462,47 @@ test("a chapter opens a text session with its breadcrumb", async ({ page }) => {
   await expect(page.getByTestId("session-row").first()).toContainText("Analysis II");
 });
 
+test("a sent message shows at once and the answer builds up word by word", async ({ page }) => {
+  await page.goto(`/modules/${EXAMPLE_MODULE_ID}`);
+  await page
+    .getByTestId("chapter")
+    .first()
+    .getByRole("button", { name: /^Start a session on 1 / })
+    .click();
+  const input = page.getByLabel(en["session.message"], { exact: true });
+  await expect(input).toBeEnabled();
+  // Hold the request back: the message has to show before the server answers.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/sessions/*/messages", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await input.click();
+  await page.keyboard.type("What is a sequence?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("message-user")).toHaveText(/What is a sequence\?/);
+  const pending = page.getByTestId("message-pending");
+  await expect(pending).toBeVisible();
+
+  await page.evaluate(() => {
+    const lengths = new Set<number>();
+    Object.assign(window, { lengths });
+    new MutationObserver(() => {
+      const text = document.querySelector('[data-testid="message-pending"]')?.textContent;
+      if (text) lengths.add(text.length);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  release();
+  await expect(page.getByTestId("message-tutor")).toHaveCount(1);
+  await expect(pending).toHaveCount(0);
+  await expect(page.getByTestId("message-user")).toHaveCount(1);
+  const steps = await page.evaluate(() => (window as unknown as { lengths: Set<number> }).lengths.size);
+  expect(steps).toBeGreaterThan(5);
+});
+
 test("a card is written by hand, reviewed with FSRS and deleted", async ({ page }) => {
   await page.goto(`/flashcards/edit?moduleId=${EXAMPLE_MODULE_ID}`);
   // The learned concept already has its definition card; delete it to start from an empty module.

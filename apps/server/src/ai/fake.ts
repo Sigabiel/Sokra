@@ -172,15 +172,20 @@ export function fakeModel(delayMs = 0): LanguageModelV4 {
       for (const c of result.content) {
         if (c.type === "text") {
           chunks.push({ type: "text-start", id: "t" });
-          chunks.push({ type: "text-delta", id: "t", delta: c.text });
+          // Word by word, as real models stream.
+          for (const delta of c.text.split(/(?<=\s)(?=\S)/))
+            chunks.push({ type: "text-delta", id: "t", delta });
           chunks.push({ type: "text-end", id: "t" });
         } else if (c.type === "tool-call") chunks.push(c);
       }
       chunks.push({ type: "finish", finishReason: result.finishReason, usage });
       return {
         stream: new ReadableStream({
-          start(controller) {
-            for (const chunk of chunks) controller.enqueue(chunk);
+          async start(controller) {
+            for (const chunk of chunks) {
+              if (chunk.type === "text-delta") await sleep(Math.min(delayMs, 15));
+              controller.enqueue(chunk);
+            }
             controller.close();
           },
         }),

@@ -1,9 +1,10 @@
 import "katex/dist/katex.min.css";
-import { memo } from "react";
+import { memo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
+import { rehypeFadeWords, showable } from "@/components/streamingMarkdown.ts";
 
 const CODE = /(```[\s\S]*?```|`[^`\n]*`)/;
 const DISPLAY = /\\\[([\s\S]+?)\\\]/g;
@@ -65,16 +66,24 @@ const TABLE_CLASSES = [
  * Markdown from the tutor with formulas ($…$, $$…$$, \(…\), \[…\]) rendered by KaTeX, plus GitHub
  * tables, strikethrough and task lists. Raw HTML in the text is not rendered (react-markdown's default),
  * so model output cannot inject markup. Memoized: parsing and KaTeX are costly, and chat views re-render
- * on every keystroke in the input.
+ * on every keystroke in the input. `streaming`: the text is still growing; new words fade in and
+ * unfinished formulas wait until they are complete.
  */
-export const Markdown = memo(function Markdown({ text }: { text: string }) {
+export const Markdown = memo(function Markdown({
+  text,
+  streaming = false,
+}: {
+  text: string;
+  streaming?: boolean;
+}) {
+  const [fadeWords] = useState(() => rehypeFadeWords([]));
   return (
     <div
       className={`flex flex-col gap-2 [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc [&_code]:type-mono [&_strong]:font-semibold [&_.katex-display]:my-1 [&_.katex-display]:overflow-x-auto ${TABLE_CLASSES}`}
     >
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[[rehypeKatex, { throwOnError: false }]]}
+        rehypePlugins={[[rehypeKatex, { throwOnError: false }], ...(streaming ? [fadeWords] : [])]}
         components={{
           table: ({ node: _node, ...props }) => (
             <div className="max-w-full overflow-x-auto rounded-md border border-border">
@@ -83,7 +92,7 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
           ),
         }}
       >
-        {normalizeMath(text)}
+        {normalizeMath(streaming ? showable(text) : text)}
       </ReactMarkdown>
     </div>
   );
