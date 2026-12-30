@@ -15,6 +15,7 @@ import { z } from "zod";
 import { ProviderError } from "../ai/providers.ts";
 import type { AiContext } from "../ai/run.ts";
 import { recordUsage } from "../ai/usage.ts";
+import { slowJson, streamingHeaders, withKeepAlive } from "../keepAlive.ts";
 import { learnerAnswered, lecturePlan } from "../lectures/lecture.ts";
 import { setTermState } from "../lectures/states.ts";
 import {
@@ -164,16 +165,15 @@ export function sessionRoutes(ctx: AiContext) {
     });
   }
 
-  /** Streams NDJSON events written by `run`; errors become an error event. */
+  /** Streams NDJSON events written by `run`, with empty lines in between; errors become an error event. */
   function ndjson(c: Context, run: (emit: (event: ChatStreamEvent) => void) => Promise<void>) {
-    c.header("content-type", "application/x-ndjson; charset=utf-8");
-    c.header("cache-control", "no-store");
+    streamingHeaders(c, "application/x-ndjson; charset=utf-8");
     return stream(c, async (out) => {
       const emit = (event: ChatStreamEvent) => {
         void out.write(`${JSON.stringify(event)}\n`);
       };
       try {
-        await run(emit);
+        await withKeepAlive((text) => out.write(text), run(emit));
       } catch (error) {
         emit({ type: "error", error: error instanceof Error ? error.message.slice(0, 500) : String(error) });
       }
@@ -360,7 +360,7 @@ export function sessionRoutes(ctx: AiContext) {
         const body = voiceToolInput.parse(await c.req.json());
         const context = await tutorContext(ctx, { ...s, moduleId: s.moduleId });
         const messages = await transcript(s.id);
-        const result = await runVoiceTool(ctx, context, {
+        const result = runVoiceTool(ctx, context, {
           name: body.name,
           args: body.args,
           current: (body.current as SourceView | null) ?? null,
@@ -369,7 +369,7 @@ export function sessionRoutes(ctx: AiContext) {
             .slice(-6)
             .map((m) => `${m.role === "user" ? "Learner" : "Tutor"}: ${m.text.slice(0, 800)}`),
         });
-        return c.json<VoiceToolResult>(result);
+        return await slowJson<VoiceToolResult>(c, result);
       } catch (error) {
         return fail(c, error);
       }
