@@ -133,8 +133,19 @@ test("progress adds up another range, module and day", async ({ page }) => {
   await expect(page.getByText(en["progress.lectures.none"])).toBeVisible();
 });
 
-test("the hub sums up the last seven days", async ({ page }) => {
-  await open(page, "/");
-  await page.getByTestId("hub-week").getByRole("link", { name: en["hub.week.open"] }).click();
-  await expect(page.getByTestId("progress-sentence")).toContainText(en["progress.when.7"]);
+test("progress shows what is still known by learning goal", async ({ page }) => {
+  await open(page, "/progress");
+  const panel = page.getByRole("region", { name: en["progress.memory.title"] });
+  await expect(panel.getByRole("button", { name: en["goal.until_exam.label"] })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(panel.getByTestId("progress-fading").getByRole("link", { name: "Jacobian" })).toBeVisible();
+  await panel.getByRole("button", { name: en["goal.long_term.label"] }).click();
+  await expect(
+    panel
+      .getByTestId("progress-fading")
+      .getByRole("link", { name: /^Gradient\b/ })
+      .first(),
+  ).toBeVisible();
 });

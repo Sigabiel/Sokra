@@ -92,6 +92,13 @@ select{font:inherit;font-size:14px;height:36px;padding:0 10px;border-radius:var(
 .chips{display:flex;flex-wrap:wrap;gap:4px}
 .chip{font:var(--text-small);font-weight:500;padding:2px 8px;border-radius:var(--radius-sm);background:var(--concept-soft);color:var(--concept)}
 
+/* What you still know: goals and the concepts that fade */
+.gl{display:flex;flex-direction:column;text-align:left;border:1px solid var(--line);background:none;border-radius:var(--radius-md);padding:8px 12px;cursor:pointer}
+.gl[aria-pressed=true]{background:var(--surface-sunken);border-color:var(--line-strong)}
+.gl b{display:flex;align-items:center;gap:8px;font-weight:600}.gl b i{width:10px;height:10px;border-radius:3px}.gl em{margin-left:auto;font-style:normal}
+.fd{display:grid;grid-template-columns:1fr 64px 36px;gap:12px;align-items:center;color:var(--ink);text-decoration:none;padding:3px 0}
+.fd span:last-child{text-align:right}.fd u{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.fd u i{display:block;height:100%}
+
 /* Lectures and what stuck: one square per concept */
 .lec{list-style:none;margin:4px 0 0;padding:0}
 .lec li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:10px 0;border-top:1px solid var(--line);align-items:center}
@@ -171,6 +178,7 @@ figcaption b{display:block;color:var(--ink);font-weight:600}
 .month{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0 12px;text-align:center;font:var(--text-label);color:var(--ink-muted)}
 .month .c{color:var(--ink);font:var(--text-small);border-radius:8px}
 .month .c:is(.l3,.l4){color:var(--on-accent)}
+.phone .cal{display:block}.phone .cal>div{padding:0}.phone .cal .day{border:0;margin-top:14px}
 .phone .day{display:flex;flex-direction:column;gap:8px}
 </style>
 </head>
@@ -240,6 +248,10 @@ const LECTURES=[
 [598,"Programming I","Loops and invariants",33,"Loop invariant|Termination"],
 [611,"Programming I","Variables and types",28,"Static typing|Scope|Reference and value"],
 ].map(([ago,module,title,min,c])=>({ago,module,title,min,concepts:c.split("|").map(name=>({name,module,ago,events:[]}))}));
+// What each concept is kept for. Cards of exam concepts retire after the exam (days ago), so they fade.
+const EXAM={"Programming I":520,"Discrete Mathematics":300,"Analysis I":150,"Analysis II":-41,"Machine Learning":-55,"Linear Algebra":-48};
+LECTURES.flatMap(l=>l.concepts).forEach((c,k)=>c.goal=k%11===7?"reference":k%5<2?"exam":"long");
+const GOAL={long:["Long-term","var(--accent)"],exam:["Until exam","var(--streak)"],reference:["Reference","var(--line-strong)"]};
 const MODULES=["Analysis II","Machine Learning","Linear Algebra","Analysis I","Discrete Mathematics","Programming I"];
 const off=new Set([5,6,7,12,26,34,48,49,61,75]); // days nothing was opened
 for(let i=84;i<160;i++) if(rnd()<.62) off.add(i); // summer
@@ -249,18 +261,18 @@ for(const l of LECTURES){days[l.ago].lectures.push(l);off.delete(l.ago)}
 [[2,"Analysis II",22],[4,"Machine Learning",18],[8,"Analysis II",27],[13,"Linear Algebra",31],[16,"Machine Learning",24],[19,"Analysis II",15],[22,"Linear Algebra",26],[29,"Machine Learning",33],[36,"Analysis II",21],[44,"Linear Algebra",28],[55,"Machine Learning",19],[67,"Analysis II",25],[74,"Linear Algebra",17],[170,"Analysis I",40],[181,"Analysis I",35],[195,"Analysis I",22],[222,"Analysis I",30],[335,"Discrete Mathematics",28],[350,"Discrete Mathematics",36],[385,"Discrete Mathematics",24],[400,"Discrete Mathematics",31],[548,"Programming I",42],[562,"Programming I",26],[590,"Programming I",35]].forEach(([i,module,min])=>{days[i].sessions.push({module,min});off.delete(i)});
 // Every concept has three to six cards; each is repeated at growing intervals until today.
 for(const l of LECTURES) for(const c of l.concepts){
-  const n=3+Math.floor(rnd()*3), when=[];
+  const n=c.goal==="reference"?0:3+Math.floor(rnd()*3), when=[], end=c.goal==="exam"?EXAM[c.module]:-99;
   for(let k=0;k<n;k++){
     let i=l.ago-(rnd()<.6?0:1), step=0, done=null, gap=[2,8,32,90,200];
     while(i>=0){
-      let d=i; while(d>0&&off.has(d)) d--; if(off.has(d)) break;
+      let d=i; while(d>0&&off.has(d)) d--; if(off.has(d)||d<end) break;
       const forgot=step>0&&rnd()<.1, ms=6e3+rnd()*17e3;
-      days[d].reviews.push({c,forgot,hard:!forgot&&rnd()<.16,ms}); c.events.push({d,forgot});
-      if(forgot){step=1;i=d-1;done=null}else{i=d-Math.max(1,Math.round(gap[step]*(.75+rnd()*.5)));step=Math.min(4,step+1);if(step>=3&&done===null)done=d}
+      days[d].reviews.push({c,forgot,hard:!forgot&&rnd()<.16,ms}); const ev={d,forgot,card:k,s:2};c.events.push(ev);
+      if(forgot){step=1;i=d-1;done=null}else{i=d-Math.max(1,Math.round(gap[step]*(.75+rnd()*.5)));ev.s=gap[step];step=Math.min(4,step+1);if(step>=3&&done===null)done=d}
     }
     when.push(done);
   }
-  c.learned=when.some(d=>d===null)?null:Math.min(...when); // the day the last card reached 21 days
+  c.learned=!n||when.some(d=>d===null)?null:Math.min(...when); // the day the last card reached 21 days
   c.events.sort((a,b)=>b.d-a.d);
   const last=Math.min(...c.events.map(e=>e.d));
   c.state=c.learned!==null?"learned":!c.events.some(e=>e.d<c.ago-1)?"todo":c.events.some(e=>e.d===last&&e.forgot)?"forgot":"kept";
@@ -271,6 +283,9 @@ const STATE={learned:"Learned",kept:"Remembered last time",forgot:"Forgot last t
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 const ALL=Math.max(...LECTURES.map(l=>l.ago))+1; // since the first day in Sokra
 let range=30, mod="", picked=1;
+// Chance to still know a concept `d` days ago: each card on the forgetting curve since its last review.
+const recall=(c,d)=>{const last=new Map();for(const e of c.events)if(e.d>=d)last.set(e.card,e);const v=[...last.values()].map(e=>(1+.98*(e.d-d)/e.s)**-.1542);return v.length?sum(v,x=>x)/v.length:null};
+let goal="exam";
 const inMod=x=>!mod||x.module===mod;
 const view=d=>{const r=d.reviews.filter(e=>inMod(e.c)),l=d.lectures.filter(inMod),s=d.sessions.filter(inMod);
   return{lectures:l,sessions:s,reviews:r,cards:r.length,forgot:r.filter(e=>e.forgot).length,
@@ -315,7 +330,7 @@ function buckets(){ // newest last
 const tables=new Set();
 function columns(id,title,series,fmt,{goal,w=545,h=216,axis=x=>x,left=34}={}){
   const b=buckets(),per=range>=365?"month":"day",tot=b.map(x=>series.map(s=>sum(x.v,s.f)));
-  const legend=series.length>1?`<div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${s.name}</span>`).join("")}</div>`:`<div class="legend">${series[0].note(b)}</div>`;
+  const legend=series.length>1?`<div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${s.name}</span>`).join("")}${series[0].note?`<span style="flex-basis:100%">${series[0].note(b)}</span>`:""}</div>`:`<div class="legend">${series[0].note(b)}</div>`;
   let inner;
   if(tables.has(id)) inner=`<div class="tbl"><table><thead><tr><th>${per==="day"?"Day":"Month"}</th>${series.map(s=>`<th>${s.name}</th>`).join("")}${series[0].extra?`<th>Forgot</th>`:"<th>Total</th>"}</tr></thead><tbody>${b.map((x,k)=>`<tr><td>${x.long}</td>${tot[k].map(v=>`<td>${fmt(v)}</td>`).join("")}<td>${series[0].extra?series[0].extra(x):fmt(sum(tot[k],v=>v))}</td></tr>`).reverse().join("")}</tbody></table></div>`;
   else{
@@ -333,8 +348,8 @@ function columns(id,title,series,fmt,{goal,w=545,h=216,axis=x=>x,left=34}={}){
     if(g)o+=`<line class="goal" x1="${L}" x2="${w-R}" y1="${y(g)}" y2="${y(g)}" stroke="var(--ink-muted)" stroke-width="1.5" stroke-dasharray="6 4" pointer-events="none"/><text class="peak" x="${w-R+6}" y="${y(g)+4}">Goal ${g}</text>`;
     inner=`<div class="plot"><svg viewBox="0 0 ${w} ${h}" role="group" aria-label="${title} per ${per}">${o}</svg></div>`}
   return `<section class="panel" data-a="cols"><div class="ch"><h2>${title} per ${per}</h2><button class="link" data-table="${id}">${tables.has(id)?"Show chart":"Show table"}</button></div>${legend}${inner}</section>`}
-const cardsChart=o=>columns("cards","Cards",[{name:"Cards",color:"var(--chart-1)",f:v=>v.cards,extra:x=>sum(x.v,v=>v.forgot),
-  note:b=>{const s=span(0,range);return `${Math.round(s.kept*100)}% remembered, ${Math.round(s.cards/Math.max(1,s.active))} cards on an average study day`}}],v=>v,{goal:20,...o});
+const cardsChart=o=>columns("cards","Cards",["long","exam"].map(g=>({name:GOAL[g][0],color:GOAL[g][1],f:v=>v.reviews.filter(r=>r.c.goal===g).length,extra:x=>sum(x.v,v=>v.forgot),
+  note:b=>{const s=span(0,range);return `${Math.round(s.kept*100)}% remembered, ${Math.round(s.cards/Math.max(1,s.active))} cards on an average study day`}})),v=>v,{goal:20,...o});
 const timeChart=o=>columns("time","Learning time",[{name:"Cards",color:"var(--chart-1)",f:v=>v.tc},{name:"Lectures",color:"var(--chart-2)",f:v=>v.tl},{name:"Sessions",color:"var(--chart-3)",f:v=>v.ts}],hm,{left:46,axis:v=>range>=365?`${+(v/60).toFixed(1)} h`:`${v} min`,...o});
 
 const level=m=>m===0?0:m<10?1:m<30?2:m<60?3:4;
@@ -366,13 +381,38 @@ function growth({w=545,h=316}={}){
   let o="";for(let v=0;v<=top;v+=st)o+=`<line x1="${L}" x2="${w-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
   const ticks=n===7?[0,3,6]:n===30?[1,8,15,22,29]:[0,1,2,3,4].map(k=>Math.round(k*(n-1)/4));
   ticks.forEach(k=>o+=`<text x="${x(k)}" y="${h-4}" text-anchor="middle">${F(at(n-1-k),n>365?{month:"short",year:"numeric"}:{month:"short",day:"numeric"})}</text>`);
-  const soft="color-mix(in srgb,var(--concept) 45%,var(--surface-raised))",end=(a,c,t,dy=0)=>`<g class="end"><circle cx="${x(n-1)}" cy="${y(a[n-1])}" r="4.5" fill="${c}" stroke="var(--surface-raised)" stroke-width="2"/><text x="${x(n-1)+10}" y="${y(a[n-1])-2+dy}" style="fill:var(--ink);font-weight:600;font-size:13px">${a[n-1]}</text><text x="${x(n-1)+10}" y="${y(a[n-1])+12+dy}">${t}</text></g>`;
-  o+=`<defs><clipPath id="reveal"><rect x="0" y="0" width="${w}" height="${h}"/></clipPath></defs><g clip-path="url(#reveal)"><path d="${line(A)}" fill="none" stroke="${soft}" stroke-width="2" stroke-linejoin="round"/><path d="${line(K)}L${x(n-1)} ${y(0)}L${x(0)} ${y(0)}Z" fill="var(--concept)" opacity=".1"/><path d="${line(K)}" fill="none" stroke="var(--concept)" stroke-width="2" stroke-linejoin="round"/></g>${end(A,soft,"in your cards")}${end(K,"var(--concept)","learned")}<line class="x" y1="${T}" y2="${h-B}" stroke="var(--ink-muted)" visibility="hidden"/>`;
-  const data=A.map((v,k)=>[F(at(n-1-k),{month:"long",day:"numeric",...(n>365&&{year:"numeric"})}),[["var(--concept)","Learned",K[k]],[soft,"In your cards",v]]]);
-  const body=tables.has("growth")?`<div class="tbl"><table><thead><tr><th>Day</th><th>Learned</th><th>In your cards</th></tr></thead><tbody>${data.filter((_,k)=>n<365||(n-1-k)%(n>365?28:7)===0).reverse().map(d=>`<tr><td>${d[0]}</td><td>${d[1][0][2]}</td><td>${d[1][1][2]}</td></tr>`).join("")}</tbody></table></div>`
-   :`<div class="plot"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${A[n-1]} concepts in your cards, ${K[n-1]} learned">${o}<rect class="hit" data-line='${JSON.stringify({L,R,w,n})}' x="${L}" y="${T}" width="${w-L-R}" height="${h-T-B}"/></svg></div>`;
+  const soft="var(--ink-muted)",end=(a,c,t,dy=0)=>`<g class="end"><circle cx="${x(n-1)}" cy="${y(a[n-1])}" r="4.5" fill="${c}" stroke="var(--surface-raised)" stroke-width="2"/><text x="${x(n-1)+10}" y="${y(a[n-1])-2+dy}" style="fill:var(--ink);font-weight:600;font-size:13px">${a[n-1]}</text><text x="${x(n-1)+10}" y="${y(a[n-1])+12+dy}">${t}</text></g>`;
+  let base=A.map(()=>0),stack="";
+  for(const g in GOAL){const up=base.map((b,k)=>b+all.filter(c=>c.goal===g&&c.ago>=n-1-k).length),back=base.map((v,k)=>`L${x(k).toFixed(1)} ${y(v).toFixed(1)}`).reverse().join("");
+    stack+=`<path d="${line(up)}${back}Z" fill="${GOAL[g][1]}" opacity=".22"/><path d="${line(up)}" fill="none" stroke="${GOAL[g][1]}" stroke-width="1.5"/>`;base=up}
+  o+=`<defs><clipPath id="reveal"><rect x="0" y="0" width="${w}" height="${h}"/></clipPath></defs><g clip-path="url(#reveal)">${stack}<path d="${line(K)}" fill="none" stroke="var(--concept)" stroke-width="2" stroke-linejoin="round"/></g>${end(A,soft,"in total")}${end(K,"var(--concept)","learned")}<line class="x" y1="${T}" y2="${h-B}" stroke="var(--ink-muted)" visibility="hidden"/>`;
+  const data=A.map((v,k)=>[F(at(n-1-k),{month:"long",day:"numeric",...(n>365&&{year:"numeric"})}),[["var(--concept)","Learned",K[k]],[soft,"In total",v]]]);
+  const body=tables.has("growth")?`<div class="tbl"><table><thead><tr><th>Day</th><th>Learned</th><th>In total</th></tr></thead><tbody>${data.filter((_,k)=>n<365||(n-1-k)%(n>365?28:7)===0).reverse().map(d=>`<tr><td>${d[0]}</td><td>${d[1][0][2]}</td><td>${d[1][1][2]}</td></tr>`).join("")}</tbody></table></div>`
+   :`<div class="plot"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${A[n-1]} concepts in total, ${K[n-1]} learned">${o}<rect class="hit" data-line='${JSON.stringify({L,R,w,n})}' x="${L}" y="${T}" width="${w-L-R}" height="${h-T-B}"/></svg></div>`;
   growth.data=data;growth.run={A,K,x,y,n,w,X:x(n-1)};
-  return `<section class="panel" data-a="growth"><div class="ch"><h2>Your concepts over time</h2><button class="link" data-table="growth">${tables.has("growth")?"Show chart":"Show table"}</button></div><div class="legend">Learned means every card of the concept is at 21 days or more</div>${body}</section>`}
+  return `<section class="panel" data-a="growth"><div class="ch"><h2>Your concepts over time</h2><button class="link" data-table="growth">${tables.has("growth")?"Show chart":"Show table"}</button></div><div class="legend">${Object.values(GOAL).map(([t,c])=>`<span><i style="background:${c}"></i>${t}</span>`).join("")}<span><i style="background:var(--concept)"></i>Learned</span><span style="flex-basis:100%">Learned means every card of the concept is at 21 days or more</span></div>${body}</section>`}
+
+// Recall per goal up to today, then dashed as it fades without further reviews.
+function memory({w=700,h=290}={}){
+  const cs=LECTURES.flatMap(l=>l.concepts).filter(inMod),ahead=Math.min(182,Math.ceil(range/2)),st=Math.ceil((range+ahead)/150),L=40,R=48,T=26,B=22,N0=Math.floor((range-1)/st)*st;
+  const D=[];for(let d=N0;d>=-ahead;d-=st)D.push(d);
+  const avg=(g,d)=>{const v=cs.filter(c=>c.goal===g).map(c=>recall(c,d)).filter(v=>v!==null);return v.length?sum(v,x=>x)/v.length:null};
+  const lines=["long","exam"].map(g=>({g,v:D.map(d=>avg(g,d))})).filter(l=>l.v.some(v=>v!==null));
+  const low=Math.min(...lines.flatMap(l=>l.v.filter(v=>v!==null))),fl=Math.min(.75,Math.floor((low-.02)*4)/4),gs=fl>=.75?.05:fl>=.5?.1:.25;
+  const x=d=>L+(N0-d)*(w-L-R)/(N0-D[D.length-1]),y=v=>T+(1-v)/(1-fl)*(h-T-B),pc=v=>Math.round(v*100)+"%";let o="";
+  for(let v=fl;v<=1.001;v+=gs)o+=`<line x1="${L}" x2="${w-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${pc(v)}</text>`;
+  const exams=Object.entries(EXAM).filter(([m,d])=>(!mod||m===mod)&&d<N0&&d>D[D.length-1]);
+  exams.forEach(([,d])=>o+=`<line x1="${x(d)}" x2="${x(d)}" y1="${T}" y2="${h-B}" stroke="var(--streak)" stroke-dasharray="2 3"/>`);
+  o+=`<line x1="${x(0)}" x2="${x(0)}" y1="${T}" y2="${h-B}" stroke="var(--line-strong)"/><text x="${x(0)}" y="${T-8}" text-anchor="middle">Today</text>`;
+  [0,1,2,3].forEach(k=>{const d=Math.round(N0-k*(N0-D[D.length-1])/3);o+=`<text x="${x(d)}" y="${h-4}" text-anchor="middle">${F(at(d),range>365?{month:"short",year:"2-digit"}:{month:"short",day:"numeric"})}</text>`});
+  for(const l of lines){const p=f=>"M"+D.map((d,k)=>[d,l.v[k]]).filter(([d,v])=>v!==null&&f(d)).map(([d,v])=>`${x(d).toFixed(1)} ${y(v).toFixed(1)}`).join("L"),c=GOAL[l.g][1],e=l.v[l.v.length-1];
+    o+=`<g class="goal" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"><path d="${p(d=>d>=0)}"/><path d="${p(d=>d<=0)}" stroke-dasharray="5 4"/></g><g class="peak"><circle cx="${w-R}" cy="${y(e)}" r="4.5" fill="${c}"/><text x="${w-R+10}" y="${y(e)+4}" style="fill:var(--ink);font-weight:600">${pc(e)}</text></g>`}
+  const groups=Object.keys(GOAL).map(g=>{const all=cs.filter(c=>c.goal===g),k=all.map(c=>[c,recall(c,0)]).filter(z=>z[1]!==null).sort((a,b)=>a[1]-b[1]);return{g,all,k,s:sum(k,z=>z[1])}}).filter(z=>z.all.length);
+  const open=groups.find(z=>z.g===goal&&z.k.length)||groups.find(z=>z.k.length);
+  return `<section class="panel cal" data-a="mem" aria-label="What you still know"><div><h2>What you still know</h2><div class="legend"><span style="flex-basis:100%">Estimated from your ratings: how likely you still know a concept. Dashed is how it fades without further reviews.</span>${lines.map(l=>`<span><i style="background:${GOAL[l.g][1]}"></i>${GOAL[l.g][0]}</span>`).join("")}${exams.length?`<span><i style="width:0;height:12px;border-radius:0;border-left:2px dotted var(--streak)"></i>Exam</span>`:""}</div>
+  <div class="plot"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Recall by learning goal">${o}</svg></div></div>
+  <div class="day" style="gap:6px">${groups.map(z=>`<button class="gl" data-goal="${z.g}" aria-pressed="${z===open}" ${z.k.length?"":"disabled"}><b><i style="background:${GOAL[z.g][1]}"></i>${GOAL[z.g][0]}<em>${z.k.length?pc(z.s/z.k.length):""}</em></b><span class="small muted">${z.k.length?`About ${Math.round(z.s)} of ${plural(z.k.length,"concept")} · ${z.all.filter(c=>c.learned!==null).length} learned`:`${plural(z.all.length,"concept")}, never repeated`}</span></button>`).join("")}
+  <span class="lbl" style="margin-top:6px">Fading first</span>${open?open.k.slice(0,6).map(([c,v])=>`<a class="fd small" href="Konzepte.html"><span>${c.name}</span><u><i style="width:${v*100}%;background:${GOAL[open.g][1]}"></i></u><span>${pc(v)}</span></a>`).join(""):""}</div></section>`}
 
 function lectures(max=5){
   const ls=LECTURES.filter(inMod).filter(l=>l.ago<range).slice(0,max),total=LECTURES.filter(inMod).filter(l=>l.ago<range).length;
@@ -393,11 +433,12 @@ function draw(){
   thumbFrom();build();thumbTo()}
 function build(){
   if(!mobile){root.innerHTML=`<header class="head"><div><h1>Progress</h1><span class="muted">What you learned, and what stuck</span></div><div class="filters">${pick()}${seg()}</div></header>
-    ${recap()}<div class="two">${cardsChart()}${timeChart()}</div>${calendar()}<div class="two">${lectures()}${growth()}</div>`;return}
+    ${recap()}<div class="two">${cardsChart()}${timeChart()}</div>${memory()}${calendar()}<div class="two">${lectures()}${growth()}</div>`;return}
   const bar=`<div class="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Progress</span></div>`,s={w:326,h:190};
   const ph=(c,t,x)=>`<figure><div class="phone">${bar}<div class="body">${c}</div></div><figcaption><b>${t}</b>${x}</figcaption></figure>`;
-  root.innerHTML=`<div class="phones">${ph(seg()+recap()+cardsChart(s),"Recap and cards","Reached from More, and from “Last 7 days” on the hub. The module filter sits in a sheet.")}
+  root.innerHTML=`<div class="phones">${ph(seg()+recap()+cardsChart(s),"Recap and cards","Reached from More. The module filter sits in a sheet.")}
   ${ph(`<section class="panel" data-a="cal"><div class="ch"><h2>December 2026</h2><span class="small muted">Tap a day</span></div>${month()}${key}</section><section class="panel day">${dayPanel()}</section>`,"Learning calendar","One month at a time; the chosen day opens below.")}
+  ${ph(memory({w:326,h:210}),"What you still know","Exam concepts fade once the exam is over. Tapping a goal lists its concepts, weakest first.")}
   ${ph(lectures(5)+timeChart(s)+growth({w:326,h:200}),"Lectures and time","The same panels in one column.")}</div>`;
 }
 // ---------- Motion ----------
@@ -434,7 +475,8 @@ document.fonts.ready.then(()=>{const t=root.querySelector(".thumb"),b=root.query
 const replay=document.getElementById("replay");if(still||self!==top&&location.protocol!=="https:")replay.hidden=true;if(mobile)replay.style.cssText="left:auto;bottom:auto;top:32px;right:32px";
 document.addEventListener("click",e=>{
   if(e.target.closest("#replay")){for(const k in shown)delete shown[k];draw();play();return}
-  const b=e.target.closest("[data-range],[data-day],[data-table]");if(!b)return;const{range:r,day,table}=b.dataset;hide();
+  const b=e.target.closest("[data-range],[data-day],[data-table],[data-goal]");if(!b)return;const{range:r,day,table}=b.dataset;hide();
+  if(b.dataset.goal){goal=b.dataset.goal;runs++;draw();document.querySelector(`[data-goal="${goal}"]`).focus({preventScroll:true});return}
   if(day){picked=+day;root.querySelectorAll("[data-day]").forEach(c=>c.setAttribute("aria-pressed",+c.dataset.day===picked));
     root.querySelectorAll(".day").forEach(d=>{d.innerHTML=dayPanel();d.classList.remove("swap");d.offsetWidth;d.classList.add("swap")});return}
   if(r){if(+r===range)return;range=+r}if(table)tables.has(table)?tables.delete(table):tables.add(table);

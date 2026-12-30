@@ -11,6 +11,7 @@ import { CardsChart, TimeChart } from "./Columns.tsx";
 import { GrowthChart } from "./Growth.tsx";
 import { LearningCalendar } from "./LearningCalendar.tsx";
 import { Lectures } from "./Lectures.tsx";
+import { Memory } from "./Memory.tsx";
 import { Recap } from "./Recap.tsx";
 import { buildStats, DEFAULT_RANGE, lastActiveDay, RANGES, type Range, windowOf } from "./stats.ts";
 import "./progress.css";
@@ -86,6 +87,7 @@ export function ProgressView() {
         <CardsChart key={`cards:${build}`} stats={stats} window={window} />
         <TimeChart key={`time:${build}`} stats={stats} window={window} />
       </div>
+      <Memory key={`memory:${build}`} stats={stats} window={window} />
       <LearningCalendar
         key={`calendar:${build}`}
         stats={stats}

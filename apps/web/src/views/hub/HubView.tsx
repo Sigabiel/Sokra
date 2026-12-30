@@ -8,11 +8,10 @@ import { Button } from "@/components/ui/button.tsx";
 import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
-import { ModuleCardTile, ProposalList, StatTiles } from "@/views/flashcards/Overview.tsx";
+import { ModuleCardTile, ProposalList } from "@/views/flashcards/Overview.tsx";
 import { StreakCard } from "./StreakCard.tsx";
-import { WeekCard } from "./WeekCard.tsx";
 
-/** The Learning Hub: what is due today, proposals to look at, and where the learner left off. */
+/** The Learning Hub: the streak, where the learner left off, their modules, then proposals and sessions. */
 export function HubView() {
   const t = useT();
   const intl = useIntl();
@@ -66,10 +65,6 @@ export function HubView() {
       {isMobile && <AppNotice />}
 
       <StreakCard />
-
-      {data && <StatTiles overview={data} phoneTwo />}
-
-      <WeekCard />
 
       {last && (
         <section

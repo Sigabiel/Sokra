@@ -1,19 +1,21 @@
 import { useId, useMemo, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
-import { ChartPanel } from "./ChartPanel.tsx";
+import { ChartPanel, LegendItem } from "./ChartPanel.tsx";
 import { useFormat } from "./format.ts";
+import { GOAL_COLOR, goalLabel } from "./goals.ts";
 import { useDrawing } from "./motion.tsx";
-import { axis, growth, type Stats, type Window } from "./stats.ts";
+import { axis, GOALS, type GrowthDay, growth, type Stats, type Window } from "./stats.ts";
 import { useTip } from "./Tip.tsx";
 
 const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
-const ADDED = "color-mix(in srgb, var(--concept) 45%, var(--surface-raised))";
+const ADDED = "var(--ink-muted)";
 const LEARNED = "var(--concept)";
 
-type Series = ReturnType<typeof growth>;
+type Series = GrowthDay[];
+const goalsIn = (data: Series) => GOALS.filter((goal) => data.some((d) => d.byGoal[goal] > 0));
 
-/** Two lines: concepts in the learner's cards, and learned ones. They draw themselves, their numbers count along. */
+/** Concepts stacked by goal, with the learned ones as a line. They draw themselves, their numbers count along. */
 function Lines({ data }: { data: Series }) {
   const t = useT();
   const f = useFormat();
@@ -34,10 +36,24 @@ function Lines({ data }: { data: Series }) {
   const x = (i: number) => L + (i * (W - L - R)) / n;
   const y = (v: number) => top0 + (1 - v / top) * (H - top0 - B);
   // biome-ignore lint/correctness/useExhaustiveDependencies: x and y follow from data and size
-  const [added, learned] = useMemo(() => {
+  const areas = useMemo(() => {
+    const goals = goalsIn(data);
+    const edge = (upTo: number) =>
+      data.map((d, i) => {
+        const sum = goals.slice(0, upTo).reduce((n, goal) => n + d.byGoal[goal], 0);
+        return `${x(i).toFixed(1)} ${y(sum).toFixed(1)}`;
+      });
+    return goals.map((goal, i) => ({
+      goal,
+      line: `M${edge(i + 1).join("L")}`,
+      area: `M${edge(i + 1).join("L")}L${edge(i).reverse().join("L")}Z`,
+    }));
+  }, [data, W]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: x and y follow from data and size
+  const learned = useMemo(() => {
     const line = (pick: (d: Series[number]) => number) =>
       data.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(pick(d)).toFixed(1)}`).join("");
-    return [line((d) => d.added), line((d) => d.learned)];
+    return line((d) => d.learned);
   }, [data, W]);
 
   // Where the pens are now.
@@ -88,8 +104,12 @@ function Lines({ data }: { data: Series }) {
           </text>
         ))}
         <g clipPath={`url(#${clip})`} fill="none" strokeWidth={2} strokeLinejoin="round">
-          <path d={added} stroke={ADDED} />
-          <path d={`${learned}L${x(n)} ${y(0)}L${x(0)} ${y(0)}Z`} fill={LEARNED} opacity={0.1} />
+          {areas.map((a) => (
+            <g key={a.goal}>
+              <path d={a.area} fill={GOAL_COLOR[a.goal]} opacity={0.22} />
+              <path d={a.line} stroke={GOAL_COLOR[a.goal]} strokeWidth={1.5} />
+            </g>
+          ))}
           <path d={learned} stroke={LEARNED} />
         </g>
         {hover !== null && (
@@ -129,7 +149,12 @@ function Lines({ data }: { data: Series }) {
               {
                 title: f.date(d.day, { month: "long", day: "numeric", year: "numeric" }),
                 rows: [
-                  { color: ADDED, label: t("progress.growth.added"), value: f.number(d.added) },
+                  ...goalsIn(data).map((goal) => ({
+                    color: GOAL_COLOR[goal],
+                    label: t(goalLabel(goal)),
+                    value: f.number(d.byGoal[goal]),
+                  })),
+                  { label: t("progress.growth.added"), value: f.number(d.added) },
                   { color: LEARNED, label: t("progress.growth.learned"), value: f.number(d.learned) },
                 ],
               },
@@ -152,14 +177,30 @@ export function GrowthChart({ stats, window: w }: { stats: Stats; window: Window
   const f = useFormat();
   const data = useMemo(() => growth(stats, w), [stats, w]);
   // One row a day would be hundreds: weekly for a year, every four weeks beyond.
+  const goals = goalsIn(data);
   const every = data.length > 370 ? 28 : data.length > 45 ? 7 : 1;
   return (
     <ChartPanel
       title={t("progress.growth.title")}
-      note={t("progress.growth.note")}
+      note={
+        <>
+          {goals.map((goal) => (
+            <LegendItem key={goal} color={GOAL_COLOR[goal]}>
+              {t(goalLabel(goal))}
+            </LegendItem>
+          ))}
+          <LegendItem color={LEARNED}>{t("progress.standing.learned")}</LegendItem>
+          <span className="basis-full">{t("progress.growth.note")}</span>
+        </>
+      }
       chart={<Lines data={data} />}
       table={{
-        head: [t("progress.day"), t("progress.growth.added"), t("progress.growth.learned")],
+        head: [
+          t("progress.day"),
+          ...goals.map((goal) => t(goalLabel(goal))),
+          t("progress.growth.added"),
+          t("progress.growth.learned"),
+        ],
         rows: [...data]
           .reverse()
           .filter((_, i) => i % every === 0)
@@ -167,6 +208,7 @@ export function GrowthChart({ stats, window: w }: { stats: Stats; window: Window
             key: d.day,
             cells: [
               f.date(d.day, { month: "short", day: "numeric", year: "numeric" }),
+              ...goals.map((goal) => f.number(d.byGoal[goal])),
               f.number(d.added),
               f.number(d.learned),
             ],

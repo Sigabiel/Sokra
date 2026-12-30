@@ -753,18 +753,20 @@ export function progressStats(dailyGoal: number): ProgressDto {
     {
       today: dayKey(new Date()),
       dailyGoal,
-      modules: db.modules,
+      modules: db.modules.map((m) => ({ id: m.id, name: m.name, exam: m.examDate })),
       concepts: db.concepts,
       terms: db.terms.map((t) => ({
         id: t.id,
         moduleId: t.moduleId,
         conceptId: t.conceptId,
-        unlockedAt: t.state === "in_rotation" && t.goal !== "reference" ? (t.unlockedAt ?? null) : null,
+        goal: t.dismissed ? null : t.goal,
+        unlockedAt: t.state === "in_rotation" ? t.unlockedAt : null,
       })),
       cards: db.cards.map((c) => ({
         moduleId: c.moduleId,
         conceptId: c.conceptId,
         active: c.status === "active",
+        deleted: false,
         retired: false,
         createdAt: c.createdAt,
         resetAt: null,

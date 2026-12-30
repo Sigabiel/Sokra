@@ -1,5 +1,7 @@
 import type { Rating } from "@sokra/shared";
+import { fsrs } from "ts-fsrs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { replay } from "../cards/schedule.ts";
 import { testContext } from "../test/context.ts";
 import { computeProgress, type ProgressInput } from "./compute.ts";
 import { progress } from "./store.ts";
@@ -17,6 +19,7 @@ const card = (
   moduleId: "m1",
   conceptId,
   active: true,
+  deleted: false,
   retired: false,
   createdAt: at(-60),
   resetAt: null,
@@ -30,8 +33,8 @@ const compute = (input: Partial<ProgressInput>) =>
       today: "2026-12-30",
       dailyGoal: 20,
       modules: [
-        { id: "m1", name: "Analysis II" },
-        { id: "m2", name: "Unused" },
+        { id: "m1", name: "Analysis II", exam: "2026-12-10" },
+        { id: "m2", name: "Unused", exam: null },
       ],
       concepts: [{ id: "a", name: "Gradient" }],
       terms: [],
@@ -57,15 +60,15 @@ describe("cards", () => {
           [3, "good"],
           [4, "again"],
         ]),
-        card(null, [[3, "hard"]], { active: false }),
+        card(null, [[3, "hard"]], { active: false, deleted: true }),
       ],
     });
     expect(p.first).toBe("2026-12-03");
     expect(p.cardDays).toEqual([
-      { day: "2026-12-03", moduleId: "m1", reviews: 2, forgot: 0, ms: 20_000, concepts: [0] },
-      { day: "2026-12-04", moduleId: "m1", reviews: 1, forgot: 1, ms: 10_000, concepts: [0] },
+      { day: "2026-12-03", moduleId: "m1", goal: null, reviews: 2, forgot: 0, ms: 20_000, concepts: [0] },
+      { day: "2026-12-04", moduleId: "m1", goal: null, reviews: 1, forgot: 1, ms: 10_000, concepts: [0] },
     ]);
-    expect(p.modules).toEqual([{ id: "m1", name: "Analysis II" }]);
+    expect(p.modules).toEqual([{ id: "m1", name: "Analysis II", exam: "2026-12-10" }]);
     expect(p.concepts[0]).toMatchObject({ added: "2026-12-03", learned: null, standing: "forgot" });
   });
 
@@ -97,9 +100,66 @@ describe("concepts", () => {
 
   it("count as repeated from the second day on, and as new from the unlock", () => {
     expect(only([card("a", [[3, "again"]])])?.standing).toBe("new");
-    const unlocked = [{ id: "t", moduleId: "m1", conceptId: "a", unlockedAt: at(2) }];
+    const unlocked = [{ id: "t", moduleId: "m1", conceptId: "a", goal: null, unlockedAt: at(2) }];
     expect(only([card("a", [[3, "good"]])], unlocked)?.added).toBe("2026-12-02");
     expect(only([], unlocked)).toMatchObject({ added: "2026-12-02", standing: "new" });
+  });
+});
+
+describe("learning goals", () => {
+  const term = (id: string, goal: "long_term" | "until_exam" | "reference", conceptId = "a") => ({
+    id,
+    moduleId: "m1",
+    conceptId,
+    goal,
+    unlockedAt: null,
+  });
+
+  it("split cards and concepts; the longest-lasting goal of a concept counts", () => {
+    const p = compute({
+      terms: [term("t1", "until_exam"), term("t2", "long_term")],
+      cards: [card("a", [[3, "good"]]), card(null, [[3, "good"]])],
+    });
+    expect(p.cardDays.map((d) => [d.goal, d.reviews])).toEqual([
+      ["long_term", 1],
+      [null, 1],
+    ]);
+    expect(p.concepts[0]?.goal).toBe("long_term");
+  });
+
+  it("list concepts kept for reference without a date, and no module for them alone", () => {
+    const p = compute({ terms: [term("t1", "reference")] });
+    expect(p.concepts).toMatchObject([{ goal: "reference", added: null, memory: [] }]);
+    expect(p.modules).toEqual([]);
+    expect(compute({ terms: [term("t1", "until_exam")] }).concepts).toEqual([]);
+  });
+
+  it("keep the stability after the last review of each day, on the scheduler's own curve", () => {
+    const p = compute({
+      cards: [
+        card("a", [
+          [3, "good"],
+          [3, "good"],
+          [8, "good"],
+        ]),
+        card("a", [[4, "good"]], { active: false, deleted: true }),
+      ],
+    });
+    const [memory] = p.concepts[0]?.memory ?? [];
+    expect(p.concepts[0]?.memory).toHaveLength(1);
+    expect(memory?.map(([day]) => day)).toEqual(["2026-12-03", "2026-12-08"]);
+    const { decay, factor } = p.forgetting;
+    // Stability is defined as the days until 90 %, and a card is scheduled for that point.
+    const stability = memory?.at(-1)?.[1] ?? 0;
+    expect((1 + (factor * stability) / stability) ** decay).toBeCloseTo(0.9);
+    const { card: state } = replay(
+      at(-60),
+      [at(3), at(3), at(8)].map((reviewedAt) => ({ rating: "good", reviewedAt })),
+    );
+    expect(stability).toBeCloseTo(state.stability, 1);
+    const ahead = new Date(state.last_review?.getTime() ?? 0);
+    ahead.setDate(ahead.getDate() + 100);
+    expect((1 + (factor * 100) / stability) ** decay).toBeCloseTo(fsrs().retrievability(state, ahead), 3);
   });
 });
 
@@ -112,7 +172,7 @@ describe("lectures and sessions", () => {
     createdAt,
     messages: messages.map(([when, fromLearner, unlocked = []]) => ({ at: when, fromLearner, unlocked })),
   });
-  const terms = [{ id: "t", moduleId: "m1", conceptId: "a", unlockedAt: at(2) }];
+  const terms = [{ id: "t", moduleId: "m1", conceptId: "a", goal: null, unlockedAt: at(2) }];
   const MIN = 60_000;
 
   it("measure time between messages, with long pauses cut, on the day it was spent", () => {

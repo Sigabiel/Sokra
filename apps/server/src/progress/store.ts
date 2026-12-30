@@ -9,7 +9,7 @@ const LIVE = { deletedAt: null } as const;
 export async function progress(ctx: DataContext, dailyGoal: number, now = new Date()): Promise<ProgressDto> {
   const { db } = ctx;
   const [modules, concepts, terms, cards, sessions, unlocks] = await Promise.all([
-    db.module.findMany({ select: { id: true, name: true } }),
+    db.module.findMany({ select: { id: true, name: true, examDate: true } }),
     db.concept.findMany({ select: { id: true, name: true } }),
     db.moduleTerm.findMany({
       where: { conceptId: { not: null } },
@@ -20,7 +20,7 @@ export async function progress(ctx: DataContext, dailyGoal: number, now = new Da
         goal: true,
         unlockedAt: true,
         deletedAt: true,
-        outlineNode: { select: { moduleId: true } },
+        outlineNode: { select: { moduleId: true, deletedAt: true } },
       },
     }),
     // Reviews of deleted cards happened too, so they count (as they do for the streak). Active cards
@@ -72,7 +72,12 @@ export async function progress(ctx: DataContext, dailyGoal: number, now = new Da
     {
       today: dayKey(now),
       dailyGoal,
-      modules,
+      modules: modules.map((m) => ({
+        id: m.id,
+        name: m.name,
+        // Stored as a plain date at midnight UTC.
+        exam: m.examDate?.toISOString().slice(0, 10) ?? null,
+      })),
       concepts,
       terms: terms.flatMap((t) =>
         t.conceptId
@@ -80,8 +85,8 @@ export async function progress(ctx: DataContext, dailyGoal: number, now = new Da
               id: t.id,
               moduleId: t.outlineNode.moduleId,
               conceptId: t.conceptId,
-              unlockedAt:
-                !t.deletedAt && t.state === "in_rotation" && t.goal !== "reference" ? t.unlockedAt : null,
+              goal: t.deletedAt || t.outlineNode.deletedAt ? null : t.goal,
+              unlockedAt: !t.deletedAt && t.state === "in_rotation" ? t.unlockedAt : null,
             }
           : [],
       ),
@@ -89,6 +94,7 @@ export async function progress(ctx: DataContext, dailyGoal: number, now = new Da
         moduleId: c.moduleId,
         conceptId: c.conceptId,
         active: !c.deletedAt && c.status === "active",
+        deleted: c.deletedAt !== null,
         retired: c.retiredAt !== null,
         createdAt: c.createdAt,
         resetAt: c.scheduleResetAt,

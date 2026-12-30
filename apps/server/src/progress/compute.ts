@@ -4,13 +4,14 @@
  */
 import type {
   ConceptStanding,
+  LearningGoal,
   ProgressCardDay,
   ProgressConcept,
   ProgressDto,
   ProgressSession,
   Rating,
 } from "@sokra/shared";
-import { spacedSince } from "../cards/schedule.ts";
+import { FORGETTING, spacedSince, stabilityLog } from "../cards/schedule.ts";
 import { LEARNED_DAYS } from "../lectures/progress.ts";
 
 /** A longer pause between two messages counts as this much learning time. */
@@ -19,15 +20,23 @@ export const MAX_PAUSE_MS = 5 * 60 * 1000;
 export interface ProgressInput {
   today: string;
   dailyGoal: number;
-  modules: { id: string; name: string }[];
+  modules: { id: string; name: string; exam: string | null }[];
   concepts: { id: string; name: string }[];
-  /** Module terms with a concept. `unlockedAt` only for terms in rotation that are not reference-only. */
-  terms: { id: string; moduleId: string; conceptId: string; unlockedAt: Date | null }[];
+  /** Module terms with a concept. `goal` and `unlockedAt` only while the term is there and in rotation. */
+  terms: {
+    id: string;
+    moduleId: string;
+    conceptId: string;
+    goal: LearningGoal | null;
+    unlockedAt: Date | null;
+  }[];
   cards: {
     moduleId: string | null;
     conceptId: string | null;
     /** In the learner's rotation (or retired after the exam): only these decide whether a concept is learned. */
     active: boolean;
+    /** Its reviews happened, but the learner threw the card away. */
+    deleted: boolean;
     retired: boolean;
     createdAt: Date;
     resetAt: Date | null;
@@ -50,9 +59,18 @@ interface Entry {
   cards: ProgressInput["cards"];
 }
 
+/** When a concept has several terms in a module, the goal that lasts longest counts. */
+const GOALS: LearningGoal[] = ["long_term", "until_exam", "reference"];
+
 const earlier = (a: string | null, b: string) => (a === null || b < a ? b : a);
 
 export function computeProgress(input: ProgressInput, dayKey: (date: Date) => string): ProgressDto {
+  const goals = new Map<string, LearningGoal>();
+  for (const t of input.terms) {
+    const key = `${t.moduleId}:${t.conceptId}`;
+    const known = goals.get(key);
+    if (t.goal && (!known || GOALS.indexOf(t.goal) < GOALS.indexOf(known))) goals.set(key, t.goal);
+  }
   const names = new Map(input.concepts.map((c) => [c.id, c.name]));
   const entries: Entry[] = [];
   const indexes = new Map<string, number>();
@@ -64,7 +82,16 @@ export function computeProgress(input: ProgressInput, dayKey: (date: Date) => st
       indexes.set(key, index);
       const name = names.get(conceptId) ?? "";
       entries.push({
-        dto: { id: conceptId, name, moduleId, added: null, learned: null, standing: "new" },
+        dto: {
+          id: conceptId,
+          name,
+          moduleId,
+          added: null,
+          learned: null,
+          standing: "new",
+          goal: goals.get(key) ?? null,
+          memory: [],
+        },
         cards: [],
       });
     }
@@ -75,12 +102,13 @@ export function computeProgress(input: ProgressInput, dayKey: (date: Date) => st
   const cardDays = new Map<string, ProgressCardDay>();
   for (const card of input.cards) {
     const index = card.conceptId && card.reviews.length ? indexOf(card.moduleId, card.conceptId) : null;
+    const goal = goals.get(`${card.moduleId}:${card.conceptId}`) ?? null;
     for (const r of card.reviews) {
       const day = dayKey(r.reviewedAt);
-      const key = `${day}:${card.moduleId}`;
+      const key = `${day}:${card.moduleId}:${goal}`;
       let entry = cardDays.get(key);
       if (!entry) {
-        entry = { day, moduleId: card.moduleId, reviews: 0, forgot: 0, ms: 0, concepts: [] };
+        entry = { day, moduleId: card.moduleId, goal, reviews: 0, forgot: 0, ms: 0, concepts: [] };
         cardDays.set(key, entry);
       }
       entry.reviews++;
@@ -93,9 +121,10 @@ export function computeProgress(input: ProgressInput, dayKey: (date: Date) => st
   }
   const terms = new Map(input.terms.map((t) => [t.id, t]));
   for (const t of input.terms) {
-    if (!t.unlockedAt) continue;
+    // Concepts kept for reference have no cards, so they are listed even when nothing dates them.
+    if (!t.unlockedAt && t.goal !== "reference") continue;
     const concept = entries[indexOf(t.moduleId, t.conceptId)]?.dto;
-    if (concept) concept.added = earlier(concept.added, dayKey(t.unlockedAt));
+    if (concept && t.unlockedAt) concept.added = earlier(concept.added, dayKey(t.unlockedAt));
   }
 
   const sessions: ProgressSession[] = [];
@@ -137,24 +166,42 @@ export function computeProgress(input: ProgressInput, dayKey: (date: Date) => st
   for (const { dto, cards } of entries) {
     dto.learned = learnedOn(cards, dayKey);
     dto.standing = dto.learned ? "learned" : standing(cards, dayKey);
+    dto.memory = cards.filter((c) => !c.deleted).flatMap((c) => memoryOf(c, dayKey) ?? []);
   }
 
   const days = [...cardDays.values()].sort((a, b) => a.day.localeCompare(b.day));
   const all = [...days.map((d) => d.day), ...sessions.flatMap((s) => s.days.map((d) => d.day))];
   const first = all.reduce<string | null>(earlier, null);
-  const used = new Set([...entries.map((e) => e.dto), ...days, ...sessions].map((x) => x.moduleId));
+  const met = entries.map((e) => e.dto).filter((c) => c.added);
+  const used = new Set([...met, ...days, ...sessions].map((x) => x.moduleId));
   return {
     today: input.today,
     first,
     dailyGoal: input.dailyGoal,
+    forgetting: FORGETTING,
     modules: input.modules
       .filter((m) => used.has(m.id))
-      .map(({ id, name }) => ({ id, name }))
+      .map(({ id, name, exam }) => ({ id, name, exam }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     concepts: entries.map((e) => e.dto),
     cardDays: days,
     sessions,
   };
+}
+
+/** Reviews that count for the schedule: the ones since "Reset schedule". */
+const scheduled = (c: ProgressInput["cards"][number]) =>
+  c.resetAt ? c.reviews.filter((r) => r.reviewedAt >= (c.resetAt as Date)) : c.reviews;
+
+/** The card's stability at the end of each day it was reviewed on; null without reviews. */
+function memoryOf(
+  card: ProgressInput["cards"][number],
+  dayKey: (date: Date) => string,
+): ProgressConcept["memory"] | null {
+  const days = new Map<string, number>();
+  for (const { at, stability } of stabilityLog(card.resetAt ?? card.createdAt, scheduled(card)))
+    days.set(dayKey(at), Math.round(stability * 100) / 100);
+  return days.size ? [[...days]] : null;
 }
 
 /** The day the last of the concept's cards reached 21 days, if all of them are there now. */
@@ -165,8 +212,7 @@ function learnedOn(cards: ProgressInput["cards"], dayKey: (date: Date) => string
   const counted = open.length ? open : active;
   let last: Date | null = null;
   for (const c of counted) {
-    const reviews = c.resetAt ? c.reviews.filter((r) => r.reviewedAt >= (c.resetAt as Date)) : c.reviews;
-    const at = spacedSince(c.resetAt ?? c.createdAt, reviews, LEARNED_DAYS);
+    const at = spacedSince(c.resetAt ?? c.createdAt, scheduled(c), LEARNED_DAYS);
     if (!at) return null;
     if (!last || at > last) last = at;
   }

@@ -3,7 +3,21 @@
  * module needs no request. Days are whole numbers (days since 1970) here; `dayDate` turns one into a
  * Date at midnight UTC, to be formatted with `timeZone: "UTC"`.
  */
-import type { ConceptStanding, ProgressDto } from "@sokra/shared";
+import type { ConceptStanding, LearningGoal, ProgressDto } from "@sokra/shared";
+
+/** What concepts are kept for; "open" while the learner has not decided. */
+export const GOALS = ["long_term", "until_exam", "reference", "open"] as const satisfies (
+  | LearningGoal
+  | "open"
+)[];
+export type Goal = (typeof GOALS)[number];
+export type PerGoal<T> = Record<Goal, T>;
+export const perGoal = <T>(value: (goal: Goal) => T): PerGoal<T> => ({
+  long_term: value("long_term"),
+  until_exam: value("until_exam"),
+  reference: value("reference"),
+  open: value("open"),
+});
 
 export const RANGES = ["7", "30", "12m", "all"] as const;
 export type Range = (typeof RANGES)[number];
@@ -35,6 +49,8 @@ export interface Visit {
 
 export interface DayStats {
   reviews: number;
+  /** The reviews by what their concept is kept for. */
+  byGoal: PerGoal<number>;
   forgot: number;
   cardMs: number;
   lectureMs: number;
@@ -55,19 +71,33 @@ export interface LectureStats {
   concepts: { id: string; name: string; standing: ConceptStanding }[];
 }
 
+export interface ConceptStats {
+  id: string;
+  name: string;
+  /** Null for concepts kept for reference that never came up. */
+  added: number | null;
+  learned: number | null;
+  goal: Goal;
+  /** Per card, the stability after each day it was reviewed on, oldest first. */
+  memory: { day: number; stability: number }[][];
+}
+
 export interface Stats {
   today: number;
   first: number | null;
   goal: number;
   days: Map<number, DayStats>;
   /** Each concept once, also when several modules use it. */
-  concepts: { id: string; name: string; added: number; learned: number | null }[];
+  concepts: ConceptStats[];
+  forgetting: ProgressDto["forgetting"];
+  exams: { module: string; day: number }[];
   /** Newest first. */
   lectures: LectureStats[];
 }
 
 const empty = (): DayStats => ({
   reviews: 0,
+  byGoal: perGoal(() => 0),
   forgot: 0,
   cardMs: 0,
   lectureMs: 0,
@@ -96,6 +126,7 @@ export function buildStats(dto: ProgressDto, moduleId?: string): Stats {
   for (const c of dto.cardDays.filter(inModule)) {
     const entry = at(c.day);
     entry.reviews += c.reviews;
+    entry.byGoal[c.goal ?? "open"] += c.reviews;
     entry.forgot += c.forgot;
     entry.cardMs += c.ms;
     for (const index of c.concepts) {
@@ -133,17 +164,36 @@ export function buildStats(dto: ProgressDto, moduleId?: string): Stats {
   }
   lectures.sort((a, b) => b.day - a.day);
 
-  // A concept used in several modules is new with the first and learned with the last of them.
-  const concepts = new Map<string, Stats["concepts"][number]>();
+  // A concept used in several modules is new with the first and learned with the last of them, and it
+  // is kept for the longest-lasting of their goals.
+  const concepts = new Map<string, ConceptStats>();
   for (const c of dto.concepts.filter(inModule)) {
-    if (!c.added) continue;
-    const added = dayNumber(c.added);
-    const learned = c.learned ? dayNumber(c.learned) : null;
+    if (!c.added && c.goal !== "reference") continue;
+    const next: ConceptStats = {
+      id: c.id,
+      name: c.name,
+      added: c.added ? dayNumber(c.added) : null,
+      learned: c.learned ? dayNumber(c.learned) : null,
+      goal: c.goal ?? "open",
+      memory: c.memory.map((card) => card.map(([day, stability]) => ({ day: dayNumber(day), stability }))),
+    };
     const known = concepts.get(c.id);
-    if (!known) concepts.set(c.id, { id: c.id, name: c.name, added, learned });
+    if (!known) concepts.set(c.id, next);
     else {
-      known.added = Math.min(known.added, added);
-      known.learned = known.learned === null || learned === null ? null : Math.max(known.learned, learned);
+      known.learned =
+        known.added === null
+          ? next.learned
+          : next.added === null
+            ? known.learned
+            : known.learned === null || next.learned === null
+              ? null
+              : Math.max(known.learned, next.learned);
+      known.added =
+        known.added === null || next.added === null
+          ? (known.added ?? next.added)
+          : Math.min(known.added, next.added);
+      if (GOALS.indexOf(next.goal) < GOALS.indexOf(known.goal)) known.goal = next.goal;
+      known.memory.push(...next.memory);
     }
   }
 
@@ -155,6 +205,10 @@ export function buildStats(dto: ProgressDto, moduleId?: string): Stats {
     days,
     concepts: [...concepts.values()],
     lectures,
+    forgetting: dto.forgetting,
+    exams: dto.modules.flatMap((m) =>
+      m.exam && (!moduleId || m.id === moduleId) ? [{ module: m.name, day: dayNumber(m.exam) }] : [],
+    ),
   };
 }
 
@@ -229,6 +283,7 @@ export interface Bucket {
   /** First day of the bucket. */
   day: number;
   reviews: number;
+  byGoal: PerGoal<number>;
   forgot: number;
   cardMs: number;
   lectureMs: number;
@@ -241,11 +296,20 @@ export function buckets(stats: Stats, w: Window): Bucket[] {
   if (w.monthly) for (let m = monthStart(w.from); m <= w.to; m = monthStart(m, 1)) starts.push(m);
   else for (let d = w.from; d <= w.to; d++) starts.push(d);
   return starts.map((day, i) => {
-    const bucket: Bucket = { day, reviews: 0, forgot: 0, cardMs: 0, lectureMs: 0, sessionMs: 0 };
+    const bucket: Bucket = {
+      day,
+      reviews: 0,
+      byGoal: perGoal(() => 0),
+      forgot: 0,
+      cardMs: 0,
+      lectureMs: 0,
+      sessionMs: 0,
+    };
     const end = Math.min(w.to + 1, starts[i + 1] ?? w.to + 1);
     for (let d = day; d < end; d++) {
       const x = dayOf(stats, d);
       bucket.reviews += x.reviews;
+      for (const goal of GOALS) bucket.byGoal[goal] += x.byGoal[goal];
       bucket.forgot += x.forgot;
       bucket.cardMs += x.cardMs;
       bucket.lectureMs += x.lectureMs;
@@ -255,14 +319,21 @@ export function buckets(stats: Stats, w: Window): Bucket[] {
   });
 }
 
-/** How many concepts the learner had and had learned at the end of each day of the window. */
-export function growth(stats: Stats, w: Window): { day: number; added: number; learned: number }[] {
-  const count = (pick: (c: Stats["concepts"][number]) => number | null) => {
+export interface GrowthDay {
+  day: number;
+  /** Concepts the learner had at the end of the day, in all and by goal, and how many were learned. */
+  added: number;
+  byGoal: PerGoal<number>;
+  learned: number;
+}
+
+export function growth(stats: Stats, w: Window): GrowthDay[] {
+  const count = (day: (c: ConceptStats) => number | null) => {
     const per = new Array<number>(w.to - w.from + 1).fill(0);
     for (const c of stats.concepts) {
-      const day = pick(c);
-      if (day === null || day > w.to) continue;
-      const index = Math.max(0, day - w.from);
+      const at = day(c);
+      if (at === null || at > w.to) continue;
+      const index = Math.max(0, at - w.from);
       per[index] = (per[index] ?? 0) + 1;
     }
     let total = 0;
@@ -272,7 +343,60 @@ export function growth(stats: Stats, w: Window): { day: number; added: number; l
     });
   };
   const learned = count((c) => c.learned);
-  return count((c) => c.added).map((added, i) => ({ day: w.from + i, added, learned: learned[i] ?? 0 }));
+  const goals = perGoal((goal) => count((c) => (c.goal === goal ? c.added : null)));
+  return count((c) => c.added).map((added, i) => ({
+    day: w.from + i,
+    added,
+    byGoal: perGoal((goal) => goals[goal][i] ?? 0),
+    learned: learned[i] ?? 0,
+  }));
+}
+
+/**
+ * How likely the learner knows the concept on a day, from 0 to 1: the forgetting curve of each of its
+ * cards since the last review before that day, averaged. Null before the first review.
+ */
+export function recall(stats: Stats, concept: ConceptStats, day: number): number | null {
+  const { decay, factor } = stats.forgetting;
+  let sum = 0;
+  let cards = 0;
+  for (const reviews of concept.memory) {
+    const last = reviews.findLast((r) => r.day <= day);
+    if (!last) continue;
+    sum += (1 + (factor * (day - last.day)) / last.stability) ** decay;
+    cards++;
+  }
+  return cards ? sum / cards : null;
+}
+
+/** The average recall per goal on one day; null for a goal without a repeated concept. */
+export function recallByGoal(stats: Stats, day: number): PerGoal<number | null> {
+  const sums = perGoal(() => ({ sum: 0, n: 0 }));
+  for (const c of stats.concepts) {
+    const value = recall(stats, c, day);
+    if (value === null) continue;
+    sums[c.goal].sum += value;
+    sums[c.goal].n++;
+  }
+  return perGoal((goal) => (sums[goal].n ? sums[goal].sum / sums[goal].n : null));
+}
+
+/** Points of the recall chart at most; more could not be told apart. */
+const RECALL_POINTS = 150;
+
+/**
+ * Recall per goal over the window, and on for half of it (up to half a year) as it fades when nothing
+ * is reviewed any more. Today is always one of the days.
+ */
+export function recallSeries(stats: Stats, w: Window): { day: number; recall: PerGoal<number | null> }[] {
+  const ahead = Math.min(182, Math.ceil((w.to - w.from + 1) / 2));
+  const step = Math.ceil((w.to - w.from + ahead) / RECALL_POINTS);
+  const back = Math.floor((w.to - w.from) / step);
+  const count = back + Math.floor(ahead / step) + 1;
+  return Array.from({ length: count }, (_, i) => {
+    const day = w.to + (i - back) * step;
+    return { day, recall: recallByGoal(stats, day) };
+  });
 }
 
 /** Calendar shade by learning time: none, under 10 minutes, under 30, under an hour, more. */

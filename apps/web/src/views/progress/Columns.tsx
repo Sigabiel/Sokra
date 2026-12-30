@@ -3,7 +3,8 @@ import { useIsMobile } from "@/hooks/use-mobile.ts";
 import { useT } from "@/i18n/LocaleProvider.tsx";
 import { ChartPanel, LegendItem } from "./ChartPanel.tsx";
 import { type Format, useFormat } from "./format.ts";
-import { axis, type Bucket, buckets, type Stats, totals, type Window } from "./stats.ts";
+import { GOAL_COLOR, goalLabel } from "./goals.ts";
+import { axis, type Bucket, buckets, GOALS, type Stats, totals, type Window } from "./stats.ts";
 import { useTip } from "./Tip.tsx";
 
 const CARD_STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
@@ -52,8 +53,8 @@ function Columns({
   steps: readonly number[];
   goal?: number;
   goalLabel?: string;
-  /** Last line of the tooltip. */
-  extra: (b: Bucket) => { label: string; value: string };
+  /** Last lines of the tooltip. */
+  extra: (b: Bucket) => { label: string; value: string }[];
   label: string;
 }) {
   const f = useFormat();
@@ -146,7 +147,7 @@ function Columns({
                           label: s.name,
                           value: format(s.value(b)),
                         })),
-                        extra(b),
+                        ...extra(b),
                       ],
                     },
                     e,
@@ -189,41 +190,65 @@ export function CardsChart({ stats, window: w }: { stats: Stats; window: Window 
   const data = buckets(stats, w);
   const sum = totals(stats, w);
   const studied = [...stats.days].filter(([d, x]) => d >= w.from && d <= w.to && x.reviews > 0).length;
+  // Every goal there is in this range; the colors stay with the goal.
+  const series: Series[] = GOALS.filter((goal) => data.some((b) => b.byGoal[goal] > 0)).map((goal) => ({
+    name: t(goalLabel(goal)),
+    color: GOAL_COLOR[goal],
+    value: (b) => b.byGoal[goal],
+  }));
   const title = t(w.monthly ? "progress.chart.cardsMonth" : "progress.chart.cardsDay");
   return (
     <ChartPanel
       title={title}
       note={
-        sum.remembered === null
-          ? t("progress.chart.empty")
-          : t("progress.chart.average", {
-              percent: f.percent(sum.remembered),
-              count: Math.round(sum.reviews / Math.max(1, studied)),
-            })
+        <>
+          {series.map((s) => (
+            <LegendItem key={s.name} color={s.color}>
+              {s.name}
+            </LegendItem>
+          ))}
+          <span className="basis-full">
+            {sum.remembered === null
+              ? t("progress.chart.empty")
+              : t("progress.chart.average", {
+                  percent: f.percent(sum.remembered),
+                  count: Math.round(sum.reviews / Math.max(1, studied)),
+                })}
+          </span>
+        </>
       }
       chart={
         <Columns
           data={data}
           window={w}
           label={title}
-          series={[{ name: t("progress.series.cards"), color: "var(--chart-1)", value: (b) => b.reviews }]}
+          series={series}
           format={f.number}
           axisLabel={f.number}
           steps={CARD_STEPS}
           goal={w.monthly ? 0 : stats.goal}
           goalLabel={t("progress.chart.goal", { goal: stats.goal })}
-          extra={(b) => ({ label: t("progress.series.forgot"), value: f.number(b.forgot) })}
+          extra={(b) => [
+            { label: t("progress.total"), value: f.number(b.reviews) },
+            { label: t("progress.series.forgot"), value: f.number(b.forgot) },
+          ]}
         />
       }
       table={{
         head: [
           t(w.monthly ? "progress.month" : "progress.day"),
-          t("progress.series.cards"),
+          ...series.map((s) => s.name),
+          t("progress.total"),
           t("progress.series.forgot"),
         ],
         rows: [...data].reverse().map((b) => ({
           key: b.day,
-          cells: [bucketName(w, f, b), f.number(b.reviews), f.number(b.forgot)],
+          cells: [
+            bucketName(w, f, b),
+            ...series.map((s) => f.number(s.value(b))),
+            f.number(b.reviews),
+            f.number(b.forgot),
+          ],
         })),
       }}
     />
@@ -262,7 +287,7 @@ export function TimeChart({ stats, window: w }: { stats: Stats; window: Window }
             v >= 60 && v % 60 === 0 ? t("progress.hours", { hours: v / 60 }) : v === 0 ? "0" : time(v)
           }
           steps={w.monthly ? MONTH_MINUTES : DAY_MINUTES}
-          extra={(b) => ({ label: t("progress.total"), value: total(b) })}
+          extra={(b) => [{ label: t("progress.total"), value: total(b) }]}
         />
       }
       table={{

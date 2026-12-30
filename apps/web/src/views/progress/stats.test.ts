@@ -11,6 +11,8 @@ import {
   lastActiveDay,
   level,
   monthStart,
+  recall,
+  recallSeries,
   totals,
   weekday,
   windowOf,
@@ -25,15 +27,18 @@ const concept = (id: string, moduleId: string, added: string | null, learned: st
     added,
     learned,
     standing: learned ? "learned" : "kept",
+    goal: moduleId === "m1" ? "until_exam" : "long_term",
+    memory: added ? [[[added, 10]]] : [],
   }) satisfies ProgressConcept;
 
 const dto: ProgressDto = {
   today: "2026-12-30",
   first: "2026-11-10",
   dailyGoal: 20,
+  forgetting: { decay: -0.5, factor: 0.9 ** -2 - 1 },
   modules: [
-    { id: "m1", name: "Analysis II" },
-    { id: "m2", name: "Machine Learning" },
+    { id: "m1", name: "Analysis II", exam: "2027-02-01" },
+    { id: "m2", name: "Machine Learning", exam: null },
   ],
   concepts: [
     concept("gradient", "m1", "2026-11-10", "2026-12-05"),
@@ -42,9 +47,25 @@ const dto: ProgressDto = {
     concept("only-named", "m1", null),
   ],
   cardDays: [
-    { day: "2026-11-10", moduleId: "m1", reviews: 4, forgot: 1, ms: MIN, concepts: [0] },
-    { day: "2026-12-28", moduleId: "m1", reviews: 6, forgot: 1, ms: 5 * MIN, concepts: [0, 2] },
-    { day: "2026-12-28", moduleId: "m2", reviews: 4, forgot: 1, ms: 4 * MIN, concepts: [1] },
+    { day: "2026-11-10", moduleId: "m1", goal: "until_exam", reviews: 4, forgot: 1, ms: MIN, concepts: [0] },
+    {
+      day: "2026-12-28",
+      moduleId: "m1",
+      goal: "until_exam",
+      reviews: 6,
+      forgot: 1,
+      ms: 5 * MIN,
+      concepts: [0, 2],
+    },
+    {
+      day: "2026-12-28",
+      moduleId: "m2",
+      goal: "long_term",
+      reviews: 4,
+      forgot: 1,
+      ms: 4 * MIN,
+      concepts: [1],
+    },
   ],
   sessions: [
     {
@@ -154,8 +175,58 @@ describe("growth", () => {
   it("starts with what was there before the range", () => {
     const stats = buildStats(dto, "m1");
     const lines = growth(stats, windowOf(stats, "7"));
-    expect(lines[0]).toEqual({ day: day("2026-12-24"), added: 1, learned: 1 });
-    expect(lines.at(-1)).toEqual({ day: day("2026-12-30"), added: 2, learned: 1 });
+    expect(lines[0]).toMatchObject({ day: day("2026-12-24"), added: 1, learned: 1 });
+    expect(lines.at(-1)).toMatchObject({ day: day("2026-12-30"), added: 2, learned: 1 });
+  });
+});
+
+describe("learning goals", () => {
+  const stats = buildStats(dto);
+
+  it("a concept in several modules is kept for the longest-lasting goal", () => {
+    expect(stats.concepts.map((c) => c.goal)).toEqual(["long_term", "until_exam"]);
+    expect(buildStats(dto, "m1").concepts[0]?.goal).toBe("until_exam");
+  });
+
+  it("split cards and concepts", () => {
+    const week = windowOf(stats, "7");
+    const monday = buckets(stats, week)[4];
+    expect(monday?.byGoal).toEqual({ long_term: 4, until_exam: 6, reference: 0, open: 0 });
+    expect(growth(stats, week).at(-1)?.byGoal).toMatchObject({ long_term: 1, until_exam: 1 });
+  });
+
+  it("count concepts for reference only once they came up", () => {
+    const lookup = { ...concept("schwarz", "m1", null), goal: "reference" as const };
+    const s = buildStats({ ...dto, concepts: [...dto.concepts, lookup] });
+    expect(s.concepts.at(-1)).toMatchObject({ id: "schwarz", added: null, goal: "reference" });
+    expect(totals(s, windowOf(s, "all")).added).toBe(2);
+  });
+
+  it("recall falls along the forgetting curve: 90 % after as many days as the stability", () => {
+    const only = buildStats(dto, "m1");
+    const [gradient] = only.concepts;
+    if (!gradient) throw new Error("missing");
+    expect(recall(only, gradient, day("2026-11-09"))).toBeNull();
+    expect(recall(only, gradient, day("2026-11-10"))).toBe(1);
+    expect(recall(only, gradient, day("2026-11-20"))).toBeCloseTo(0.9);
+    // Two cards: the average of both.
+    const both = stats.concepts[0];
+    expect(both && recall(stats, both, day("2026-12-20"))).toBeCloseTo(
+      ((recall(only, gradient, day("2026-12-20")) ?? 0) + 1) / 2,
+    );
+  });
+
+  it("the curve goes on past today and always has today on it", () => {
+    for (const range of ["7", "30", "12m", "all"] as const) {
+      const w = windowOf(stats, range);
+      const series = recallSeries(stats, w);
+      expect(series.some((d) => d.day === stats.today)).toBe(true);
+      expect(series.length).toBeLessThanOrEqual(152);
+      expect(series[0]?.day).toBeGreaterThanOrEqual(w.from);
+      expect(series.at(-1)?.recall.until_exam).toBeLessThan(
+        series.find((d) => d.day === stats.today)?.recall.until_exam ?? 0,
+      );
+    }
   });
 });
 
