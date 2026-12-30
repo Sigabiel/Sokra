@@ -14,6 +14,7 @@ import { cardRoutes } from "./routes/cards.ts";
 import { conceptRoutes } from "./routes/concepts.ts";
 import { documentRoutes, searchRoutes, sectionRoutes } from "./routes/documents.ts";
 import { moduleRoutes } from "./routes/modules.ts";
+import { progressRoutes } from "./routes/progress.ts";
 import { pushRoutes } from "./routes/push.ts";
 import { researchRoutes } from "./routes/research.ts";
 import { semanticRoutes } from "./routes/semantic.ts";
@@ -60,6 +61,7 @@ export function workspaceApi(
     .route("/concepts", conceptRoutes(ctx))
     .route("/settings", settingsRoutes(ctx))
     .route("/streak", streakRoutes(ctx))
+    .route("/progress", progressRoutes(ctx))
     .route("/semantic", semanticRoutes(ctx))
     .route("/usage", usageRoutes(ctx))
     .route("/push", pushRoutes(ctx, reminders));

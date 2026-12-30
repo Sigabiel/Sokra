@@ -878,6 +878,64 @@ export interface StreakDto {
   days: { day: string; state: StreakDayState }[];
 }
 
+// ---------- Progress statistics ----------
+
+/**
+ * How a concept stands after its last repetition: learned (every card at 21 days or more), kept
+ * (remembered on the last day it came up), forgot (forgot a card that day), or new (not repeated yet).
+ */
+export type ConceptStanding = "learned" | "kept" | "forgot" | "new";
+
+export interface ProgressConcept {
+  id: string;
+  name: string;
+  moduleId: string | null;
+  /** Day the learner first had it: unlocked, or its first review. Null when only a lecture names it. */
+  added: string | null;
+  /** Day its last card reached 21 days; null while it is not learned. */
+  learned: string | null;
+  standing: ConceptStanding;
+}
+
+/** Cards of one module on one day. */
+export interface ProgressCardDay {
+  day: string;
+  moduleId: string | null;
+  reviews: number;
+  forgot: number;
+  ms: number;
+  /** Reviewed concepts, as indexes into `ProgressDto.concepts`. */
+  concepts: number[];
+}
+
+/** A lecture or session with the days the learner took part in it. */
+export interface ProgressSession {
+  id: string;
+  lecture: boolean;
+  title: string;
+  moduleId: string | null;
+  /** Oldest first, never empty. `concepts` (indexes) are the ones unlocked in the lecture that day. */
+  days: { day: string; ms: number; concepts: number[] }[];
+}
+
+/**
+ * Everything the Progress view counts, per day and module. The view adds it up for the chosen range
+ * and module itself, so switching between them needs no request.
+ */
+export interface ProgressDto {
+  /** Today (YYYY-MM-DD, local date of the server). */
+  today: string;
+  /** First day with a review, lecture or session; null before the first one. */
+  first: string | null;
+  dailyGoal: number;
+  /** Modules that have anything to show, by name. */
+  modules: { id: string; name: string }[];
+  /** One entry per concept and module. */
+  concepts: ProgressConcept[];
+  cardDays: ProgressCardDay[];
+  sessions: ProgressSession[];
+}
+
 // ---------- Research modules ----------
 
 export const RESEARCH_DEPTHS = ["overview", "working", "formal"] as const;

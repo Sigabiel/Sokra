@@ -28,6 +28,8 @@ import { MaterialView } from "@/views/material/MaterialView.tsx";
 import { ModulesView } from "@/views/modules/ModulesView.tsx";
 import { ModuleView } from "@/views/modules/ModuleView.tsx";
 import { MoreView } from "@/views/more/MoreView.tsx";
+import { ProgressView } from "@/views/progress/ProgressView.tsx";
+import { RANGES, type Range } from "@/views/progress/stats.ts";
 import { ResearchNotifier } from "@/views/research/ResearchNotifier.tsx";
 import { ResearchView } from "@/views/research/ResearchView.tsx";
 import { SessionsView } from "@/views/sessions/SessionsView.tsx";
@@ -151,6 +153,16 @@ const routeTree = rootRoute.addChildren([
       dir: oneOf(SORT_DIRECTIONS, s.dir),
       doc: optional(s.doc),
       page: Number.isInteger(s.page) && Number(s.page) > 1 ? Number(s.page) : undefined,
+    }),
+  }),
+  createRoute({
+    ...parent,
+    path: "/progress",
+    component: ProgressView,
+    validateSearch: (s: Record<string, unknown>): { range?: Range; moduleId?: string } => ({
+      // The router reads ?range=30 as a number.
+      range: oneOf(RANGES, String(s.range)),
+      moduleId: optional(s.moduleId),
     }),
   }),
   createRoute({ ...parent, path: "/settings", component: SettingsView }),

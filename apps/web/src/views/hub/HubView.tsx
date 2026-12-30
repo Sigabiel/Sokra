@@ -10,6 +10,7 @@ import { useT } from "@/i18n/LocaleProvider.tsx";
 import { api } from "@/lib/api.ts";
 import { ModuleCardTile, ProposalList, StatTiles } from "@/views/flashcards/Overview.tsx";
 import { StreakCard } from "./StreakCard.tsx";
+import { WeekCard } from "./WeekCard.tsx";
 
 /** The Learning Hub: what is due today, proposals to look at, and where the learner left off. */
 export function HubView() {
@@ -67,6 +68,8 @@ export function HubView() {
       <StreakCard />
 
       {data && <StatTiles overview={data} phoneTwo />}
+
+      <WeekCard />
 
       {last && (
         <section

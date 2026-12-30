@@ -32,6 +32,7 @@ const VIEWS: { path: string; title: keyof typeof en | { text: string } | ((m: ty
   { path: "/flashcards/review", title: "review.title" },
   { path: "/concepts", title: "view.concepts.title" },
   { path: "/material", title: "view.material.title" },
+  { path: "/progress", title: "view.progress.title" },
   { path: "/settings", title: "view.settings.title" },
   { path: "/more", title: "view.more.title" },
 ];
@@ -102,6 +103,7 @@ test.describe("on a phone", () => {
     for (const [label, title] of [
       ["nav.concepts", "view.concepts.title"],
       ["nav.material", "view.material.title"],
+      ["nav.progress", "view.progress.title"],
       ["nav.settings", "view.settings.title"],
     ] as const) {
       await page.goto("/more");
@@ -125,6 +127,7 @@ test("the sidebar reaches every main view", async ({ page }) => {
     ["nav.flashcards", "view.flashcards.title"],
     ["nav.concepts", "view.concepts.title"],
     ["nav.material", "view.material.title"],
+    ["nav.progress", "view.progress.title"],
     ["nav.settings", "view.settings.title"],
     ["nav.hub", null],
   ] as const) {

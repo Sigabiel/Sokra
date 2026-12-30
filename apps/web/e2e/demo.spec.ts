@@ -23,6 +23,7 @@ const VIEWS = [
   ["/concepts", en["view.concepts.title"]],
   ["/concepts?tab=graph", en["view.concepts.title"]],
   ["/material?doc=an-notes", en["view.material.title"]],
+  ["/progress", en["view.progress.title"]],
   ["/settings", en["view.settings.title"]],
 ] as const;
 
@@ -104,4 +105,36 @@ test("the form for a new module opens, but nothing is created", async ({ page })
   await expect(blocked(page)).toBeVisible();
   await blocked(page).getByRole("button", { name: en["demo.dialog.close"] }).click();
   await expect(page.getByRole("link", { name: /Quantum Mechanics/ })).toHaveCount(0);
+});
+
+test("progress adds up another range, module and day", async ({ page }) => {
+  await open(page, "/progress");
+  const numbers = page.getByTestId("progress-numbers");
+  const sentence = page.getByTestId("progress-sentence");
+  await expect(sentence).toContainText("2 lectures");
+  await expect(numbers.getByText(en["progress.cards"])).toBeVisible();
+
+  await page.getByRole("button", { name: en["progress.range.7"], exact: true }).click();
+  await expect(page).toHaveURL(/range=/);
+  await expect(sentence).toContainText(en["progress.when.7"]);
+
+  // The lecture on images was held within the last day; today or yesterday is preselected.
+  await expect(page.getByTestId("progress-day")).toContainText("Images");
+  await page.getByTestId("progress-day").getByRole("link", { name: "Container image" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(en["view.concepts.title"]);
+  await page.goBack();
+
+  await page.getByRole("button", { name: en["progress.showTable"] }).first().click();
+  await expect(page.getByRole("columnheader", { name: en["progress.series.forgot"] })).toBeVisible();
+
+  await page.getByRole("combobox", { name: en["progress.module"] }).click();
+  await page.getByRole("option", { name: "Analysis II" }).click();
+  await expect(page).toHaveURL(/moduleId=/);
+  await expect(page.getByText(en["progress.lectures.none"])).toBeVisible();
+});
+
+test("the hub sums up the last seven days", async ({ page }) => {
+  await open(page, "/");
+  await page.getByTestId("hub-week").getByRole("link", { name: en["hub.week.open"] }).click();
+  await expect(page.getByTestId("progress-sentence")).toContainText(en["progress.when.7"]);
 });

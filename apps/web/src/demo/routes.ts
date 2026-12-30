@@ -471,6 +471,7 @@ const ROUTES: [route: string, handler: Handler][] = [
     },
   ],
   ["GET /streak", () => streak(settings.streak.dailyGoal)],
+  ["GET /progress", () => views.progressStats(settings.streak.dailyGoal)],
 
   // Concepts
   ["GET /concepts", (c) => views.conceptList(c.query.get("q"), c.query.get("moduleId"))],

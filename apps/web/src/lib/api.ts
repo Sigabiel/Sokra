@@ -48,6 +48,7 @@ import {
   type OutlineNodeInput,
   type OutlineNodeUpdate,
   type PageHighlight,
+  type ProgressDto,
   type ProviderId,
   type ProviderStatus,
   type ProviderUpdate,
@@ -370,6 +371,7 @@ export const api = {
     request<ReviewCard>(`/cards/${id}/review`, { method: "POST", body }),
   usage: (range: UsageRange) => request<UsageSummary>(`/usage?range=${range}`),
   streak: () => request<StreakDto>("/streak"),
+  progress: () => request<ProgressDto>("/progress"),
   researchRuns: () => request<ResearchRunSummary[]>("/research"),
   researchRun: (id: string) => request<ResearchRunDetail>(`/research/${encodeURIComponent(id)}`),
   createResearch: (topic: string) =>

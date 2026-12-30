@@ -115,6 +115,18 @@ export function intervalDays(card: Card): number {
   return card.last_review ? card.scheduled_days : 0;
 }
 
+/** Since when the card's interval has been `days` or more without a break; null when it is shorter now. */
+export function spacedSince(since: Date, reviews: ReviewRow[], days: number): Date | null {
+  let card = createEmptyCard(since);
+  let from: Date | null = null;
+  const sorted = [...reviews].sort((a, b) => a.reviewedAt.getTime() - b.reviewedAt.getTime());
+  for (const r of sorted) {
+    card = scheduler.next(card, r.reviewedAt, GRADE[r.rating]).card;
+    from = intervalDays(card) >= days ? (from ?? r.reviewedAt) : null;
+  }
+  return from;
+}
+
 /** A card that has not been learned yet, as if accepted at `at`. */
 export function newCard(at: Date): Card {
   return createEmptyCard(at);
