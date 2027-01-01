@@ -23,6 +23,15 @@ const systemDark = () => window.matchMedia("(prefers-color-scheme: dark)");
 const readPreference = () => parsePreference(localStorage.getItem(THEME_KEY));
 const currentTheme = () => resolveTheme(readPreference(), systemDark().matches);
 
+/**
+ * Chrome on Android paints the installed app's navigation bar in the manifest's theme_color and ignores the
+ * theme-color meta tags there. A manifest has one color for both themes, so "system" uses one without it
+ * (the bar then follows the phone) and a picked theme has its own. Chrome takes changes over when it next
+ * updates the installed app.
+ */
+export const manifestHref = (preference: ThemePreference) =>
+  preference === "system" ? "/manifest.webmanifest" : `/manifest-${preference}.webmanifest`;
+
 const listeners = new Set<() => void>();
 
 function apply() {
@@ -33,6 +42,8 @@ function apply() {
   if (surface)
     for (const meta of document.querySelectorAll('meta[name="theme-color"]'))
       meta.setAttribute("content", surface);
+  // The demo has no manifest.
+  document.querySelector('link[rel="manifest"]')?.setAttribute("href", manifestHref(readPreference()));
   for (const listener of listeners) listener();
 }
 
