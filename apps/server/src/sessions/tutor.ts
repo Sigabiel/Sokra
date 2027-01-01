@@ -185,6 +185,21 @@ export async function tutorContext(
   return context;
 }
 
+/**
+ * Claude signs its thinking together with everything before it (system prompt, tools, messages) and
+ * rejects a request that sends thinking back after any of that changed. Between turns it does change:
+ * the oldest messages drop out, and the system prompt follows the concept states. So thinking of
+ * earlier turns is left out; within a turn the AI SDK still sends it with the tool results. Other
+ * providers keep theirs: OpenAI needs its reasoning items next to the tool calls they led to.
+ */
+function withoutClaudeThinking(messages: ModelMessage[]): ModelMessage[] {
+  return messages.flatMap((m) => {
+    if (m.role !== "assistant" || typeof m.content === "string") return [m];
+    const content = m.content.filter((p) => !(p.type === "reasoning" && p.providerOptions?.anthropic));
+    return content.length > 0 ? [{ ...m, content }] : [];
+  });
+}
+
 /** Turns stored messages into model messages: assistant turns replay their tool calls and results. */
 export function historyMessages(messages: { role: string; text: string; parts: unknown }[]): ModelMessage[] {
   const result: ModelMessage[] = [];
@@ -194,7 +209,7 @@ export function historyMessages(messages: { role: string; text: string; parts: u
       continue;
     }
     const stored = (m.parts as { messages?: ModelMessage[] } | null)?.messages;
-    if (Array.isArray(stored) && stored.length > 0) result.push(...stored);
+    if (Array.isArray(stored) && stored.length > 0) result.push(...withoutClaudeThinking(stored));
     else if (m.text) result.push({ role: "assistant", content: m.text });
   }
   // A transcript cut in the middle must not start with tool results whose calls were left out.
