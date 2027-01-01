@@ -189,6 +189,15 @@ test("the app is installable: manifest, icons and service worker", async ({ page
   expect(new URL(scope).pathname).toBe("/");
 });
 
+test("the manifest follows the picked theme from the first load", async ({ page }) => {
+  const manifest = page.locator('link[rel="manifest"]');
+  await page.goto("/");
+  await expect(manifest).toHaveAttribute("href", "/manifest.webmanifest");
+  await page.evaluate(() => localStorage.setItem("sokra.theme", "dark"));
+  await page.reload();
+  await expect(manifest).toHaveAttribute("href", "/manifest-dark.webmanifest");
+});
+
 test("the browser's install offer appears in the sidebar and opens its dialog", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("app-notice")).toHaveCount(0);

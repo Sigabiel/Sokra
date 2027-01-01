@@ -17,6 +17,9 @@
         const stored = localStorage.getItem("sokra.theme");
         const dark = stored ? stored === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
         document.documentElement.dataset.theme = dark ? "dark" : "light";
+        // The installed app's navigation bar on Android takes its color from the manifest (src/lib/theme.ts).
+        if (stored === "dark" || stored === "light")
+          document.querySelector('link[rel="manifest"]')?.setAttribute("href", `/manifest-${stored}.webmanifest`);
       } catch {}
     </script>
   </head>

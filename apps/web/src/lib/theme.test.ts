@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import tokens from "../../../../docs/design-system/tokens.json" with { type: "json" };
-import { parsePreference, resolveTheme, THEME_KEY } from "./theme.ts";
+import { manifestHref, parsePreference, resolveTheme, THEME_KEY } from "./theme.ts";
 
 const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 
@@ -24,6 +24,20 @@ describe("theme", () => {
     const surface = tokens.color.tokens.find((token) => token.name === "surface")?.value;
     expect(html).toContain(`content="${surface?.light}" media="(prefers-color-scheme: light)"`);
     expect(html).toContain(`content="${surface?.dark}" media="(prefers-color-scheme: dark)"`);
+  });
+
+  it("has a manifest per picked theme, equal but for the colors", () => {
+    const manifest = (preference: "system" | "light" | "dark") =>
+      JSON.parse(readFileSync(new URL(`../../public${manifestHref(preference)}`, import.meta.url), "utf8"));
+    const surface = tokens.color.tokens.find((token) => token.name === "surface")?.value;
+    const base = manifest("system");
+    expect(base).not.toHaveProperty("theme_color");
+    for (const theme of ["light", "dark"] as const)
+      expect(manifest(theme)).toEqual({
+        ...base,
+        background_color: surface?.[theme],
+        theme_color: surface?.[theme],
+      });
   });
 });
 
