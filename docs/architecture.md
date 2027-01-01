@@ -463,6 +463,27 @@ Sokra has accounts from the start, even when only one person uses it on their la
 - **One workspace per user:** every user has a folder `users/<id>/` with their own learning database, blobs, page images, vectors, settings and API keys. There are no global provider keys: each user configures their own providers, models and budget. Request handling picks the user's workspace once (`apps/server/src/app.ts`), and every route below works inside it unchanged, so one user's data can never show up in another's queries. Moving a user's progress to another Sokra later means moving that folder. The shared parts are only the embedding model in memory, the price list and the device ID.
 - Data from before workspaces (Sokra 0.1, one database in the data folder) moves into the local user's folder on first start.
 
+## Progress statistics
+
+View `/progress` (`apps/web/src/views/progress/`, mockup `docs/mockups/Progress.html`): what the learner did and what stuck, for a range and optionally one module. It has its own sidebar entry; the hub stays free of statistics (streak, where the learner left off, modules, then cards to review and recent sessions). Nothing is recorded for it: every number is counted from data the app keeps anyway, so past months show up as well.
+
+`GET /api/progress` returns one `ProgressDto`: cards per day and module, lectures and sessions with their days, and each concept with the day it joined, the day it was learned and how it stands. `apps/server/src/progress/compute.ts` counts it (pure; the demo uses the same code), `store.ts` reads the rows. The web app adds the days up for the chosen range and module (`stats.ts`), so switching needs no request.
+
+| Number | Counted from |
+| --- | --- |
+| New concepts | The first of `ModuleTerm.unlockedAt` (terms in rotation) and the concept's first review. A concept used in several modules counts once. |
+| Concepts repeated | Distinct concepts with at least one `ReviewEvent` in the range |
+| Concepts learned | Concepts whose active cards are all at 21 days or more now (`LEARNED_DAYS`), dated by the last card to get there, by replaying the review log. A lapse takes the concept back out; cards retired after an exam still count. |
+| Cards reviewed, remembered | `ReviewEvent` rows, also of cards deleted since; remembered is every rating except “Forgot” |
+| Learning time | Cards: `ReviewEvent.durationMs`. Lectures and sessions: time between messages, where a pause of more than 5 minutes counts as 5. Interviews, deleted sessions and the messages a fork copied do not count. |
+| Learning goal | The concept's goal now (long-term, until the exam, reference); goal changes are not dated. With several modules or terms the longest-lasting one counts. Splits cards, concepts over time and recall. Reference concepts have no cards, so the view lists them even when nothing dates them. |
+| What you still know | An estimate: each card's FSRS forgetting curve since its last review (stability by replaying the log), averaged per concept, then per goal. Past today it assumes no further reviews. Cards of exam concepts retire after the exam, so this is where they fade. |
+| What stuck | Per lecture, the concepts whose unlock proposal was accepted: learned, remembered or forgot on the last day they came up, not repeated yet (reviewed on one day at most) |
+
+Ranges are 7 days, 30 days, 12 months (calendar months) and all time (since the first day with a review, lecture or session). 7 and 30 days are compared with the same time before, once the learner has been around that long. Beyond three months the charts count per month; all time shows one calendar strip per year.
+
+The learning calendar counts lectures, sessions and cards together. The streak stays on flashcards only. Days are local dates of the server, as for the streak.
+
 ## Data model and sync preparation
 
 Sync comes later. These rules cost nothing today and make it easy then.

@@ -878,6 +878,75 @@ export interface StreakDto {
   days: { day: string; state: StreakDayState }[];
 }
 
+// ---------- Progress statistics ----------
+
+/**
+ * How a concept stands after its last repetition: learned (every card at 21 days or more), kept
+ * (remembered on the last day it came up), forgot (forgot a card that day), or new (not repeated yet).
+ */
+export type ConceptStanding = "learned" | "kept" | "forgot" | "new";
+
+export interface ProgressConcept {
+  id: string;
+  name: string;
+  moduleId: string | null;
+  /** Day the learner first had it: unlocked, or its first review. Null when neither happened. */
+  added: string | null;
+  /** Day its last card reached 21 days; null while it is not learned. */
+  learned: string | null;
+  standing: ConceptStanding;
+  /** What the learner wants to keep it for now; null while undecided. */
+  goal: LearningGoal | null;
+  /**
+   * One list per reviewed card: after the last review of a day, how many days its memory lasts (FSRS
+   * stability). With `ProgressDto.forgetting` this gives the chance to still know it on any day.
+   */
+  memory: [day: string, stability: number][][];
+}
+
+/** Cards of one module and learning goal on one day. */
+export interface ProgressCardDay {
+  day: string;
+  moduleId: string | null;
+  /** The goal of the card's concept now; null while undecided or without a concept. */
+  goal: LearningGoal | null;
+  reviews: number;
+  forgot: number;
+  ms: number;
+  /** Reviewed concepts, as indexes into `ProgressDto.concepts`. */
+  concepts: number[];
+}
+
+/** A lecture or session with the days the learner took part in it. */
+export interface ProgressSession {
+  id: string;
+  lecture: boolean;
+  title: string;
+  moduleId: string | null;
+  /** Oldest first, never empty. `concepts` (indexes) are the ones unlocked in the lecture that day. */
+  days: { day: string; ms: number; concepts: number[] }[];
+}
+
+/**
+ * Everything the Progress view counts, per day and module. The view adds it up for the chosen range
+ * and module itself, so switching between them needs no request.
+ */
+export interface ProgressDto {
+  /** Today (YYYY-MM-DD, local date of the server). */
+  today: string;
+  /** First day with a review, lecture or session; null before the first one. */
+  first: string | null;
+  dailyGoal: number;
+  /** Forgetting curve: after `t` days a card of stability `s` is known with (1 + factor * t / s) ** decay. */
+  forgetting: { decay: number; factor: number };
+  /** Modules that have anything to show, by name, with the day of the exam. */
+  modules: { id: string; name: string; exam: string | null }[];
+  /** One entry per concept and module, including every concept kept for reference only. */
+  concepts: ProgressConcept[];
+  cardDays: ProgressCardDay[];
+  sessions: ProgressSession[];
+}
+
 // ---------- Research modules ----------
 
 export const RESEARCH_DEPTHS = ["overview", "working", "formal"] as const;

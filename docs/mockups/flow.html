@@ -48,7 +48,7 @@
   <h1>UI flow</h1>
   <p>Which view leads to which. Hover a view to see only its transitions, click to open it. · <a href="index.html">All views</a> · <a href="../design-system/index.html">Design system</a></p>
 </header>
-<p class="hint">Solid: forward in the learning flow. Dashed: jump back to the source or the conversation. The sidebar leads from every view to Learning Hub, Modules, Sessions, Flashcards, Concepts, Raw material and Settings; those paths are not drawn.</p>
+<p class="hint">Solid: forward in the learning flow. Dashed: jump back to the source or the conversation. The sidebar leads from every view to Learning Hub, Modules, Sessions, Flashcards, Concepts, Raw material, Progress and Settings; those paths are not drawn.</p>
 
 <div class="scroll">
   <div class="canvas" id="canvas">
@@ -72,7 +72,8 @@
 // Source of truth for the flow. When adding a view or a link in a mockup,
 // add it here: a node in SCREENS, a transition in FLOWS.
 const SCREENS = {
-  Main:       { title: "Learning Hub",       h: 1120, x: 0,    y: 500, start: true },
+  Main:       { title: "Learning Hub",       h: 1000, x: 0,    y: 500, start: true },
+  Progress:   { title: "Progress",           h: 1940, x: 0,    y: 40 },
   Material:   { title: "Raw material",        h: 960,  x: 520,  y: 170 },
   Session:    { title: "Session",  h: 960,  x: 520,  y: 550 },
   Konzepte:   { title: "Concept browser",    h: 960,  x: 520,  y: 930 },
@@ -96,6 +97,8 @@ const FLOWS = [
   { from: "Main",       to: "Module",     label: "Open module",            where: "Module tiles; modules in the sidebar", route: ["l", "l"] },
   { from: "Main",       to: "Modules",    label: "All modules",            where: "Link next to “Modules · this semester”", route: ["b", "t"] },
   { from: "Main",       to: "Konzepte",   label: "View concept",           where: "“View” on a new concept under To review" },
+  { from: "Progress",   to: "Konzepte",   label: "Open concept",           where: "“Fading first” under “What you still know”" },
+  { from: "Progress",   to: "Session",    label: "All lectures",           where: "“What stuck from your lectures”" },
   { from: "Modules",    to: "Module",     label: "Open module",            where: "Module cards; “Open” on archived modules", route: ["b", "t"] },
   { from: "Module",     to: "Konzepte",   label: "Concept browser",        where: "Concept panel: “Open in concept browser”" },
   { from: "Module",     to: "Quiz",       label: "Review due cards",       where: "Primary button in the header", route: ["r", "b"] },

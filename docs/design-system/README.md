@@ -79,6 +79,7 @@ Motion explains where something came from; it never decorates. Tokens: `duration
 - Highlights in the source are drawn like a marker, left to right, once the page is visible.
 - Groups that appear together are staggered by `stagger`, capped so the last item waits at most about 300 ms.
 - **Streak moments are the one exception.** Reaching the daily goal, earning or using a streak freeze, and milestones may overshoot slightly and use particles (sparks, embers, ice shards, glints, snow, rings; `apps/web/src/lib/particles.ts`). Particles appear only at real success moments: never during a session, while reading, or in voice mode, and nothing at all for “Forgot”. Accepting proposals flies the cards into Flashcards in the sidebar, without particles. All of it is off when the learner turns off “Streak animations” in Settings.
+- **Progress builds itself up.** On the Progress view numbers count, bars rise and settle with a slight overshoot, the calendar fills in a wave, concepts are stamped in and curves draw themselves. Each panel plays once when it comes into view, and again when the range or module changes; choosing a day only moves that day’s details. Everything rests after about two and a half seconds. No particles (`docs/mockups/Progress.html`).
 - `prefers-reduced-motion: reduce` turns every animation and transition into an instant change; spinners keep turning slowly so progress stays visible.
 
 ## Logo

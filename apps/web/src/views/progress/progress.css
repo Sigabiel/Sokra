@@ -1,0 +1,295 @@
+/*
+ * The Progress view (docs/mockups/Progress.html): marks and how they build up. A panel with
+ * data-build="wait" holds the first frame of every animation, "run" lets them go (motion.tsx).
+ * prefers-reduced-motion never sets data-build, and app.css shortens the rest to nothing.
+ */
+.pg-plot text {
+  font: 11px / 1 var(--font-sans);
+  fill: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pg-plot .pg-strong {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+
+/* Learning calendar */
+.pg-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: 14px repeat(7, 1fr);
+  gap: 2px;
+}
+.pg-axis,
+.pg-month {
+  font-size: 11px;
+  line-height: 12px;
+  color: var(--ink-muted);
+}
+.pg-axis {
+  align-self: center;
+  padding-right: 6px;
+}
+.pg-month {
+  width: 0;
+  white-space: nowrap;
+}
+.pg-cell {
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+.pg-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+:is(.pg-cell, .pg-swatch)[data-level="0"] {
+  background: var(--surface-sunken);
+}
+:is(.pg-cell, .pg-swatch)[data-level="1"] {
+  background: color-mix(in srgb, var(--accent) 28%, var(--surface-raised));
+}
+:is(.pg-cell, .pg-swatch)[data-level="2"] {
+  background: color-mix(in srgb, var(--accent) 50%, var(--surface-raised));
+}
+:is(.pg-cell, .pg-swatch)[data-level="3"] {
+  background: color-mix(in srgb, var(--accent) 82%, var(--surface-raised));
+}
+:is(.pg-cell, .pg-swatch)[data-level="4"] {
+  background: var(--accent);
+}
+.pg-cell:hover {
+  transform: scale(1.12);
+  outline: 1px solid var(--ink-muted);
+}
+.pg-cell:active {
+  transform: scale(0.88);
+}
+.pg-cell[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.pg-monthgrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-block: 4px 12px;
+  text-align: center;
+  font: var(--text-small);
+  color: var(--ink-muted);
+}
+.pg-monthgrid .pg-cell {
+  border-radius: 8px;
+  color: var(--ink);
+}
+
+/* One square per concept of a lecture */
+.pg-square {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 4px;
+}
+.pg-square[data-standing="learned"] {
+  background: var(--concept);
+}
+.pg-square[data-standing="kept"] {
+  background: color-mix(in srgb, var(--concept) 38%, var(--surface-raised));
+}
+.pg-square[data-standing="forgot"] {
+  border: 2px solid var(--rate-again);
+}
+.pg-square[data-standing="new"] {
+  border: 1.5px dashed var(--line-strong);
+}
+
+/* ---------- Building up ---------- */
+.pg-word {
+  display: inline-block;
+}
+[data-build] {
+  /* Overshoots by 9 % and settles. */
+  --spring: linear(
+    0,
+    0.009,
+    0.037 2.1%,
+    0.153 4.7%,
+    0.61 13.2%,
+    0.827 18.2%,
+    0.985 23.6%,
+    1.043 27%,
+    1.078 31%,
+    1.087 35.4%,
+    1.074 41%,
+    1.017 55%,
+    0.996 66%,
+    0.994 74%,
+    1
+  );
+}
+[data-build] :is(.pg-word, .pg-number, .pg-col, .pg-goal, .pg-peak, .pg-cell, .pg-lecture, .pg-square) {
+  /* biome-ignore lint/complexity/noImportantStyles: the animation shorthands below would reset it */
+  animation-fill-mode: both !important;
+}
+[data-build="wait"]
+  :is(.pg-word, .pg-number, .pg-col, .pg-goal, .pg-peak, .pg-cell, .pg-lecture, .pg-square) {
+  /* biome-ignore lint/complexity/noImportantStyles: the animation shorthands below would reset it */
+  animation-play-state: paused !important;
+}
+[data-build] .pg-word {
+  animation: pg-word 620ms var(--ease-out) calc(var(--i) * 38ms);
+}
+[data-build] .pg-number {
+  animation: pg-rise 520ms var(--ease-out) calc(250ms + var(--i) * 110ms);
+}
+[data-build] .pg-col {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: pg-grow 260ms var(--ease-out) calc(var(--i) * 32ms + var(--j) * 190ms + 120ms);
+}
+[data-build] .pg-col[data-last] {
+  animation: pg-grow 900ms var(--spring) calc(var(--i) * 32ms + var(--j) * 190ms + 120ms);
+}
+/* A day that reached the card goal lights up. */
+[data-build] .pg-col[data-goal] {
+  animation:
+    pg-grow 900ms var(--spring) calc(var(--i) * 32ms + 120ms),
+    pg-flash 600ms ease-out calc(var(--i) * 32ms + 300ms);
+}
+[data-build] .pg-goal {
+  animation: pg-wipe 800ms var(--ease-in-out);
+}
+[data-build] .pg-peak {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: pg-pop 520ms var(--spring) 1150ms;
+}
+[data-build] .pg-cell {
+  animation: pg-cell 560ms var(--spring) calc(var(--w) * 24ms + 100ms);
+}
+[data-build] .pg-cell[data-level="0"] {
+  animation: pg-fade 300ms ease-out calc(var(--w) * 24ms);
+}
+[data-build] .pg-cell[data-ring] {
+  animation:
+    pg-cell 560ms var(--spring) calc(var(--w) * 24ms + 100ms),
+    pg-ring 900ms ease-out calc(var(--w) * 24ms + 450ms);
+}
+[data-build] .pg-lecture {
+  animation: pg-rise 460ms var(--ease-out) calc(var(--r) * 110ms);
+}
+/* Concepts are stamped on one by one; learned ones flash. */
+[data-build] .pg-lecture .pg-square {
+  animation: pg-stamp 480ms var(--spring) calc(var(--r) * 110ms + var(--k) * 90ms + 260ms);
+}
+[data-build] .pg-lecture .pg-square[data-standing="learned"] {
+  animation:
+    pg-stamp 480ms var(--spring) calc(var(--r) * 110ms + var(--k) * 90ms + 260ms),
+    pg-flash 700ms ease-out calc(var(--r) * 110ms + var(--k) * 90ms + 420ms);
+}
+/* The legend above the lectures is there from the start. */
+[data-build] i.pg-square {
+  animation: none;
+}
+/* Another day: only its details move. */
+.pg-day > *,
+.pg-day li,
+.pg-day .pg-chip {
+  animation: pg-rise 340ms var(--ease-out) both;
+}
+.pg-day li:nth-child(2) {
+  animation-delay: 70ms;
+}
+.pg-day li:nth-child(n + 3) {
+  animation-delay: 140ms;
+}
+.pg-day .pg-chip {
+  animation-delay: 120ms;
+}
+.pg-day .pg-chip:nth-child(2) {
+  animation-delay: 165ms;
+}
+.pg-day .pg-chip:nth-child(3) {
+  animation-delay: 210ms;
+}
+.pg-day .pg-chip:nth-child(n + 4) {
+  animation-delay: 255ms;
+}
+
+/* After the animations, which these override. */
+.pg-monthgrid .pg-cell:is([data-level="3"], [data-level="4"]) {
+  color: var(--on-accent);
+}
+.pg-bar:hover .pg-col {
+  filter: brightness(0.88);
+}
+[data-theme="dark"] .pg-bar:hover .pg-col {
+  filter: brightness(1.15);
+}
+
+@keyframes pg-word {
+  from {
+    opacity: 0;
+    transform: translateY(0.55em);
+    filter: blur(6px);
+  }
+}
+@keyframes pg-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes pg-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pg-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes pg-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes pg-wipe {
+  from {
+    clip-path: inset(-4px 100% -4px 0);
+  }
+  to {
+    clip-path: inset(-4px 0 -4px 0);
+  }
+}
+@keyframes pg-cell {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+@keyframes pg-stamp {
+  from {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+@keyframes pg-flash {
+  35% {
+    filter: brightness(1.45);
+  }
+}
+@keyframes pg-ring {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}

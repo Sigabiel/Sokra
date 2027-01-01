@@ -4,7 +4,15 @@
  * parameters later reschedules every card without touching stored data.
  */
 import type { CardDto, CardPhase, CardSchedule, Rating, ReviewCard } from "@sokra/shared";
-import { type Card, createEmptyCard, Rating as FsrsRating, fsrs, type Grade, State } from "ts-fsrs";
+import {
+  type Card,
+  createEmptyCard,
+  FSRS6_DEFAULT_DECAY,
+  Rating as FsrsRating,
+  fsrs,
+  type Grade,
+  State,
+} from "ts-fsrs";
 
 /** Fuzz is off so that the intervals shown on the rating buttons are the ones that apply. */
 const scheduler = fsrs({ enable_fuzz: false });
@@ -113,6 +121,35 @@ export function dueTimeline(since: Date, reviews: ReviewRow[]): { from: Date; du
 /** Days between the last review and the next due date (0 for cards not reviewed yet). */
 export function intervalDays(card: Card): number {
   return card.last_review ? card.scheduled_days : 0;
+}
+
+/** The card's stability after each review: in how many days the chance to know it falls to 90 %. */
+export function stabilityLog(since: Date, reviews: ReviewRow[]): { at: Date; stability: number }[] {
+  let card = createEmptyCard(since);
+  return [...reviews]
+    .sort((a, b) => a.reviewedAt.getTime() - b.reviewedAt.getTime())
+    .map((r) => {
+      card = scheduler.next(card, r.reviewedAt, GRADE[r.rating]).card;
+      return { at: r.reviewedAt, stability: card.stability };
+    });
+}
+
+/** The scheduler's forgetting curve: `(1 + factor * days / stability) ** decay`. */
+export const FORGETTING = {
+  decay: -FSRS6_DEFAULT_DECAY,
+  factor: 0.9 ** (-1 / FSRS6_DEFAULT_DECAY) - 1,
+};
+
+/** Since when the card's interval has been `days` or more without a break; null when it is shorter now. */
+export function spacedSince(since: Date, reviews: ReviewRow[], days: number): Date | null {
+  let card = createEmptyCard(since);
+  let from: Date | null = null;
+  const sorted = [...reviews].sort((a, b) => a.reviewedAt.getTime() - b.reviewedAt.getTime());
+  for (const r of sorted) {
+    card = scheduler.next(card, r.reviewedAt, GRADE[r.rating]).card;
+    from = intervalDays(card) >= days ? (from ?? r.reviewedAt) : null;
+  }
+  return from;
 }
 
 /** A card that has not been learned yet, as if accepted at `at`. */

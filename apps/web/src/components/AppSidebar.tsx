@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import {
   BookOpenText,
+  ChartColumn,
   FileText,
   Layers,
   type LucideIcon,
@@ -48,6 +49,7 @@ const MAIN_NAV: NavItem[] = [
   { to: "/flashcards", label: "nav.flashcards", icon: SquareStack },
   { to: "/concepts", label: "nav.concepts", icon: Network },
   { to: "/material", label: "nav.material", icon: FileText },
+  { to: "/progress", label: "nav.progress", icon: ChartColumn },
 ];
 
 function NavLink({ item }: { item: NavItem }) {

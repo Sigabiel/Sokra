@@ -30,8 +30,8 @@ function Tile({
   );
 }
 
-/** Due today, open proposals, retention: the numbers at the top of the hub and the flashcards view. */
-export function StatTiles({ overview, phoneTwo = false }: { overview: CardOverview; phoneTwo?: boolean }) {
+/** Due today, open proposals, retention: the numbers at the top of the flashcards view. */
+export function StatTiles({ overview }: { overview: CardOverview }) {
   const t = useT();
   const intl = useIntl();
   return (
@@ -46,13 +46,11 @@ export function StatTiles({ overview, phoneTwo = false }: { overview: CardOvervi
         value={overview.proposals}
         note={t("overview.proposalsNote", { count: overview.proposalSessions.length })}
         tone={overview.proposals > 0 ? "text-concept" : undefined}
-        className={phoneTwo ? "max-md:hidden" : undefined}
       />
       <Tile
         label={t("overview.reviewsToday")}
         value={overview.reviewsToday}
         note={t("overview.reviewsTodayNote")}
-        className={phoneTwo ? "max-md:hidden" : undefined}
       />
       <Tile
         label={t("overview.retention")}

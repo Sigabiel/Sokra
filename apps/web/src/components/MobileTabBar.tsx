@@ -27,7 +27,12 @@ const TABS: Tab[] = [
   { to: "/modules", label: "nav.modules", icon: Layers, also: ["/research/$runId"] },
   { to: "/sessions", label: "nav.sessions", icon: MessageSquareText },
   { to: "/flashcards", label: "nav.tab.flashcards", icon: SquareStack },
-  { to: "/more", label: "nav.more", icon: Ellipsis, also: ["/concepts", "/material", "/settings"] },
+  {
+    to: "/more",
+    label: "nav.more",
+    icon: Ellipsis,
+    also: ["/concepts", "/material", "/progress", "/settings"],
+  },
 ];
 
 /** Views that take the whole screen on a phone and show no tab bar. */

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, FileText, type LucideIcon, Network, Settings } from "lucide-react";
+import { ChartColumn, ChevronRight, FileText, type LucideIcon, Network, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { Page } from "@/components/Page.tsx";
 import { ServerStatus } from "@/components/ServerStatus.tsx";
@@ -14,9 +14,14 @@ import { cn } from "@/lib/utils.ts";
 import { useDocuments } from "@/views/material/documents.tsx";
 import { isActive, useResearchRuns } from "@/views/research/parts.tsx";
 
-const ENTRIES: { to: "/concepts" | "/material" | "/settings"; label: MessageKey; icon: LucideIcon }[] = [
+const ENTRIES: {
+  to: "/concepts" | "/material" | "/progress" | "/settings";
+  label: MessageKey;
+  icon: LucideIcon;
+}[] = [
   { to: "/concepts", label: "nav.concepts", icon: Network },
   { to: "/material", label: "nav.material", icon: FileText },
+  { to: "/progress", label: "nav.progress", icon: ChartColumn },
   { to: "/settings", label: "nav.settings", icon: Settings },
 ];
 
@@ -34,7 +39,7 @@ const rowClass = "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left ho
 
 /**
  * The More tab on phones: everything from the sidebar that has no tab of its own
- * (Concepts, Raw material, Settings, modules with due cards, research runs, the streak, the server status).
+ * (Concepts, Raw material, Progress, Settings, modules with due cards, research runs, the streak, the server status).
  */
 export function MoreView() {
   const t = useT();

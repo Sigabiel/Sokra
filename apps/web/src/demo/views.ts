@@ -19,6 +19,7 @@ import type {
   ModuleDetail,
   ModuleSummary,
   OutlineNodeDto,
+  ProgressDto,
   ReviewQueue,
   SearchHit,
   SessionDetail,
@@ -33,6 +34,7 @@ import {
   retention,
   reviewCardDto,
 } from "../../../server/src/cards/schedule.ts";
+import { computeProgress } from "../../../server/src/progress/compute.ts";
 import type { DemoContext, DemoDocument, DemoSection } from "./data/types.ts";
 import {
   conceptCards,
@@ -739,4 +741,52 @@ export function matchState(): ConceptMatchState {
       b: summary(m.b),
     })),
   };
+}
+
+// ---------- Progress statistics, counted by the server's own code ----------
+
+/** The sample reviews carry no duration; this is a usual one. */
+const REVIEW_MS = 14_000;
+
+export function progressStats(dailyGoal: number): ProgressDto {
+  return computeProgress(
+    {
+      today: dayKey(new Date()),
+      dailyGoal,
+      modules: db.modules.map((m) => ({ id: m.id, name: m.name, exam: m.examDate })),
+      concepts: db.concepts,
+      terms: db.terms.map((t) => ({
+        id: t.id,
+        moduleId: t.moduleId,
+        conceptId: t.conceptId,
+        goal: t.dismissed ? null : t.goal,
+        unlockedAt: t.state === "in_rotation" ? t.unlockedAt : null,
+      })),
+      cards: db.cards.map((c) => ({
+        moduleId: c.moduleId,
+        conceptId: c.conceptId,
+        active: c.status === "active",
+        deleted: false,
+        retired: false,
+        createdAt: c.createdAt,
+        resetAt: null,
+        reviews: c.reviews.map((r) => ({ ...r, durationMs: REVIEW_MS })),
+      })),
+      sessions: db.sessions.map((s) => ({
+        id: s.id,
+        lecture: s.kind === "lecture",
+        title: s.title,
+        moduleId: s.moduleId,
+        createdAt: s.createdAt,
+        messages: s.messages.map((m) => ({
+          fromLearner: m.role === "user",
+          at: new Date(m.createdAt),
+          unlocked: m.activity.flatMap((a) =>
+            a.tool === "propose_unlock" && a.status === "accepted" ? [a.termId] : [],
+          ),
+        })),
+      })),
+    },
+    dayKey,
+  );
 }
