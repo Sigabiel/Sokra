@@ -73,7 +73,10 @@ test("a full session is compacted on its own after the answer", async ({ page })
   await page.route(`**/api/sessions/${id}`, async (route) => {
     const response = await route.fetch();
     const detail = (await response.json()) as SessionDetail;
-    if (!detail.context.compactedAt) detail.context.percent = 104;
+    if (!detail.context.compactedAt) {
+      detail.context.percent = 104;
+      detail.context.parts.material = 49_000;
+    }
     await route.fulfill({ response, json: detail });
   });
   await page.goto(`/sessions/${id}`);

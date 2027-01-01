@@ -24,6 +24,8 @@ import { historyMessages, messageDto, sizeOf, tutorContext } from "./tutor.ts";
 const LIVE = { deletedAt: null } as const;
 /** Messages that stay word for word, so the conversation goes on where it was. */
 const KEEP = 6;
+/** Tokens of material that are worth replacing with a summary, which itself takes a few hundred. */
+const MIN_GAIN = 2000;
 /** Characters of conversation sent for the summary; the oldest part is cut first. */
 const TRANSCRIPT_LIMIT = 120_000;
 const MESSAGE_LIMIT = 8_000;
@@ -62,9 +64,8 @@ export async function sessionContext(
   const upTo = compactedUpTo(messages);
   const carrier = messages[upTo];
   const fresh = messages.length - 1 - upTo;
-  // A few messages can already fill the budget when the tutor read a lot for them. Not when the
-  // instructions alone do: compacting would run after every answer and gain nothing.
-  const heavy = used >= budget && parts.material + parts.talk >= budget / 2;
+  // The last messages stay word for word, so a short session only gains by dropping what the tutor read.
+  const worthIt = fresh > KEEP || (fresh >= 2 && parts.material >= Math.min(MIN_GAIN, budget / 20));
   const last = messages.findLast((m) => usageOf(m));
   const lastUsage = last ? usageOf(last) : null;
   return {
@@ -77,7 +78,7 @@ export async function sessionContext(
     lastAnswer: lastUsage ? { input: lastUsage.input, output: lastUsage.output } : null,
     ...(await sessionCost(ctx, session.id, messages)),
     compactedAt: (carrier && compactionOf(carrier)?.at) ?? null,
-    canCompact: summaryModel(ctx) !== null && (fresh > KEEP || (fresh >= 2 && heavy)),
+    canCompact: summaryModel(ctx) !== null && worthIt,
   };
 }
 

@@ -143,6 +143,14 @@ describe("session context", () => {
     expect(prompts).toHaveLength(0);
   });
 
+  it("can be compacted after one answer for which the tutor read a lot", async () => {
+    await turn(1);
+    expect((await send("GET", sessionId)).body.context.canCompact).toBe(true);
+    const { body } = await send("POST", `${sessionId}/compact`);
+    expect(body.context).toMatchObject({ canCompact: false, parts: { material: 0 } });
+    expect(sessionHistory(await stored()).messages.map((m) => m.text)).toEqual(["Question 1", "Answer 1"]);
+  });
+
   it("leaves out the oldest messages when a session is far past the budget", async () => {
     for (let n = 1; n <= 30; n++) await turn(n, 20_000);
     const context = await tutorContext(ctx, { moduleId: EXAMPLE_LECTURE_MODULE_ID, outlineNodeId: null });

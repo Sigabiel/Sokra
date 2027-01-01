@@ -181,10 +181,14 @@ export function useCompaction(session: SessionDetail, setDetail: (detail: Sessio
     /** After an answer: compacts on its own once the budget is used up. Tried again after the next one. */
     whenFull: () => {
       const context = isReady();
-      if (context.percent >= 100 && context.canCompact) void run();
+      const { material, talk } = context.parts;
+      // When the instructions alone fill the budget, it would run after every answer and gain little.
+      if (context.percent >= 100 && context.canCompact && material + talk >= context.budget / 2) void run();
     },
   };
 }
+/** An answer is on its way or voice is on: compacting has to wait. */
+type Blocked = "answering" | "voice" | null;
 type Compaction = ReturnType<typeof useCompaction>;
 
 const RING = 2 * Math.PI * 7;
@@ -240,8 +244,7 @@ function DetailsBody({
 }: {
   context: SessionContext;
   state: Compaction;
-  /** An answer is on its way or voice is on: compacting has to wait. */
-  blocked: boolean;
+  blocked: Blocked;
 }) {
   const t = useT();
   const intl = useIntl();
@@ -346,7 +349,7 @@ function DetailsBody({
         <Button
           variant="outline"
           className="w-full max-md:min-h-11"
-          disabled={blocked || state.running || done || !context.canCompact}
+          disabled={blocked !== null || state.running || done || !context.canCompact}
           onClick={state.run}
           data-testid="compact-now"
         >
@@ -358,11 +361,15 @@ function DetailsBody({
               : t("session.context.compact")}
         </Button>
         <p className="mt-2 type-small text-muted-foreground">
-          {context.canCompact || state.running || done
+          {state.running || done || (context.canCompact && !blocked)
             ? t("session.context.note", { percent: full })
-            : context.compactedAt
-              ? t("session.context.nothingNew", { percent: full })
-              : t("session.context.nothing", { percent: full })}
+            : context.model === null
+              ? t("session.noModel")
+              : context.canCompact && blocked
+                ? t(`session.context.wait.${blocked}`)
+                : context.compactedAt
+                  ? t("session.context.nothingNew", { percent: full })
+                  : t("session.context.nothing", { percent: full })}
         </p>
         {state.failed && (
           <p className="mt-2 type-small text-rate-again" role="alert">
@@ -399,7 +406,7 @@ function useOriginAt(panel: RefObject<HTMLElement | null>, target: RefObject<HTM
   }, [panel, target]);
 }
 
-function Panel(props: { context: SessionContext; state: Compaction; blocked: boolean }) {
+function Panel(props: { context: SessionContext; state: Compaction; blocked: Blocked }) {
   const t = useT();
   const { state } = props;
   const panel = useRef<HTMLElement>(null);
@@ -446,7 +453,7 @@ export function SessionDetails({
   context: SessionContext;
   state: Compaction;
   sheet: boolean;
-  blocked: boolean;
+  blocked: Blocked;
 }) {
   const t = useT();
   const format = useFormat();

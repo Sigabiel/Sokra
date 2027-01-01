@@ -128,7 +128,7 @@ Raw material (mostly PDFs and slides) is fully indexed, including formulas and f
 
 - *Compacting* (`POST /api/sessions/:id/compact`, `sessions/context.ts`): the background model (else the chat model) turns the conversation into JSON: understood, still shaky, open question, and notes for the tutor only. The result is stored on the message it follows (`parts.compaction`), so rewinding behind it undoes it, forks take it along and it needs no sync rules of its own. Nothing is deleted.
 - *What is replayed* (`sessions/history.ts`): the summary as part of the system prompt, the last six or so messages before it as plain text, and everything after it in full. Text turns, voice and side questions all use this. Card proposals still read the whole transcript. If compacting fails for long, the oldest messages are left out at twice the budget.
-- *When:* on request (button, `/compact`) or on its own: after an answer the web app compacts once the budget is used up. Voice turns count too, but compacting waits for the next text answer.
+- *When:* on request (button, `/compact`) or on its own: after an answer the web app compacts once the budget is used up. It has to be worth it: at least 2,000 tokens of material read, or more than the six messages that stay verbatim anyway. Voice turns count too, but compacting waits for the next text answer.
 - *In the chat* (`views/sessions/SessionDetails.tsx`): a ring with the percentage next to the input modes opens the session details (a bottom sheet on phones). A watched compaction plays in the panel first, which then folds into the ring, and the summary unfolds in the chat as a card. Mockup: `docs/mockups/Context.html`.
 
 ## Knowledge base

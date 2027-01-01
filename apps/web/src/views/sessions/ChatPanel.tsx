@@ -1323,7 +1323,7 @@ export function ChatPanel({
           context={session.context}
           state={compaction}
           sheet={fullWidth}
-          blocked={busy || talking}
+          blocked={talking ? "voice" : busy ? "answering" : null}
         />
       </div>
       <footer
