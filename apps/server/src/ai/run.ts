@@ -48,18 +48,30 @@ export function chosenModel(ctx: AiContext, purpose: ModelPurpose): ModelSpec {
   return spec;
 }
 
-/**
- * Claude models whose thinking cannot be turned off: they reject a request that tries to (HTTP 400).
- * They get the lowest effort instead, and room for that thinking on top of the answer's limit.
- */
+/** Claude models whose thinking cannot be turned off: they reject a request that tries to (HTTP 400). */
 const ALWAYS_THINKS = /^anthropic:claude-(opus-5-[56]|sonnet-5-6|fable-|mythos-)/;
 const THINKING_ROOM = 4000;
+
+/**
+ * Settings for a call that should not think, for every model call of ours that wants that. Models that
+ * always think get the lowest effort instead, and room for it on top of the answer's limit.
+ */
+export function withoutThinking(
+  spec: ModelSpec,
+  maxOutputTokens?: number,
+): Pick<CallSettings, "reasoning" | "maxOutputTokens"> {
+  const thinks = ALWAYS_THINKS.test(spec);
+  return {
+    reasoning: thinks ? "low" : "none",
+    ...(maxOutputTokens && { maxOutputTokens: maxOutputTokens + (thinks ? THINKING_ROOM : 0) }),
+  };
+}
 
 /**
  * A generation with the model chosen for `purpose`, logged to the usage log. `maxOutputTokens` caps
  * text and reasoning together, so `reasoning` is set to `"none"` by default: a thinking model that
  * is free to think spends the whole budget on reasoning and returns no text at all.
- * Claude models that always think are the exception (`ALWAYS_THINKS`).
+ * Claude models that always think are the exception (`withoutThinking`).
  */
 export async function generateFor(
   ctx: AiContext,
@@ -74,15 +86,10 @@ export async function generateFor(
 ) {
   const spec = chosenModel(ctx, purpose);
   const started = performance.now();
-  const thinks = ALWAYS_THINKS.test(spec) && (request.reasoning ?? "none") === "none";
   const result = await generateText({
     model: ctx.model(spec),
-    reasoning: "none",
     ...request,
-    ...(thinks && {
-      reasoning: "low",
-      ...(request.maxOutputTokens && { maxOutputTokens: request.maxOutputTokens + THINKING_ROOM }),
-    }),
+    ...((request.reasoning ?? "none") === "none" && withoutThinking(spec, request.maxOutputTokens)),
   });
   const inputTokens = result.usage.inputTokens ?? 0;
   const outputTokens = result.usage.outputTokens ?? 0;

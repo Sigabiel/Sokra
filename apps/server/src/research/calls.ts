@@ -1,5 +1,5 @@
 import { generateText } from "ai";
-import type { AiContext } from "../ai/run.ts";
+import { type AiContext, withoutThinking } from "../ai/run.ts";
 import { recordUsage } from "../ai/usage.ts";
 import { researchModel } from "./brief.ts";
 
@@ -42,8 +42,8 @@ export class RunLedger {
     this.signal.throwIfAborted();
     const spec = researchModel(this.ctx);
     const result = await generateText({
-      reasoning: "none",
       ...request,
+      ...withoutThinking(spec, request.maxOutputTokens),
       model: this.ctx.model(spec),
       abortSignal: this.signal,
     } as Parameters<typeof generateText>[0]);
