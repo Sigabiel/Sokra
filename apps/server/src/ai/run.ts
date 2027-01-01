@@ -26,6 +26,8 @@ export interface AiContext extends DataContext {
   web?: WebTools;
   /** Used when no model is chosen for a purpose (only the dev fake mode sets it). */
   fallbackModel?: ModelSpec;
+  /** Set for work inside a session, so its cost can be shown there. */
+  sessionId?: string;
 }
 
 export function aiContext(data: DataContext, settings: SettingsStore, prices: PriceCatalog): AiContext {
@@ -47,9 +49,17 @@ export function chosenModel(ctx: AiContext, purpose: ModelPurpose): ModelSpec {
 }
 
 /**
+ * Claude models whose thinking cannot be turned off: they reject a request that tries to (HTTP 400).
+ * They get the lowest effort instead, and room for that thinking on top of the answer's limit.
+ */
+const ALWAYS_THINKS = /^anthropic:claude-(opus-5-[56]|sonnet-5-6|fable-|mythos-)/;
+const THINKING_ROOM = 4000;
+
+/**
  * A generation with the model chosen for `purpose`, logged to the usage log. `maxOutputTokens` caps
  * text and reasoning together, so `reasoning` is set to `"none"` by default: a thinking model that
  * is free to think spends the whole budget on reasoning and returns no text at all.
+ * Claude models that always think are the exception (`ALWAYS_THINKS`).
  */
 export async function generateFor(
   ctx: AiContext,
@@ -64,10 +74,15 @@ export async function generateFor(
 ) {
   const spec = chosenModel(ctx, purpose);
   const started = performance.now();
+  const thinks = ALWAYS_THINKS.test(spec) && (request.reasoning ?? "none") === "none";
   const result = await generateText({
     model: ctx.model(spec),
     reasoning: "none",
     ...request,
+    ...(thinks && {
+      reasoning: "low",
+      ...(request.maxOutputTokens && { maxOutputTokens: request.maxOutputTokens + THINKING_ROOM }),
+    }),
   });
   const inputTokens = result.usage.inputTokens ?? 0;
   const outputTokens = result.usage.outputTokens ?? 0;
