@@ -8,7 +8,7 @@ import type { InterviewChoice, InterviewMessage, ResearchBrief } from "@sokra/sh
 import { generateText, type ModelMessage, stepCountIs, tool } from "ai";
 import { z } from "zod";
 import { outputLanguage } from "../ai/language.ts";
-import { type AiContext, chosenModel } from "../ai/run.ts";
+import { type AiContext, chosenModel, withoutThinking } from "../ai/run.ts";
 import { recordUsage } from "../ai/usage.ts";
 import { historyMessages } from "../sessions/tutor.ts";
 import { agentLanguage } from "../settings/store.ts";
@@ -115,7 +115,7 @@ export async function runInterviewTurn(
 
   const result = await generateText({
     model: ctx.model(spec),
-    reasoning: "none",
+    ...withoutThinking(spec),
     system: interviewSystemPrompt(brief, agentLanguage(ctx.settings.get())),
     messages: input.history,
     tools,
