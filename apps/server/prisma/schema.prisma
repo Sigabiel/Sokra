@@ -407,7 +407,7 @@ model Session {
   moduleId      String?
   outlineNodeId String?
   title         String
-  /// Rolling summary of older turns, so long sessions stay lean (see architecture, voice mode).
+  /// Unused: a compaction's summary is stored on the message it follows (see architecture, Long sessions).
   summary       String?
   endedAt       DateTime?
   /// The session this one was copied from with /fork, if any.
@@ -564,9 +564,12 @@ model UsageLog {
   audioSeconds Float        @default(0)
   /// Estimated from the price table at the time of the call.
   costUsd      Float?
+  /// The session the call belongs to, for its cost in the session details.
+  sessionId    String?
   deviceId     String
 
   @@index([at])
+  @@index([sessionId])
 }
 
 // ---------- Daily streak ----------

@@ -357,7 +357,50 @@ export interface ChatMessageDto {
   dictated?: boolean;
   text: string;
   activity: ToolActivity[];
+  /** The session was compacted after this message: the tutor no longer carries what came before in full. */
+  compaction?: SessionCompaction;
   createdAt: string;
+}
+
+/** What the tutor remembers of the part of a session that was compacted. */
+export interface SessionCompaction {
+  understood: string[];
+  shaky: string[];
+  open: string | null;
+  /** Share of the working budget before and after, in percent. */
+  from: number;
+  to: number;
+  at: string;
+}
+
+/** What the tutor carries with every answer, and the technical facts of a session. Tokens are estimates. */
+export interface SessionContext {
+  used: number;
+  /** The working budget: what the tutor should carry at most, well below most models' limit. */
+  budget: number;
+  /** `used` as a share of `budget`; can pass 100 until the session is compacted. */
+  percent: number;
+  parts: {
+    /** Course material the tutor read or found. */
+    material: number;
+    /** Summary of the compacted part. */
+    state: number;
+    /** The conversation itself. */
+    talk: number;
+    /** Instructions, tools and the course outline. */
+    rules: number;
+  };
+  model: string | null;
+  /** The model's own context window, when the catalog knows it. */
+  modelLimit: number | null;
+  lastAnswer: { input: number; output: number } | null;
+  /** Null when nothing was logged, or no price is known for the model. */
+  costUsd: number | null;
+  /** Set when older answers were not logged per session: the cost counts from then on. */
+  costSince: string | null;
+  compactedAt: string | null;
+  /** Whether compacting would gain anything right now. */
+  canCompact: boolean;
 }
 
 export interface SessionDetail extends SessionSummary {
@@ -372,6 +415,7 @@ export interface SessionDetail extends SessionSummary {
   available: boolean;
   /** Whether a voice model is chosen. */
   voiceAvailable: boolean;
+  context: SessionContext;
 }
 
 /** Events of a streamed tutor answer, one JSON object per line. */

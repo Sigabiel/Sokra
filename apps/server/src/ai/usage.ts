@@ -8,7 +8,7 @@ import { isLocalProvider, parseSpec } from "./providers.ts";
 
 /** Writes one model call to the usage log, with its estimated cost. Every model call goes through here. */
 export async function recordUsage(
-  { db, deviceId }: DataContext,
+  { db, deviceId, sessionId }: DataContext & { sessionId?: string },
   store: SettingsStore,
   catalog: PriceCatalog,
   entry: { spec: ModelSpec; purpose: UsagePurpose } & UsageAmounts,
@@ -24,6 +24,7 @@ export async function recordUsage(
       outputTokens: entry.outputTokens,
       audioSeconds: entry.audioSeconds,
       costUsd,
+      sessionId: sessionId ?? null,
       deviceId,
     },
   });

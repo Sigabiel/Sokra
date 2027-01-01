@@ -6,7 +6,7 @@
  *
  * The scripted model recognises the research prompts by a phrase each of them contains, and lectures
  * (teach a concept, ask a check question, propose unlocking it with evidence and an improved
- * definition card, answer /deepen); anything else (a study session, a card proposal) gets a short
+ * definition card, answer /deepen), and compacting a session; anything else (a study session, a card proposal) gets a short
  * note that this is the fake model.
  */
 import type {
@@ -238,6 +238,7 @@ function script(options: LanguageModelV4CallOptions): Reply {
   if (system.includes("Merge their results into the module's outline")) return outlineReply(user.join("\n"));
   if (system.includes("You write the concepts of one chapter")) return writerReply(user.join("\n"));
   if (system.includes("You check the concepts of one chapter")) return verifierReply(user.join("\n"));
+  if (user.some((u) => u.includes("You condense a tutoring session"))) return compactReply(user.join("\n"));
   if (system.includes("This is /deepen")) return deepenReply(system);
   if (system.includes("This is a side question (/btw)"))
     return { text: "Short answer from the fake model: yes, and the lecture goes on where it was." };
@@ -516,6 +517,18 @@ function verifierReply(prompt: string): Reply {
   const names = [...prompt.matchAll(/^- (.+)$/gm)].map((m) => m[1] ?? "");
   return {
     text: JSON.stringify({ verdicts: names.map((name) => ({ name, verdict: "ok" })) }),
+  };
+}
+
+function compactReply(prompt: string): Reply {
+  const asked = [...prompt.matchAll(/^Learner: (.+)$/gm)].map((m) => (m[1] ?? "").slice(0, 120));
+  return {
+    text: JSON.stringify({
+      understood: asked.slice(0, 1).map((a) => `What you asked first: ${a}`),
+      shaky: ["Why it works the same way at every scale"],
+      open: asked.at(-1) ?? null,
+      notes: "Written by the fake model.",
+    }),
   };
 }
 

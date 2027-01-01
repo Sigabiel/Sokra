@@ -3,6 +3,7 @@ import type { Tool } from "ai";
 import { z } from "zod";
 import type { AiContext } from "../ai/run.ts";
 import { agentLanguage } from "../settings/store.ts";
+import { sessionHistory } from "./history.ts";
 import { createTutorTools, type tutorContext, tutorSystemPrompt } from "./tutor.ts";
 
 type Context = Awaited<ReturnType<typeof tutorContext>>;
@@ -21,9 +22,10 @@ export const VOICE_PROMPT = `You are now talking with the learner by voice. The 
 export function voiceSystemPrompt(
   ctx: AiContext,
   context: Context,
-  transcript: { role: string; text: string }[],
+  transcript: { role: string; text: string; parts: unknown }[],
 ): string {
-  const lines = transcript
+  const { earlier, messages } = sessionHistory(transcript);
+  const lines = messages
     .filter((m) => m.text)
     .slice(-VOICE_HISTORY)
     .map(
@@ -31,7 +33,7 @@ export function voiceSystemPrompt(
         `${m.role === "user" ? "Learner" : "Tutor"}: ${m.text.length > 2000 ? `${m.text.slice(0, 2000)} …` : m.text}`,
     );
   return [
-    tutorSystemPrompt(context, agentLanguage(ctx.settings.get())),
+    tutorSystemPrompt({ ...context, earlier }, agentLanguage(ctx.settings.get())),
     VOICE_PROMPT,
     `Conversation so far:\n${lines.join("\n\n") || "(nothing yet: greet the learner in one sentence and ask where to start)"}`,
   ].join("\n\n");
