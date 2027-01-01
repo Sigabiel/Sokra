@@ -108,6 +108,8 @@ test("the form for a new module opens, but nothing is created", async ({ page })
 });
 
 test("progress adds up another range, module and day", async ({ page }) => {
+  // Late in the evening, so that both sessions of the last 24 hours fall on the preselected day.
+  await page.clock.setFixedTime(new Date(new Date().setHours(23, 0, 0, 0)));
   await open(page, "/progress");
   const numbers = page.getByTestId("progress-numbers");
   const sentence = page.getByTestId("progress-sentence");
@@ -118,7 +120,7 @@ test("progress adds up another range, module and day", async ({ page }) => {
   await expect(page).toHaveURL(/range=/);
   await expect(sentence).toContainText(en["progress.when.7"]);
 
-  // The lecture on images was held within the last day; today or yesterday is preselected.
+  // The lecture on images was held within the last day.
   await expect(page.getByTestId("progress-day")).toContainText("Images");
   await page.getByTestId("progress-day").getByRole("link", { name: "Container image" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(en["view.concepts.title"]);
@@ -148,4 +150,12 @@ test("progress shows what is still known by learning goal", async ({ page }) => 
       .getByRole("link", { name: /^Gradient\b/ })
       .first(),
   ).toBeVisible();
+});
+
+test("a session can be compacted in the demo", async ({ page }) => {
+  await open(page, "/sessions/s-gradient");
+  await page.getByTestId("context-meter").click();
+  await page.getByTestId("compact-now").click();
+  await expect(page.getByTestId("compaction-card")).toContainText("This is only a demo.");
+  await expect(page.getByTestId("session-details")).toHaveCount(0);
 });

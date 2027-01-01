@@ -3,6 +3,7 @@ import type {
   CardPage,
   CardPageQuery,
   ChapterProgress,
+  ChatMessageDto,
   ConceptDetail,
   ConceptGraph,
   ConceptListItem,
@@ -22,6 +23,7 @@ import type {
   ProgressDto,
   ReviewQueue,
   SearchHit,
+  SessionContext,
   SessionDetail,
   SessionSummary,
   SourceView,
@@ -36,6 +38,7 @@ import {
 } from "../../../server/src/cards/schedule.ts";
 import { computeProgress } from "../../../server/src/progress/compute.ts";
 import type { DemoContext, DemoDocument, DemoSection } from "./data/types.ts";
+import { settings } from "./settings.ts";
 import {
   conceptCards,
   DAY,
@@ -381,6 +384,39 @@ export function sessionDetail(id: string): SessionDetail {
     source: lastSource(s),
     available: true,
     voiceAvailable: true,
+    context: sessionContext(s.messages),
+  };
+}
+
+/** Plausible numbers for the session details: pages count as read material, the rest by length. */
+export function sessionContext(messages: ChatMessageDto[]): SessionContext {
+  const budget = 50_000;
+  const upTo = messages.findLastIndex((m) => m.compaction);
+  const fresh = messages.slice(upTo + 1);
+  const pages = fresh.flatMap((m) => m.activity).filter((a) => a.tool !== "highlight").length;
+  const length = messages.slice(Math.max(0, upTo - 5)).reduce((sum, m) => sum + m.text.length, 0);
+  const parts = {
+    material: pages * 4200,
+    state: upTo >= 0 ? 260 : 0,
+    talk: Math.round(length / 3.5),
+    rules: 2700,
+  };
+  const used = parts.material + parts.state + parts.talk + parts.rules;
+  const answers = messages.filter((m) => m.role === "assistant");
+  return {
+    used,
+    budget,
+    percent: Math.round((used / budget) * 100),
+    parts,
+    model: settings.models.chat?.split(":").slice(1).join(":") ?? null,
+    modelLimit: 1_000_000,
+    lastAnswer: answers.length
+      ? { input: used, output: Math.round((answers.at(-1)?.text.length ?? 0) / 3.5) }
+      : null,
+    costUsd: answers.length * 0.031,
+    costSince: null,
+    compactedAt: messages[upTo]?.compaction?.at ?? null,
+    canCompact: fresh.length >= 4,
   };
 }
 

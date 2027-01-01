@@ -310,6 +310,9 @@ export const api = {
     request<SessionDetail>(`/sessions/${id}/voice/turns`, { method: "POST", body: input }),
   forkSession: (id: string, input: ForkInput) =>
     request<SessionDetail>(`/sessions/${id}/fork`, { method: "POST", body: input }),
+  /** Replaces what the tutor carries of the earlier part with a summary; the chat keeps every message. */
+  compactSession: (id: string) =>
+    request<SessionDetail>(`/sessions/${id}/compact`, { method: "POST", body: {} }),
   rewindSession: (id: string, input: RewindInput) =>
     request<SessionDetail>(`/sessions/${id}/rewind`, { method: "POST", body: input }),
   pageHighlight: (documentId: string, page: number, quote: string) =>

@@ -18,8 +18,9 @@ import { recordUsage } from "../ai/usage.ts";
 import { slowJson, streamingHeaders, withKeepAlive } from "../keepAlive.ts";
 import { learnerAnswered, lecturePlan } from "../lectures/lecture.ts";
 import { setTermState } from "../lectures/states.ts";
+import { CompactionFailed, compactSession, NothingToCompact, sessionContext } from "../sessions/context.ts";
+import { replayed, sessionHistory } from "../sessions/history.ts";
 import {
-  historyMessages,
   lastSource,
   messageDto,
   numberedOutline,
@@ -85,6 +86,9 @@ function fail(c: Context, error: unknown) {
   if (error instanceof NotFound) return c.json<ApiError>({ error: error.message }, 404);
   if (error instanceof Invalid) return c.json<ApiError>({ error: error.message }, 400);
   if (error instanceof z.ZodError) return c.json<ApiError>({ error: "invalid_request" }, 400);
+  if (error instanceof NothingToCompact) return c.json<ApiError>({ error: "nothing_to_compact" }, 400);
+  if (error instanceof CompactionFailed)
+    return c.json<ApiError & { message: string }>({ error: "compact_failed", message: error.message }, 502);
   if (error instanceof UnknownTool) return c.json<ApiError>({ error: "unknown_tool" }, 400);
   if (error instanceof ProviderError)
     return c.json<ApiError & { message: string }>({ error: error.code, message: error.message }, 400);
@@ -93,6 +97,8 @@ function fail(c: Context, error: unknown) {
 
 export function sessionRoutes(ctx: AiContext) {
   const { db, deviceId } = ctx;
+  /** Model calls through this context count towards the session's cost. */
+  const inSession = (sessionId: string): AiContext => ({ ...ctx, sessionId });
   /** The chat model, or the fake one in fake mode (SOKRA_FAKE_AI=1). */
   const chatModel = () => ctx.settings.get().models.chat ?? ctx.fallbackModel ?? null;
 
@@ -146,7 +152,8 @@ export function sessionRoutes(ctx: AiContext) {
       orderBy: { position: "asc" },
       select: { id: true, label: true, goal: true },
     });
-    const messages = (await transcript(s.id)).map(messageDto);
+    const stored = await transcript(s.id);
+    const messages = stored.map(messageDto);
     return {
       ...base,
       breadcrumb: [s.module?.name ?? "", ...path].filter(Boolean),
@@ -155,6 +162,7 @@ export function sessionRoutes(ctx: AiContext) {
       source: lastSource(messages),
       available: chatModel() !== null,
       voiceAvailable: ctx.settings.get().models.voice !== null,
+      context: await sessionContext(ctx, s, stored),
     };
   }
 
@@ -298,6 +306,15 @@ export function sessionRoutes(ctx: AiContext) {
         return fail(c, error);
       }
     })
+    .post("/:id/compact", async (c) => {
+      try {
+        const s = await load(c.req.param("id"));
+        const run = compactSession(inSession(s.id), s).then(() => detail(s.id));
+        return await slowJson<SessionDetail>(c, run);
+      } catch (error) {
+        return fail(c, error);
+      }
+    })
     .post("/:id/aside", async (c) => {
       let session: Awaited<ReturnType<typeof load>>;
       let body: z.infer<typeof asideInput>;
@@ -310,16 +327,16 @@ export function sessionRoutes(ctx: AiContext) {
       if (!chatModel()) return c.json<ApiError>({ error: "no_chat_model" }, 400);
       if (!session.moduleId) return c.json<ApiError>({ error: "session_without_module" }, 400);
       const moduleId = session.moduleId;
-      const main = await transcript(session.id);
+      const main = sessionHistory(await transcript(session.id));
       return ndjson(c, async (emit) => {
         const turn = await runTutorTurn(
-          ctx,
+          inSession(session.id),
           {
-            context: await tutorContext(ctx, { ...session, moduleId }),
+            context: { ...(await tutorContext(ctx, { ...session, moduleId })), earlier: main.earlier },
             history: body.messages.map((m) => ({ role: m.role, content: m.text })),
             current: null,
             abortSignal: c.req.raw.signal,
-            aside: { transcript: main, mode: body.mode },
+            aside: { transcript: main.messages, mode: body.mode },
           },
           emit,
         );
@@ -360,7 +377,7 @@ export function sessionRoutes(ctx: AiContext) {
         const body = voiceToolInput.parse(await c.req.json());
         const context = await tutorContext(ctx, { ...s, moduleId: s.moduleId });
         const messages = await transcript(s.id);
-        const result = runVoiceTool(ctx, context, {
+        const result = runVoiceTool(inSession(s.id), context, {
           name: body.name,
           args: body.args,
           current: (body.current as SourceView | null) ?? null,
@@ -397,7 +414,7 @@ export function sessionRoutes(ctx: AiContext) {
           });
         }
         if (spec && body.audioSeconds > 0) {
-          await recordUsage(ctx, ctx.settings, ctx.prices, {
+          await recordUsage(inSession(s.id), ctx.settings, ctx.prices, {
             spec,
             purpose: "voice",
             inputTokens: 0,
@@ -495,11 +512,13 @@ export function sessionRoutes(ctx: AiContext) {
 
       return ndjson(c, async (emit) => {
         emit({ type: "user", message: messageDto(user) });
+        const history = sessionHistory([...earlier, user]);
+        const context = { ...(await tutorContext(ctx, { ...session, moduleId })), earlier: history.earlier };
         const turn = await runTutorTurn(
-          ctx,
+          inSession(session.id),
           {
-            context: await tutorContext(ctx, { ...session, moduleId }),
-            history: historyMessages([...earlier, user]),
+            context,
+            history: replayed(ctx, context, history.messages),
             current,
             abortSignal: c.req.raw.signal,
             learnerAnswered: learnerAnswered([...earlier, user]),
@@ -511,7 +530,9 @@ export function sessionRoutes(ctx: AiContext) {
             sessionId: session.id,
             role: "assistant",
             text: turn.text,
-            parts: JSON.parse(JSON.stringify({ messages: turn.messages, activity: turn.activity })),
+            parts: JSON.parse(
+              JSON.stringify({ messages: turn.messages, activity: turn.activity, usage: turn.usage }),
+            ),
             deviceId,
           },
         });

@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -12,7 +12,9 @@ const API_JSON = {
       "no-price": {},
     },
   },
-  anthropic: { models: { "claude-haiku-5-5": { cost: { input: 0.2, output: 1 } } } },
+  anthropic: {
+    models: { "claude-haiku-5-5": { cost: { input: 0.2, output: 1 }, limit: { context: 1_000_000 } } },
+  },
   "some-other-provider": { models: { x: { cost: { input: 9, output: 9 } } } },
 };
 
@@ -36,6 +38,8 @@ describe("price catalog", () => {
     });
     expect(prices.get("ollama-cloud:no-price")).toBeNull();
     expect(prices.get("some-other-provider:x")).toBeNull();
+    expect(prices.contextLimit("anthropic:claude-haiku-5-5")).toBe(1_000_000);
+    expect(prices.contextLimit("ollama-cloud:kimi-k3:cloud")).toBeNull();
   });
 
   it("prefers catalog prices over the built-in table and falls back to it", async () => {
@@ -66,5 +70,16 @@ describe("price catalog", () => {
     await expect(prices.refresh()).resolves.toBeUndefined();
     expect(prices.fetchedAt()).toBeNull();
     expect(estimateCost("anthropic:claude-sonnet-5-5", tokens, false, prices)).toBeCloseTo(12);
+  });
+
+  it("fetches again when the cached file is from before it held context windows", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "sokra-catalog-"));
+    writeFileSync(
+      join(dir, "price-catalog.json"),
+      JSON.stringify({ fetchedAt: new Date().toISOString(), prices: {} }),
+    );
+    const { prices, fetchFn } = catalog(dir);
+    await prices.refresh();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 });

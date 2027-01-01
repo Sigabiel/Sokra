@@ -58,6 +58,10 @@ type Handler = (call: Call) => unknown;
 export const DEMO_REPLY =
   "This is only a demo, so there is no AI behind this chat.\n\nIn the real app, your tutor answers here: it reads your own material, shows you the page it talks about, draws interactive visuals and asks you questions back. The other sessions in this demo show what that looks like.\n\nSokra is free and open source, and it runs on your own computer. [Get it on GitHub](https://github.com/Sigabiel/Sokra).";
 
+/** What stands in the summary when a visitor compacts a session. */
+const DEMO_SUMMARY =
+  "This is only a demo. In the real app, your tutor writes here what you have understood and what is still shaky.";
+
 const first = (call: Call) => call.ids[0] ?? "";
 const second = (call: Call) => call.ids[1] ?? "";
 const body = <T>(call: Call) => call.body as T;
@@ -384,6 +388,29 @@ const ROUTES: [route: string, handler: Handler][] = [
         updatedAt: now,
       });
       return views.sessionDetail(id);
+    },
+  ],
+  [
+    "POST /sessions/:id/compact",
+    (c) => {
+      const session = views.findSession(first(c));
+      const last = session.messages.at(-1);
+      const before = views.sessionContext(session.messages);
+      if (!last || !before.canCompact) return views.sessionDetail(session.id);
+      const question = session.messages
+        .findLast((m) => m.role === "assistant" && m.text.includes("?"))
+        ?.text.match(/[^.?!\n]+\?/g)
+        ?.at(-1);
+      last.compaction = {
+        understood: [DEMO_SUMMARY],
+        shaky: [],
+        open: question?.trim() ?? null,
+        from: before.percent,
+        to: 0,
+        at: new Date().toISOString(),
+      };
+      last.compaction.to = views.sessionContext(session.messages).percent;
+      return views.sessionDetail(session.id);
     },
   ],
   [

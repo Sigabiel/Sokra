@@ -22,11 +22,18 @@ interface CatalogFile {
   fetchedAt: string;
   /** Keyed by `<provider>:<model>` spec. */
   prices: Record<string, ModelPrice>;
+  /** Context windows in tokens, same keys. Missing in files written by older versions. */
+  limits?: Record<string, number>;
 }
 
 type ApiJson = Record<
   string,
-  { models?: Record<string, { cost?: { input?: number; output?: number; cache_read?: number } }> }
+  {
+    models?: Record<
+      string,
+      { cost?: { input?: number; output?: number; cache_read?: number }; limit?: { context?: number } }
+    >;
+  }
 >;
 
 export class PriceCatalog {
@@ -51,9 +58,14 @@ export class PriceCatalog {
     return this.data?.prices[spec] ?? null;
   }
 
+  /** The model's context window in tokens, or null if the catalog doesn't know it. */
+  contextLimit(spec: string): number | null {
+    return this.data?.limits?.[spec] ?? null;
+  }
+
   /** Fetches the catalog if it is older than a day. Never throws: costs fall back to the built-in table. */
   refresh(force = false): Promise<void> {
-    const age = this.data ? Date.now() - Date.parse(this.data.fetchedAt) : Number.POSITIVE_INFINITY;
+    const age = this.data?.limits ? Date.now() - Date.parse(this.data.fetchedAt) : Number.POSITIVE_INFINITY;
     if (!force && age < MAX_AGE_MS) return Promise.resolve();
     this.pending ??= this.load().finally(() => {
       this.pending = null;
@@ -67,8 +79,11 @@ export class PriceCatalog {
       if (!res.ok) throw new Error(`models.dev answered HTTP ${res.status}`);
       const body = (await res.json()) as ApiJson;
       const prices: Record<string, ModelPrice> = {};
+      const limits: Record<string, number> = {};
       for (const [sokraId, catalogId] of Object.entries(CATALOG_IDS)) {
         for (const [model, info] of Object.entries(body[catalogId]?.models ?? {})) {
+          const window = info.limit?.context;
+          if (typeof window === "number" && window > 0) limits[`${sokraId}:${model}`] = window;
           const cost = info.cost;
           if (typeof cost?.input !== "number" || typeof cost.output !== "number") continue;
           prices[`${sokraId}:${model}`] = {
@@ -78,7 +93,7 @@ export class PriceCatalog {
           };
         }
       }
-      this.data = { fetchedAt: new Date().toISOString(), prices };
+      this.data = { fetchedAt: new Date().toISOString(), prices, limits };
       const tmp = `${this.file}.tmp`;
       writeFileSync(tmp, JSON.stringify(this.data));
       renameSync(tmp, this.file);

@@ -114,7 +114,7 @@
 /*
  * Motion (README › Motion). Durations and easings come from the motion tokens. Utilities:
  * animate-fade-in, animate-word-in, animate-fade-up, animate-fade-out, animate-rise, animate-slide-from-start/end, animate-reveal,
- * animate-marker, animate-pop, animate-ping-once, animate-shimmer, and for streak moments animate-ignite,
+ * animate-grow, animate-shrink, animate-unfold, animate-marker, animate-pop, animate-ping-once, animate-shimmer, and for streak moments animate-ignite,
  * animate-flicker, animate-roll, animate-pop-in, animate-hex-in, animate-frost, animate-glow-in,
  * animate-sweep; `stagger` delays an item by its
  * `--i` (set it inline, capped at 8).
@@ -125,6 +125,11 @@
   --animate-word-in: fade-in 900ms ease-in-out both;
   --animate-fade-up: fade-up var(--duration-base) var(--ease-out) both;
   --animate-rise: rise var(--duration-slow) var(--ease-panel) both;
+  /* A panel that grows out of the control that opened it; set transform-origin to that control. */
+  --animate-grow: grow var(--duration-slow) var(--ease-panel) both;
+  --animate-shrink: grow 320ms var(--ease-panel) reverse both;
+  /* Unfolds its one child in place: use on a grid. */
+  --animate-unfold: unfold 520ms var(--ease-panel) both;
   --animate-fade-out: fade-out var(--duration-base) var(--ease-out) both;
   --animate-slide-from-end: slide-from-end var(--duration-slow) var(--ease-out) both;
   --animate-slide-from-start: slide-from-start var(--duration-slow) var(--ease-out) both;
@@ -156,6 +161,25 @@
     from {
       opacity: 0;
       translate: 0 24px;
+    }
+  }
+  @keyframes grow {
+    from {
+      opacity: 0;
+      scale: 0.35;
+    }
+    40% {
+      opacity: 1;
+    }
+  }
+  @keyframes unfold {
+    from {
+      opacity: 0;
+      grid-template-rows: 0fr;
+    }
+    to {
+      opacity: 1;
+      grid-template-rows: 1fr;
     }
   }
   @keyframes slide-from-end {

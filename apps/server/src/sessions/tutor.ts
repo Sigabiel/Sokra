@@ -4,8 +4,15 @@
  * Answers stream back as events; the transcript (with tool calls, so the model sees them next turn)
  * is stored per message.
  */
-import type { ChatMessageDto, ChatStreamEvent, LearningGoal, SourceView, ToolActivity } from "@sokra/shared";
-import { type ModelMessage, stepCountIs, streamText, tool } from "ai";
+import type {
+  ChatMessageDto,
+  ChatStreamEvent,
+  LearningGoal,
+  SessionCompaction,
+  SourceView,
+  ToolActivity,
+} from "@sokra/shared";
+import { type ModelMessage, stepCountIs, streamText, type Tool, tool } from "ai";
 import { z } from "zod";
 import { outputLanguage } from "../ai/language.ts";
 import { type AiContext, chosenModel } from "../ai/run.ts";
@@ -17,7 +24,7 @@ import { agentLanguage } from "../settings/store.ts";
 import { generateVisual, visualPurpose } from "./visuals.ts";
 
 const LIVE = { deletedAt: null } as const;
-/** Messages of the transcript sent with every turn; older ones are left out (summaries come later). */
+/** Messages replayed by default (the research interview); sessions pass their own, see history.ts. */
 const HISTORY = 40;
 const READ_LIMIT = 8000;
 const MAX_STEPS = 8;
@@ -91,6 +98,8 @@ interface TutorContext {
   sections: { id: string; title: string; documentTitle: string; page: number }[];
   /** Set for lectures: the concepts to teach and unlock. */
   lecture?: LectureContext | null;
+  /** What is left of the part of the session that was compacted. */
+  earlier?: string | null;
 }
 
 export function tutorSystemPrompt(c: TutorContext, language: { code: string; name: string } | null): string {
@@ -121,6 +130,7 @@ export function tutorSystemPrompt(c: TutorContext, language: { code: string; nam
     `Terms of this chapter:\n${terms}`,
     `Material of this chapter, as [section id] title (document, page):\n${sections}`,
     ...(c.lecture ? [lecturePrompt(c.lecture)] : []),
+    ...(c.earlier ? [c.earlier] : []),
   ].join("\n\n");
 }
 
@@ -201,9 +211,12 @@ function withoutClaudeThinking(messages: ModelMessage[]): ModelMessage[] {
 }
 
 /** Turns stored messages into model messages: assistant turns replay their tool calls and results. */
-export function historyMessages(messages: { role: string; text: string; parts: unknown }[]): ModelMessage[] {
+export function historyMessages(
+  messages: { role: string; text: string; parts: unknown }[],
+  limit = HISTORY,
+): ModelMessage[] {
   const result: ModelMessage[] = [];
-  for (const m of messages.slice(-HISTORY)) {
+  for (const m of messages.slice(-limit)) {
     if (m.role === "user") {
       result.push({ role: "user", content: m.text });
       continue;
@@ -423,6 +436,29 @@ export function createTutorTools(
   return { tools, readTools, activity, drawing };
 }
 
+/** Characters a message takes up in a request. */
+export const sizeOf = (m: ModelMessage) =>
+  typeof m.content === "string" ? m.content.length : JSON.stringify(m.content).length;
+
+/** Characters the tool descriptions and their schemas take up in a request. */
+export function toolChars(tools: Record<string, Tool>): number {
+  return Object.entries(tools).reduce(
+    (sum, [name, t]) =>
+      sum +
+      name.length +
+      (typeof t.description === "string" ? t.description.length : 0) +
+      JSON.stringify(z.toJSONSchema(t.inputSchema as z.ZodType)).length,
+    0,
+  );
+}
+
+/** Measured on a turn: what the model carried for its last step, what it wrote, and tokens per character. */
+export interface TurnUsage {
+  input: number;
+  output: number;
+  ratio: number | null;
+}
+
 /** The last turns as plain lines, for prompts that need the gist of the conversation. */
 export function recentLines(history: ModelMessage[], count = 6): string[] {
   return history
@@ -447,7 +483,7 @@ export async function runTutorTurn(
     learnerAnswered?: boolean;
   },
   emit: (event: ChatStreamEvent) => void,
-): Promise<{ text: string; activity: ToolActivity[]; messages: ModelMessage[] }> {
+): Promise<{ text: string; activity: ToolActivity[]; messages: ModelMessage[]; usage: TurnUsage }> {
   const spec = chosenModel(ctx, "chat");
   const {
     tools: allTools,
@@ -468,9 +504,12 @@ export async function runTutorTurn(
   const tools = input.aside ? readTools : allTools;
   const language = agentLanguage(ctx.settings.get());
   const system = tutorSystemPrompt(input.context, language);
+  const instructions = input.aside
+    ? `${system}\n\n${asidePrompt(input.aside.transcript, input.aside.mode)}`
+    : system;
   const result = streamText({
     model: ctx.model(spec),
-    system: input.aside ? `${system}\n\n${asidePrompt(input.aside.transcript, input.aside.mode)}` : system,
+    system: instructions,
     messages: input.history,
     tools,
     stopWhen: stepCountIs(MAX_STEPS),
@@ -503,7 +542,21 @@ export async function runTutorTurn(
   // Each step answers with its own messages (assistant with tool calls, then tool results).
   const steps = await result.steps;
   const messages = steps.flatMap((step) => step.response.messages);
-  return { text: text.trim(), activity, messages: dedupe(messages) };
+  const sent =
+    instructions.length +
+    toolChars(tools as Record<string, Tool>) +
+    input.history.reduce((sum, m) => sum + sizeOf(m), 0);
+  const firstInput = steps[0]?.usage.inputTokens ?? 0;
+  return {
+    text: text.trim(),
+    activity,
+    messages: dedupe(messages),
+    usage: {
+      input: steps.at(-1)?.usage.inputTokens ?? 0,
+      output: usage.outputTokens ?? 0,
+      ratio: firstInput > 0 ? firstInput / sent : null,
+    },
+  };
 }
 
 export const ASIDE_PROMPT = `This is a side question (/btw) asked in the middle of the session. Answer it briefly and directly, then stop: no follow-up questions, no exercises. You cannot open or highlight pages here; mention document and page in the text instead. The main conversation continues afterwards without this exchange.`;
@@ -536,6 +589,16 @@ function dedupe(messages: ModelMessage[]): ModelMessage[] {
   });
 }
 
+/** Only what the card shows; the tutor's notes stay on the server. */
+const compactionDto = ({ understood, shaky, open, from, to, at }: SessionCompaction): SessionCompaction => ({
+  understood,
+  shaky,
+  open,
+  from,
+  to,
+  at,
+});
+
 export function messageDto(m: {
   id: string;
   role: string;
@@ -544,7 +607,11 @@ export function messageDto(m: {
   parts: unknown;
   createdAt: Date;
 }): ChatMessageDto {
-  const parts = m.parts as { activity?: ToolActivity[]; dictated?: boolean } | null;
+  const parts = m.parts as {
+    activity?: ToolActivity[];
+    dictated?: boolean;
+    compaction?: SessionCompaction;
+  } | null;
   const activity = parts?.activity;
   return {
     id: m.id,
@@ -553,6 +620,7 @@ export function messageDto(m: {
     ...(parts?.dictated ? { dictated: true } : {}),
     text: m.text,
     activity: Array.isArray(activity) ? activity : [],
+    ...(parts?.compaction ? { compaction: compactionDto(parts.compaction) } : {}),
     createdAt: m.createdAt.toISOString(),
   };
 }

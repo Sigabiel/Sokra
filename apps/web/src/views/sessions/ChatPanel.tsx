@@ -24,9 +24,11 @@ import {
 } from "lucide-react";
 import {
   createContext,
+  Fragment,
   type KeyboardEvent,
   memo,
   type PointerEvent,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -56,6 +58,7 @@ import { cn } from "@/lib/utils.ts";
 import { LectureStart, lectureKey, UnlockProposal, useLecturePlan } from "@/views/lectures/parts.tsx";
 import { useDictation } from "@/voice/useDictation.ts";
 import { useVoice, type VoiceStatus } from "@/voice/useVoice.ts";
+import { CompactionCard, ContextMeter, SessionDetails, useCompaction } from "./SessionDetails.tsx";
 
 /** Lets an activity line open its visual in the main panel. */
 export const OpenVisual = createContext<(visual: SessionVisual) => void>(() => {});
@@ -67,7 +70,7 @@ const DecideProposal = createContext<{
 }>({ decide: null, busy: false });
 
 /** Chat commands, typed as the first word of a message. */
-export const COMMANDS = ["btw", "deepen", "fork"] as const;
+export const COMMANDS = ["btw", "deepen", "compact", "fork"] as const;
 type Command = (typeof COMMANDS)[number];
 
 /** Reads "/btw question" as the command and its text; null when the draft is no known command. */
@@ -318,14 +321,20 @@ function ActionButton({
   );
 }
 
+const FADES = "transition-opacity duration-500";
+const PAST = "opacity-60 focus-within:opacity-100 hover:opacity-100";
+
 /** Memoized: the chat re-renders on every keystroke in the input, the messages need not. */
 const Message = memo(function Message({
   message,
   actions,
   appear = false,
+  past = false,
 }: {
   message: ChatMessageDto;
   actions: MessageActions | null;
+  /** Before the newest compaction: the tutor has it only as a summary, so it steps back. */
+  past?: boolean;
   /** Fade up on arrival. Only for the message just sent: the stored copy that replaces it must not flash. */
   appear?: boolean;
 }) {
@@ -336,7 +345,12 @@ const Message = memo(function Message({
   if (mine) {
     return (
       <li
-        className={cn("group flex flex-col items-end gap-1", appear && "animate-fade-up")}
+        className={cn(
+          "group flex flex-col items-end gap-1",
+          appear && "animate-fade-up",
+          FADES,
+          past && PAST,
+        )}
         data-testid="message-user"
       >
         <span className="sr-only">{t("session.you")}</span>
@@ -404,7 +418,7 @@ const Message = memo(function Message({
     );
   }
   return (
-    <li className="group flex flex-col gap-1" data-testid="message-tutor">
+    <li className={cn("group flex flex-col gap-1", FADES, past && PAST)} data-testid="message-tutor">
       <span className="flex items-center gap-1.5 type-label text-primary">
         {t("session.tutor")}
         {message.channel === "voice" && (
@@ -447,7 +461,12 @@ function useStickToBottom(key: string) {
   const stick = () => {
     sticking.current = true;
   };
-  return { scroller, onScroll, stick };
+  /** For content that grows on its own, such as a card unfolding. */
+  const follow = useCallback(() => {
+    const el = scroller.current;
+    if (el && sticking.current) el.scrollTop = el.scrollHeight;
+  }, []);
+  return { scroller, onScroll, stick, follow };
 }
 
 interface Pending {
@@ -743,6 +762,7 @@ function InputModes({
   disabled,
   onMode,
   onVoice,
+  children,
 }: {
   mode: "type" | "dictate";
   dictation: ReturnType<typeof useDictation>;
@@ -751,13 +771,15 @@ function InputModes({
   disabled: boolean;
   onMode: (mode: "type" | "dictate") => void;
   onVoice: () => void;
+  /** At the end of the row. */
+  children?: React.ReactNode;
 }) {
   const t = useT();
   const listening = mode === "dictate" && dictation.listening;
   const segment =
     "inline-flex h-7 items-center gap-1.5 px-2.5 type-small text-muted-foreground transition-colors aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-primary disabled:opacity-50";
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
       {/* biome-ignore lint/a11y/useSemanticElements: a group of toggle buttons, not a fieldset of a form */}
       <div
         role="group"
@@ -817,6 +839,7 @@ function InputModes({
                 ? t("session.dictate.listening", { seconds: dictation.seconds })
                 : t("session.dictate.sentAsText")))}
       </span>
+      {children}
     </div>
   );
 }
@@ -914,17 +937,21 @@ export function ChatPanel({
   // Enter pressed in that moment: the message goes out as soon as the answer stands.
   const sendNext = useRef(false);
 
-  const { scroller, onScroll, stick } = useStickToBottom(
+  const { scroller, onScroll, stick, follow } = useStickToBottom(
     `${session.messages.length}:${pending ? 1 : 0}:${pending?.text.length ?? 0}:${pending?.activity.length ?? 0}`,
   );
   // A refetch can bring the message just sent, and its answer, while both still show as pending.
   const sentIndex = session.messages.findIndex((m) => m.id === pending?.user?.id);
   const stored = sentIndex >= 0 ? session.messages.slice(0, sentIndex) : session.messages;
 
+  const setDetail = (detail: SessionDetail) => queryClient.setQueryData(["session", detail.id], detail);
+  const compaction = useCompaction(session, setDetail);
+  // While the panel still shows the squeeze, the chat behind it waits with the card.
+  const compactedUpTo = stored.findLastIndex((m) => m.compaction && m.compaction.at !== compaction.held);
+
   const showError = (e: unknown, signal?: AbortSignal) => {
     if (!signal?.aborted) setError(e instanceof ApiError ? (e.code ?? e.message) : String(e));
   };
-  const setDetail = (detail: SessionDetail) => queryClient.setQueryData(["session", detail.id], detail);
 
   const sendMain = async (text: string, spoken = false) => {
     setError(null);
@@ -939,6 +966,7 @@ export function ChatPanel({
       createdAt: "",
     };
     let arrived = false;
+    let answered = false;
     stick();
     setPending({ user: sent, text: "", activity: [] });
     const controller = new AbortController();
@@ -967,6 +995,7 @@ export function ChatPanel({
             if (updated.tool === "visualize")
               onVisual(updated.topic, updated.visual, Boolean(updated.failed));
           } else if (event.type === "error") setError(event.error);
+          else if (event.type === "done") answered = true;
         },
         controller.signal,
         spoken,
@@ -985,6 +1014,7 @@ export function ChatPanel({
       queryClient.invalidateQueries({ queryKey: ["sessions"] });
       finishing.current = null;
       setPending(null);
+      if (answered) compaction.whenFull();
     }
   };
 
@@ -1070,7 +1100,7 @@ export function ChatPanel({
   // functions through a ref.
   const latest = useRef({ rewind, sendMain, fork, showError });
   latest.current = { rewind, sendMain, fork, showError };
-  const canAct = !busy && session.available && !talking;
+  const canAct = !busy && session.available && !talking && !compaction.running;
   const actions = useMemo<MessageActions | null>(
     () =>
       canAct
@@ -1130,6 +1160,7 @@ export function ChatPanel({
       if (question) void sendAside([], question, "deepen");
       else setAside({ turns: [], pending: null, mode: "deepen" });
     } else if (command?.command === "fork") void fork();
+    else if (command?.command === "compact") compaction.command(!talking);
     else void sendMain(text, spoken);
   };
 
@@ -1238,8 +1269,18 @@ export function ChatPanel({
           )}
           <ol className="flex flex-col gap-5">
             <DecideProposal.Provider value={{ decide: canAct ? decide : null, busy: deciding }}>
-              {stored.map((m) => (
-                <Message key={m.id} message={m} actions={actions} />
+              {stored.map((m, i) => (
+                <Fragment key={m.id}>
+                  <Message message={m} actions={actions} past={i <= compactedUpTo} />
+                  {m.compaction && m.compaction.at !== compaction.held && (
+                    <CompactionCard
+                      compaction={m.compaction}
+                      appear={m.compaction.at === compaction.fresh}
+                      past={i < compactedUpTo}
+                      onGrow={follow}
+                    />
+                  )}
+                </Fragment>
               ))}
             </DecideProposal.Provider>
             {pending?.user && <Message message={pending.user} actions={null} appear />}
@@ -1278,6 +1319,12 @@ export function ChatPanel({
             }}
           />
         )}
+        <SessionDetails
+          context={session.context}
+          state={compaction}
+          sheet={fullWidth}
+          blocked={talking ? "voice" : busy ? "answering" : null}
+        />
       </div>
       <footer
         className={cn(
@@ -1393,7 +1440,9 @@ export function ChatPanel({
               setMode("type");
               void voice.start();
             }}
-          />
+          >
+            <ContextMeter context={session.context} state={compaction} />
+          </InputModes>
         )}
       </footer>
       <AlertDialog open={rewindTo !== null} onOpenChange={(open) => !open && setRewindTo(null)}>
